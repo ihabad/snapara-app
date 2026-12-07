@@ -1,0 +1,52 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function verifiedOwner(uid) {
+      return request.auth != null
+        && request.auth.uid == uid
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider
+          in ['password', 'google.com', 'apple.com'];
+    }
+
+    function activeProfile(data) {
+      return data is map
+        && data.keys().hasAll(['username', 'displayName', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['username', 'displayName', 'status', 'createdAt', 'updatedAt'])
+        && data.username is string
+        && data.displayName is string
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.status == 'active';
+    }
+
+    function activeAccount(uid) {
+      let path = /databases/$(database)/documents/users/$(uid);
+      return exists(path) && activeProfile(get(path).data);
+    }
+
+    function validEntitlement(data) {
+      return data is map
+        && data.keys().hasAll(['plan', 'verifiedAt'])
+        && data.keys().hasOnly(['plan', 'validUntil', 'verifiedAt'])
+        && data.plan in ['free', 'pro']
+        && data.verifiedAt is timestamp
+        && (!('validUntil' in data) || data.validUntil is timestamp);
+    }
+
+    match /users/{uid} {
+      allow get: if verifiedOwner(uid) && resource != null && activeProfile(resource.data);
+      allow list, create, update, delete: if false;
+    }
+
+    match /entitlements/{uid} {
+      allow get: if verifiedOwner(uid) && resource != null && activeAccount(uid)
+        && validEntitlement(resource.data);
+      allow list, create, update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

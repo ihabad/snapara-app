@@ -1,0 +1,1510 @@
+SNAPARA — FINAL FLUTTER MASTER PROMPT (V1)
+Flashframe Management LLC dba Snapara | snapara.app | support@snapara.app
+Copy this entire document into Codex in VS Code as the implementation specification.
+
+Build a production-quality native iOS and Android app in Flutter/Dart, not a Base44 PWA or Capacitor wrapper. Inspect the existing repository, preserve working files and user-approved assets, and implement incrementally with tests. This is a complete V1 release specification, not a reduced MVP. The 49 numbered sections retain the original feature traceability; shared components implement overlapping requirements once. The following invariants apply everywhere: mandatory verified authentication before app features, five-button navigation, immutable original photos, private device-local personal data, no server-side photo hosting or remote analysis, optional user-controlled encrypted backups and explicit exports, no medical/nutrition/training advice, all five launch languages, and original Free/Pro pricing. Do not invent functionality or silently omit requirements. Treat new recommendations integrated below as requirements, not independent parallel implementations. 
+Product positioning: Personal Transformation & Lifestyle Organizer. Marketing: “Your life. Your progress. Your story.” Hero features: Smart Capture, Magic Import, AutoMovie/LifeMovie. No claims of being first, only or best without verified evidence.
+
+Global rules that apply to every screen: all photos and body-analysis data stay on the device; weight is stored in kilograms and height in centimetres and converted for display; every number shows its unit; tone is encouraging and never shames anyone's body; no medical claims; support email is support@snapara.app; the product has a free tier and a Pro tier priced at $7.99 per month or $39.99 per year.
+
+1. Product Overview
+Build a native mobile application in Flutter for iPhone and Android called "Snapara" (domain snapara.app; Flashframe Management LLC dba Snapara). It helps people document a body transformation journey with consistent, guided progress photos, then automatically produces a comparison view, a shareable transformation video, and a simple report. The target users are gym-goers, bodybuilders preparing for competitions, people on weight-loss journeys, and fitness creators and coaches who post transformations on TikTok and Instagram.
+
+Core promise: "Your photos are processed on your device and never uploaded to Snapara servers." All photo processing and storage happens locally on the device. No photos are uploaded to any server.
+
+Core value for a first-time user from minute one: they can import old photos and immediately see a comparison and a video, without waiting 90 days.
+
+2. Tech Constraints and Privacy Architecture
+All images are stored in encrypted app-private device storage; structured data uses an encrypted SQLite-based database. Never upload photos, video frames or body analysis data to any backend.
+Use a supported native MediaPipe Pose Landmarker integration running fully on the device for body landmark detection (about 33 points). Do not send frames to any server.
+Video generation must run locally using one reusable composition engine and native encoders (AVFoundation on iOS, MediaCodec/MediaMuxer or supported equivalent on Android). Export interoperable MP4 where supported; never require generative AI, remote video rendering or paid AI tokens.
+The backend stores only account/authentication, subscription, referral or challenge codes and consented non-sensitive business events. Journey settings, weight, health and other personal entries remain local.
+Show a permanent privacy guarantee in Settings, not a local-only toggle. Explain that only explicitly selected encrypted backups or exports leave the device, never to Snapara hosting.
+Add a "Delete all my data" button that wipes encrypted local databases, media, caches and keys and the user's backend records.
+Show a short privacy explanation during onboarding that explains this in plain language.
+
+2.1 Native implementation architecture
+Use feature-oriented Flutter modules, typed domain models, repository interfaces, declarative routing and well-supported state management. Reuse the existing project conventions when suitable. Use Firebase Authentication, Firestore for allowlisted account/business records, Cloud Functions or equivalent trusted backend for purchase verification and admin operations, restrictive Firestore rules, and separate authenticated admin web UI. No Firebase Storage bucket for private media. Disable automatic sensitive crash payloads, session replay and analytics on private screens. Keep secrets outside source control. Use authenticated encryption for local files and SQLite data, platform Keychain/Keystore key protection, atomic writes, schema migrations, lock-screen redaction, app lock and safe account switching. Native bridges may implement camera, inference, video encoder, health and secure storage capabilities when audited Flutter plugins cannot. Prefer deterministic local summaries to heavyweight AI; no network inference. Document dependencies, licenses and platform requirements.
+
+3. User Flow
+3.1 Onboarding (4 screens max)
+Welcome screen: "Show your transformation. Keep your photos private."
+Privacy screen explaining local-only storage.
+Choose gender presentation for pose guide (Male / Female / Prefer not to say). This only changes the overlay silhouette hints, nothing else.
+Create first journey (see below).
+Require verified sign-up or login before entering any application feature. No guest mode or pre-login demo. Free access is not a paid subscription requirement.
+
+3.2 Create a Journey
+Fields:
+
+Journey name (example: "Summer Cut", "Competition Prep").
+Duration: 30, 60, 90, 180 or 365 days, custom duration, or open-ended; support multi-year journeys.
+Start date (default today; allow a past date for users importing old photos).
+Goal type (optional): Lose fat, Build muscle, Competition prep, General fitness.
+Starting weight (optional historical record), in the user’s chosen unit. No prescriptive weight targets.
+Photo frequency: Daily, 3x per week, 4x per week, Weekly, or Custom. Make clear that daily is not required.
+Reminder time (optional) for push or in-app reminders on the chosen photo days.
+3.3 Guided Photo Capture (core feature)
+This is the most important feature. Build it carefully.
+
+Open the device camera inside the app (use the Flutter camera integration with native camera capabilities, rear or front camera selectable, and a 5 or 10 second self-timer for solo users with a phone on a tripod or propped up).
+Front body view is the standard required track for a photo journey; left side, right side and back are optional. Provide accessible alternative framing and never require face visibility. Each pose is saved as its own track so comparisons are always like-for-like.
+Show an on-screen guide made of reference points, not a full body outline. Display small markers or a light vertical guide line for: top of head, shoulder line, hip line, and feet position. Do not force the user to match an old body silhouette, because their body will change.
+Use MediaPipe pose landmarks live on the video feed to check alignment and give simple text instructions on screen:
+"Move closer" / "Move back"
+"Move left" / "Move right"
+"Straighten up" (shoulders not level)
+"Turn slightly" (for side pose)
+"Whole body not visible" (feet or head cut off)
+When the landmarks are inside acceptable ranges for about 1 second, show a green state and auto-capture (with a manual shutter button always available as a fallback).
+Show a faint ghost overlay of the user's previous photo (adjustable opacity slider from 0 to 60%) so they can line up quickly. Make the ghost optional via a toggle.
+Show lighting feedback: if the image is too dark or too backlit, show "Find better light" (a simple brightness check on the frame is enough).
+Save each capture with: timestamp, pose type, journey id, and a small JSON of detected landmarks (stored locally).
+Allow retake before saving.
+3.4 Import Old Photos
+Button: "Import past photos" from the camera roll (multiple select).
+For each imported photo, ask for or read the date (use the photo's EXIF date if available, otherwise ask the user to confirm the date), and ask which pose it is.
+Run MediaPipe locally on each imported photo and auto-align and auto-crop them to a consistent frame (match shoulder width and head-to-foot height scale as best as possible), with a manual adjust option (pinch to zoom and drag) if detection fails.
+If a photo has no detectable full body, still allow manual placement and warn gently: "We couldn't detect your full body. You can adjust manually."
+This feature must work so that a new user sees a comparison immediately on day one.
+
+Magic Import: multi-select from system photo picker, preserve originals including HEIC/HEIF and supported Live Photo assets; extract still image with clear consent and preserve original media if requested. Normalize orientation/mirroring without altering original bytes. Suggest EXIF dates, date groups and pose tracks; label missing/uncertain metadata, flag possible exact/near duplicates and blur locally; never delete or exclude silently. Batch confirmation, corrections, progress, cancellation, retry and resumable imports; process bounded batches, use thumbnails and avoid loading full albums into memory. Offer the first usable two-photo comparison before completing an entire batch. Search and filter by range, pose, chapter, favorites, notes and excluded-from-video status. Optional local content hash checks file integrity only, not authenticity of capture time or proof that a body was never edited.
+
+3.5 Comparison View
+Before/After slider: drag a handle to reveal one photo over another.
+Side-by-side mode.
+Pick any two dates from a timeline strip (thumbnails along the bottom).
+Ghost overlay mode with an opacity slider.
+Pose track selector (Front / Left / Right / Back).
+All images shown here are the aligned versions. Always keep the original untouched copy available.
+3.6 Weight (Optional)
+See Sections 19 and 20 for the full optional weight tracker specification.
+
+3.7 Visual Analysis (Honest, Approximate Language)
+Generate a simple visual analysis comparing two photos (first vs latest, or any two chosen), computed locally from landmark geometry and image comparison where possible. Present results as approximate visual changes, never medical measurements.
+
+Examples of acceptable outputs:
+
+"Your shoulder-to-waist proportion appears to have changed by roughly X%." (derived from landmark distances, labelled as approximate and dependent on pose and lighting.)
+"Your posture appears more upright in the latest photo."
+"Photos taken in different lighting can affect this comparison."
+Rules:
+
+Never claim body fat percentage, muscle mass, health status, diagnosis or medical advice.
+Always show a short disclaimer on analysis screens: "Visual estimates only. Not medical advice. Lighting, pose and clothing affect results."
+If photo quality is poor or poses do not match, say so instead of giving numbers.
+Do not make judgemental or body-shaming statements. Keep tone encouraging and neutral.
+3.8 Transformation Video (Key Viral Feature)
+Generate a timelapse video from the aligned photos of the chosen pose track, in date order.
+Options: speed (photos per second), transition style (hard cut or quick crossfade), aspect ratio (9:16 for TikTok/Reels default, 1:1, 4:5), background music from a small built-in royalty-free set or none.
+Text overlays (toggle): journey name, "Day X" counter, optional weight change, optional start and end date.
+Optional end card: before/after split with the journey length.
+Optional watermark with the app name on the free tier. Paid users can remove it.
+Export to the device and share via the native share sheet to Instagram, TikTok, WhatsApp, etc.
+Everything is rendered locally on the device.
+3.9 Report
+Generate a simple one-page report, viewable in the app and exportable as an image or PDF:
+
+Journey name, dates and duration.
+Before and after photos side by side.
+Number of photos taken and consistency percentage (photos taken vs planned).
+Weight start and end (if provided) and change.
+The approximate visual analysis from section 3.7 with its disclaimer.
+A short encouraging summary line.
+3.10 Coaches and Creators Sharing
+A "Share with my coach or audience" button that generates a simple share link or exports the video and report so the coach can receive them without creating an account.
+Implementation constraint: since photos stay local, sharing means the user exports a video or report file and sends it. Do not build any cloud photo hosting.
+Add a small "Referral code" field on the profile so coaches and creators can have their own code. When a new user signs up with a code, record it in the database (for later attribution).
+4. Monetization
+Free tier: create one journey, guided capture, import photos, comparison slider, and a watermarked video limited to 15 seconds.
+Pro tier: unlimited journeys, full-length video without watermark, report export, all aspect ratios, music, and the visual analysis.
+Pricing to test: $7.99 per month or $39.99 per year. Use Apple and Google native in-app purchase systems and server-side entitlement validation. Verify current store rules before implementation; any web sales are separately scoped.
+Show the paywall on an explicitly selected premium action, such as full video or report export or watermark removal, so they have already seen their result before being asked to pay.
+Use admin configuration for offers and tier flags; actual prices come from verified store product metadata and are changed through store consoles.
+
+4.1 Final commercial rules
+Free: one active journey; archived chapters retained, no artificial photo quota, smart capture, Magic Import, comparison, optional lifestyle logging and basic dashboard, encrypted backup/recovery, short 15-second watermarked video and basic share cards. Pro: unlimited active journeys, all existing premium features, full-length AutoMovie/LifeMovie, creator branding, advanced descriptive reports and coach check-ins. Keep USD $7.99/month and $39.99/year (approximately 58% savings versus monthly for twelve months). Regional pricing through store products; display actual localized price and currency. Optional seven-day Pro trial and $2.99 single premium export configurable, disabled until founder approval. No hard paywall before value; present premium options after real preview. No lifetime purchase or paid coach plan at launch. Validate entitlements, refunds, restores, renewals, grace periods, cancellation, interrupted purchases, and offline cached access with honest status. Never gate basic recovery or deletion.
+
+5. Functional View Inventory (not separate screens)
+Welcome and privacy onboarding
+Create journey
+Home (current journey card, next photo reminder, quick capture button, streak or consistency indicator)
+Guided camera
+Import photos
+Timeline (grid of all photos by date and pose)
+Compare
+Weight log
+Analysis
+Video builder and export
+Report
+Settings (privacy guarantee, units, reminders, delete data, subscription, referral code)
+Paywall
+6. Design and Tone
+Clean, dark-mode-first design with high contrast and large touch targets (mobile first, one-handed use).
+Preserve founder-approved black/dark and lime-green visual identity (#CBF547 accent); light and system modes remain available.
+Smooth, minimal animations. Fast loading.
+Copy is encouraging, short, and never shames the user's body.
+Launch in English, Spanish, Thai, Indonesian and Vietnamese; use complete localization and RTL-ready architecture from day one. Arabic and Simplified Chinese are planned for phase two, subject to founder confirmation.
+7. Data Model (Backend, Non-Image Only)
+User (backend): auth UID, email, username/display name, subscription entitlement, referral/challenge attribution, permitted account metadata. Units and all personal preferences remain local.
+Journey (local only): user id, name, duration days, start date, goal type, photo frequency, optional historical weight, created date.
+WeightEntry (local only): journey id, date, weight value.
+PhotoMeta (local only, no backend upload): journey id, date, pose type, local id. Used only to keep counts for consistency stats.
+AppSettings: prices, free tier limits (editable).
+Image files and landmarks live only in encrypted local storage.
+
+8. Edge Cases and Quality Rules
+If the camera permission is denied, show a clear explanation and let the user import photos instead.
+If MediaPipe fails to load, fall back to manual capture with only the simple guide lines.
+If the user uninstalls the app or clears its local data, warn on the Settings screen that local photos will be lost, and offer an "Export all photos as a ZIP" backup button.
+Handle large photo sets efficiently (generate thumbnails, lazy-load).
+Never crash on missing weight or missing poses.
+Test on supported physical iPhones and Android phones.
+9. Explicitly Out of Scope for Version 1
+Do not build these yet: automated calorie targets, diet or workout prescriptions, supplements, blood tests, 3D body model, date-stamp verification stamps, cloud photo storage, social feed, or any medical claims.
+
+10. Build Order (Suggested)
+Local storage, journeys, and onboarding.
+Guided camera with landmark-based guide.
+Photo import with auto-align.
+Compare view.
+Video export.
+Report and approximate analysis.
+Paywall, native store subscriptions, and referral code.
+Settings, privacy guarantee, delete data, backup.
+
+10.1 Internal implementation gates
+Phase 1: inspect repository, Flutter/Firebase auth and local encryption/database, navigation and five-language design foundation. Phase 2: camera, pose inference, Magic Import and media management. Phase 3: comparison, charts, measurements, goals and chapters. Phase 4: lifestyle, Quick Log, planner, permissions and health adapters. Phase 5: shared video engine, reports, AutoMovie/LifeMovie, cards. Phase 6: reviews, reminders and challenges. Phase 7: store subscriptions, analytics, referrals and admin. Phase 8: backup/recovery, security hardening and migration tests (security foundational from phase 1). Phase 9: real-device QA, native speaker review and accessibility. Phase 10: App Store and Google Play releases, website and localized campaigns. All approved V1 functions must pass acceptance before public release; no automatic deferral. First prototype Today, Quick Log and Camera, not the entire release scope.
+
+11. Complete User Walkthrough (Build Exactly This Flow)
+Launch: the user opens Snapara and sees a short welcome with the privacy promise: "Your photos stay private on your device unless you choose to export or back them up." After authentication, a "Try the camera" button lets them test guided capture.
+Mandatory sign up or log in before accessing any app feature: Sign in with Apple, Sign in with Google, or email and password. Ask for a username (unique, 3 to 20 characters) and display name. Send an email verification link for email sign-ups. Include "Forgot password" on the login screen.
+Pick a goal: Lose fat, Build muscle, Competition prep, General fitness. This only personalises wording and templates.
+Create the first journey: name, duration (30, 60, 90, 180, 365 days or open-ended), start date (past dates allowed), photo frequency (daily, 3x or 4x per week, weekly, custom), optional historical starting weight, optional reminders.
+Choose how to start: (a) Take the first guided photo, or (b) Import old photos so a comparison appears immediately.
+Home screen: Today’s Journey daily organizer with the existing current journey card with day count and progress, next photo day, one large capture button, consistency percentage, and quick links to Compare, Video and Weight.
+Capture photos on the chosen days using the guided camera, with reminders.
+Compare any two dates using the slider, side by side, or ghost overlay.
+Build the video: choose the pose track, pick a template, adjust speed, aspect ratio, music and text overlays, then preview.
+Paywall appears for an explicitly selected premium action, for example if the user taps export without watermark or the full report. The user has already seen their result before being asked to pay.
+Share through the native share sheet to Instagram, TikTok, WhatsApp, email, Messages, or save to the camera roll. Also allow "Save to Photos" and "Copy link" where a file link exists.
+Settings is reachable from the profile icon at all times.
+
+First Win: following verified login, allow import of two photos, capture one or explore a clearly labeled, isolated authenticated sample journey. Aim for a real first comparison in 60 seconds when two photos and device conditions permit; do not fabricate a before/after from one photo. Three onboarding questions (goal, duration, start method) may be answered with defaults or deferred except required age/authentication. Keep remaining fields optional. Measure time to first photo, first comparison and preview without collecting personal media.
+
+12. Video Templates
+Users pick a template that controls how photos are arranged in the video. Ship these in version 1, each with a live preview thumbnail:
+
+Classic Timelapse: full-frame photos in date order, fast cuts, Day counter.
+Before and After Split: left half is the first photo, right half is the latest, with a slider wipe animation.
+Side by Side Progress: two or three chosen dates shown next to each other with date labels.
+Grid Collage: a 2x2 or 3x3 grid of milestone photos (start, 25%, 50%, 75%, end).
+Spotlight Reveal: starts with the first photo, then dramatically reveals the final one.
+Pose Triptych: front, side and back poses shown together for the same date.
+Minimal: photos only, no text, no music.
+Template options for every template: aspect ratio (9:16, 1:1, 4:5), accent colour, text overlay on or off, music on or off, and watermark (free tier only). Save the user's last template as their default. Store template choice and images locally.
+
+13. Sharing Options
+Use the native share sheet using native file-sharing APIs so the user can send the video, report image or report PDF through WhatsApp, email, Messages, Instagram, TikTok, Snapchat, AirDrop or any installed app.
+Provide a "Save to device" button as a fallback where the share sheet is unavailable, and appropriate device file-save fallback.
+Sharing is always optional. Nothing is posted anywhere automatically.
+Before sharing, show a one-line reminder: "You're about to share this outside Snapara."
+Optional "Share with my coach" sends the exported file through the same share sheet. No cloud photo hosting.
+14. Settings Screen (Full Specification)
+Build the Settings screen as grouped sections, in this order.
+
+14.1 Account
+Edit display name and username (check username availability live).
+Profile photo (optional, stored locally only).
+Email address (view and change, with re-verification).
+Sign-in method shown (Apple, Google, or email).
+Change password (email accounts only): current password, new password, confirm. Enforce a minimum of 8 characters.
+Forgot or reset password by email link.
+Active sessions or "Log out of all devices".
+Sign out.
+Delete account: a clear warning of exactly what will be deleted, a confirmation step by typing DELETE, and permanent deletion of all backend records and local data. Show a note: "Deleting your account does not cancel your subscription. Cancel it in the App Store or Google Play first." The deletion must really delete data, not just deactivate the account, because Apple and Google both require this.
+14.2 Subscription and Billing
+Current plan (Free or Pro), price, billing period, next renewal date.
+Plans: monthly $7.99 or yearly $39.99, with a "best value" label on yearly and a savings figure.
+Upgrade, change plan, and Manage subscription (opens the App Store or Google Play subscription page).
+Cancel subscription (explain it stays active until the period ends).
+Restore purchases.
+Billing history and receipts (link to the relevant store).
+Promo or referral code field.
+Clear free-trial terms if a trial is offered: length, price after trial, how to cancel.
+14.3 Appearance
+Theme: Light, Dark, or System default (dark by default).
+Accent colour choice (optional).
+Language: English, Spanish, Thai, Indonesian or Vietnamese at launch; selectable independently of device language, changeable at any time. Arabic and Simplified Chinese planned for phase two.
+14.4 Journeys and Capture
+Manage journeys: rename, edit duration, change photo frequency, archive, delete.
+Default pose tracks (Front, Side, Back).
+Camera defaults: front or rear camera, self-timer length (off, 5s, 10s), grid and guide visibility, ghost overlay default opacity, auto-capture on or off, sound on capture.
+Units: kg or lb, cm or inches.
+14.5 Notifications
+Photo reminders: on or off, days and time of day.
+Weekly progress summary: on or off.
+Milestone and streak messages: on or off.
+Product updates and offers: off by default.
+Link to the phone's system notification settings.
+14.6 Privacy and Data
+Permanent local privacy guarantee with data-flow explanation.
+Face and body data note: landmarks are computed on the device only.
+Passcode, Face ID or Touch ID app lock (optional) so photos cannot be opened without it.
+Hide previews in the app switcher (blur the screen).
+Export all my photos as a ZIP backup.
+Import a backup.
+Analytics opt-out toggle (analytics, if any, must be anonymous and contain no images).
+Download my data (non-image account data) and Delete all my data.
+Links to the Privacy Policy and Terms of Service.
+14.7 Help and About
+Help centre or FAQ, Contact support (email link with app version and device info prefilled), Report a bug, Send feedback.
+Rate the app.
+Invite friends and referral code.
+Follow us on social links (Instagram, TikTok, LinkedIn, all under Snapara).
+App version, Terms of Service, Privacy Policy, open-source licences.
+Medical disclaimer: "Snapara is not a medical device and does not provide medical advice."
+15. Legal, Compliance and Launch Readiness
+Privacy Policy and Terms of Service pages, linked in onboarding, Settings and the paywall. The Privacy Policy states clearly that photos are processed and stored on the device only.
+Age gate: users must confirm they are 18 or older. Do not allow minors, because the app handles body photos.
+Medical disclaimer shown on analysis screens and in Settings.
+Account deletion available inside the app (see 14.1).
+Subscription terms shown clearly on the paywall: price, period, auto-renewal, how to cancel.
+Permission prompts with plain explanations: camera (to take guided photos), photo library (to import photos), notifications (to remind you).
+Cookie and consent banner only if analytics or ads are used on the web version.
+Accessibility: readable font sizes, sufficient contrast, labels on buttons for screen readers.
+Error and empty states for every screen (no photos yet, no internet, camera denied, payment failed).
+Offline support: capture, compare and video export must work with no internet.
+App store listing assets must be prepared for iOS and Android: icon, screenshots, description, keywords.
+16. Launch Checklist
+Test sign up, login, logout, password reset and account deletion on supported physical iPhones and Android phones.
+Test guided capture in low light, with different distances, and with the front and rear camera.
+Test import of 20 or more photos and the auto-align fallback.
+Test video export in all three aspect ratios and all templates, and sharing to WhatsApp, email and Instagram.
+Test the paywall, purchase, restore purchases, cancel and renewal state.
+Confirm that no image data is sent over the network (check network traffic).
+Confirm that Delete all my data removes both local and backend data.
+Set up basic anonymous analytics for: onboarding completion, first photo taken, import used, video created, paywall viewed, purchase made.
+17. Goals, Reminders and Motivation
+17.1 Goals
+Each journey can have one main goal and several milestone goals.
+Main goal types: target date, finish the full journey, or a custom text goal such as "Step on stage in June".
+Milestone goals: photos taken this month (example: 12), consistency percentage (example: 80%), a streak length (example: 14 days), and weigh-in at start and end.
+Show non-weight goal progress in Today and reusable Goals detail in Progress.
+Let the user edit or archive a goal at any time. Changing a goal never deletes photos.
+When a goal is reached, show a celebration screen with a shareable milestone card (see 17.4).
+Weight goals are optional. Never require a weight to use any feature.
+17.2 Reminders
+Photo reminders on the user's chosen days and time, with a different message each time.
+A gentle "missed day" nudge the next day, sent once only, never repeated more than once.
+Milestone reminders: "Day 30 is tomorrow, a great moment for a photo."
+Optional weigh-in reminder at the start and end of a journey.
+Weekly summary notification with photos taken, consistency, and the next goal.
+Quiet hours setting (for example no notifications between 22:00 and 07:00).
+Snooze option (remind me in 1 hour, tonight, tomorrow).
+Reminders work with push notifications on the installed app and fall back to in-app banners if notifications are not allowed.
+Add a switch in Settings to turn each reminder type on or off (see 14.5).
+17.3 Streaks and Consistency
+Streak counts consecutive planned photo days completed, based on the user's own schedule. A 3-days-a-week plan is not penalised for the other days.
+One "freeze" per month lets a user miss a planned day without losing the streak.
+Show consistency as completed planned photo sessions divided by eligible planned sessions; multiple poses do not inflate it.
+Never use red warnings or guilt wording for missed days.
+17.4 Encouragement and Rewards
+A short positive message after every photo, chosen from a library of at least 30 lines. Examples: "Another day shown up. That's the habit.", "Future you will love this photo.", "Consistency beats perfection."
+Halfway moment: when a journey reaches 50%, show "You're halfway there" with the first and latest photo side by side.
+Badges: First Photo, First Week, 14-Day Streak, 30 Photos, Halfway There, Journey Complete, First Video Created, First Share.
+A shareable milestone card (image) with the journey name, day count and badge, without showing the user's body unless they choose to include a photo.
+Optional daily motivational quote or tip on the Home screen, which the user can turn off.
+Tone rules: positive, neutral about bodies, no comparing to other users, no weight-loss pressure, no shaming, and never describe any body as "bad".
+17.5 Wellbeing Guardrails
+Do not show any numeric judgement of a body as good or bad.
+Do not create unsafe weight-loss goals or restrictive intake targets; offer neutral documentation and professional support.
+Include a "Take a break" option that pauses all reminders and streaks without penalty.
+Make it easy to hide weight and analysis screens for users who prefer to focus on photos only.
+18. Additional Items Still Needed
+18.1 Empty States and First-Run Help
+First-time hints on the camera screen (a 3-step tip: stand here, use the frame, hold still).
+A short "How to take great progress photos" guide: same light, same distance, same time of day, same clothing, phone at chest height.
+Empty-state screens for no journeys, no photos, no goals, and no videos, each with one clear button.
+18.2 Photo Management
+Delete a single photo, retake a photo, change a photo's date or pose, and mark a photo as a favourite.
+Hide selected photos from videos without deleting them.
+Multi-select to delete or move photos between journeys.
+18.3 Notes and Journal (Optional)
+A short optional note on each photo day (mood, training, sleep) shown on the timeline.
+Notes stay on the device only, like photos.
+18.4 Multiple Journeys
+Free tier: one active journey. Pro tier: unlimited journeys and the ability to switch between them from the Home screen.
+Completed journeys move to an archive with their video and report still available.
+18.5 Support and Feedback Loops
+After the first video is shared, ask once for a rating, and never ask more than once every 60 days.
+An in-app feedback form with a simple "What would make Snapara better?" box.
+18.6 Growth Features for Creators and Coaches
+Referral codes with a simple counter showing how many people signed up with a code.
+A "Made with Snapara" watermark on free videos with the app name and domain snapara.app.
+Optional coach mode in a later version: a coach can view exported reports sent by clients. Not in version 1.
+18.7 Performance and Reliability
+Compress and resize images for storage while keeping the original on request.
+Run video export in the background with a progress indicator and the ability to cancel.
+Show a clear message if the device runs low on storage and offer to export a backup.
+Keep the app usable offline and sync only non-image data when the connection returns.
+19. Weight Tracker (Full Specification, Overrides Section 3.6)
+Build a complete but optional weight tracker. Where this section differs from 3.6, follow this section.
+
+19.1 Logging Weight
+A reusable Weight detail view inside Progress, accessible from Today; no extra bottom-navigation tab.
+"Add weigh-in" button with a large number input, a date picker (default today, past dates allowed) and an optional time of day.
+Units: kg or lb, switchable in Settings without losing old entries (convert automatically and keep one decimal place).
+Quick-adjust buttons for plus or minus 0.1 and plus or minus 1.
+Optional note per entry (for example "morning, after training" or "after travel").
+Optional link between a weigh-in and a photo taken the same day, so both appear together on the timeline.
+Edit and delete any entry. Warn gently if a new entry differs from the previous one by more than 5 kg or 10 lb in a day, and ask the user to confirm it.
+Weight is never required. Users can log only at the start and end of a journey, weekly, or daily, as they choose.
+19.2 Weigh-In Schedule
+Per journey, the user selects: start and end only, weekly, a few times a week, daily, or manual.
+Reminders follow the chosen schedule and can be turned off (see 17.2).
+Missed weigh-ins never break the photo streak.
+19.3 Chart and Trends
+A line chart of weight over time for the active journey, with points for each entry.
+A smoothed trend line (7-day moving average) so daily ups and downs do not discourage the user.
+Optional historical starting-weight reference line.
+Range selector: 30 days, 90 days, 6 months, 1 year, or the whole journey.
+Tap a point to see its date, value and note.
+Summary cards: starting weight, current weight, change since start (shown in kg or lb and as a percentage), historical range and recorded weekly average (not rate of weight change).
+Show historical changes only; never forecast weight loss or calculate a pace to reach a target.
+Photo markers on the chart where a progress photo was taken, so the user can tap a point and see the photo from that day (photos come from local storage).
+19.4 Goals Link
+Historical reference values only; no weight-loss goal progress or pace.
+Goals focus on user-selected logging, consistency and non-weight milestones.
+Celebrate user-defined non-weight milestones and completed logging habits, not weight changes.
+19.5 Use in Video and Report
+The video builder offers an optional "Show weight" overlay on each frame or only at the start and end, and a "Show change" end card such as recorded differences between selected dates (no rate or recommendation).
+The report shows the weight chart, start, end and change, if the user has enough entries and has not hidden weight.
+Weight overlays are off by default, so sharing a video never exposes a number unless the user chooses it.
+19.6 Privacy and Wellbeing
+Weight entries are always stored locally, never in the Snapara backend.
+A "Hide weight" switch removes all weight screens, charts, overlays and reminders for users who prefer to track photos only.
+No judgement wording: never label a number as good, bad, underweight, overweight or obese, and show no BMI by default.
+Do not provide weight-loss targets, projections, calorie budgets, intake minimum optimization, or exercise schedules for weight loss; historical logging only, optional and hideable. Never facilitate unsafe restriction or rapid weight loss. Offer neutral logging and encourage professional support.
+Include a disclaimer on the Weight screen: "For personal tracking only. Not medical advice."
+19.7 Import and Export
+Optional import of weight entries from a CSV file, and export of all entries as CSV.
+Include weight data only in the user-controlled local data export; backend account download contains no weight.
+Optional launch integration: Apple Health and Android Health Connect, using supported native integrations with explicit per-type permissions; manual entry remains available.
+19.8 Data Model Update
+Extend the WeightEntry entity: journey id, user id, date, time (optional), value stored in kilograms, note (optional), linked photo local id (optional), created date, edited date. Always store in kilograms and convert for display.
+
+20. Live Weight Page (Always Available, Separate From Reports)
+This section defines the main Weight screen and overrides the layout described in 19.3. It is a live page the user can open at any time, not part of the PDF or video. The visual reference is a clean growth-tracker style screen: a big current value at the top, a smooth line chart below it, range buttons, and the global five-button navigation.
+
+20.1 Layout (Top to Bottom)
+Header: the current weight shown as a large number with a unit badge (lb or kg). Tapping the badge switches the unit. A small arrow opens the full list of weigh-ins.
+Selected-date label: the date of the point the user is touching, shown above the chart (for example 01/01/27).
+Chart: weight on the vertical axis (pounds by default, kg optional) and date on the horizontal axis. A smooth line connects every weigh-in. The first point is the starting weight, and each new entry extends the line.
+Cursor: the user drags a vertical line across the chart to read the exact date and weight of any point. The big number at the top updates to the weight at the cursor.
+Reference lines (optional): a faint line for the historical starting weight.
+Range buttons under the chart: 1W, 1M, 3M, 6M, 1Y and ALL. ALL is the default.
+Within Progress, use inline controls or a segmented view for Add, Chart, Log and Settings; preserve the global five-button bottom bar.
+20.2 Example Behaviour
+On January 1 the user enters 190 lb. The chart shows one point.
+Two or three weeks later they add another weight. The line extends to the new point and the header shows the latest value.
+The chart rescales automatically to fit the lowest and highest entries with some padding.
+With only one entry, show a single dot and a hint: "Add another weigh-in to see your trend."
+20.3 Adding a Weigh-In
+The plus button opens a sheet with a large number input, the date (default today, past dates allowed) and an optional note.
+Saving returns to the chart with the cursor on the new point.
+Weight entries can be edited or deleted from the Log tab.
+20.4 Percentage View
+A toggle switches the vertical axis between weight (lb or kg) and percentage change from the starting weight (for example -3.2%).
+Do not show a percentage toward a weight-loss target.
+The header shows the change since start in the chosen mode.
+20.5 Visual Style
+Smooth curved line in the app's accent colour, thick enough to read on a phone, with a filled dot at the selected point.
+Light grid lines, large readable axis numbers, plenty of white space in light mode and the matching dark theme.
+Smooth animation when switching ranges.
+Works offline and loads instantly from local data.
+21. Generate Reports and Videos Any Time
+Reports and videos are not tied to the end of a journey. The user can generate a before-and-after PDF, report image or video at any time, for any date range.
+
+21.1 Date Range Picker
+Presets: Last 7 days, Last 30 days, Last 90 days, Since I started, and Custom range.
+Custom range: the user picks a start date and an end date from a calendar, with photos highlighted on the days they exist.
+The app shows how many photos and weigh-ins fall inside the chosen range before generating.
+21.2 Rules
+A video or before-and-after needs at least 2 photos in the range from the same pose track. If there are fewer, show a friendly message and offer to widen the range or switch the pose.
+The first and last photos in the range are used as Before and After by default, and the user can choose different ones.
+The report for a range includes: the dates, before and after photos, photos taken and consistency, weight at the start and end of the range with the change, the weight chart for that range, and the approximate visual analysis with its disclaimer.
+A one-week report works the same way as a 90-day report. Wording adapts to the range, for example "Week 1 progress".
+Users can generate as many as they like. Free tier gets a watermarked short preview; Pro removes the watermark and allows PDF export and full-length video.
+Generated files are created on the device and can be shared through the share sheet. Optionally keep a list of past reports inside the app, stored locally.
+21.3 Where It Lives
+A "Create" button on the Home screen and on the Compare screen opens the range picker, then the choice of output: Video, PDF report, or Before and After image.
+The final journey summary still exists as a suggested prompt when a journey completes, but it is only one of the ways to generate a report.
+22. Help, Support and Contact Us
+Add a Help and Support screen inside Settings (this extends 14.7).
+
+Friendly header text: "Have a question? We are here for you. Contact us and we'll be happy to help."
+A prominent Contact support button that opens the user's email app with a new message addressed to support@snapara.app. Prefill the subject with "Snapara support" and add the app version, device model and operating system at the bottom of the message body, labelled as optional to keep or delete.
+Show the address as plain text as well, support@snapara.app, with a Copy email button, so it can be used if no email app is installed.
+Also include: Help centre or FAQ (how to take good progress photos, how to import old photos, how to make a video, how to change units, how to cancel a subscription, how to delete an account), Report a bug, Send feedback, and Rate the app.
+State the expected reply time in one line, for example "We usually reply within 1 to 2 business days."
+Support links also appear on the paywall screen and on error screens, so users can reach out when a payment or export fails.
+23. Units and Regional Settings
+Snapara is used worldwide, so every measurement can be changed in Settings. Place these under a Units group in Settings, and offer the choice during onboarding as well. Default units come from the phone's region, and the user can always change them.
+
+23.1 Weight Units
+Kilograms (kg)
+Pounds (lb)
+Stone and pounds (st and lb), used in the UK and Ireland
+Pounds and ounces (lb and oz), shown when the user wants finer precision
+23.2 Height and Length Units
+Centimetres (cm)
+Feet and inches (ft and in)
+Inches only (in)
+23.3 Other Regional Options
+Date format: DD/MM/YYYY, MM/DD/YYYY, or YYYY-MM-DD.
+Week starts on: Monday, Sunday or Saturday (affects the weekly summary, the calendar picker and the "Last 7 days" wording).
+Time format: 12-hour or 24-hour.
+Language: English, Spanish, Thai, Indonesian and Vietnamese at launch. Support independent language selection, locale-aware formatting and RTL-ready layouts. Arabic and Simplified Chinese planned for phase two.
+23.4 Rules
+Store all weights in kilograms and all heights in centimetres in the data model, and convert only for display. Changing units never changes or loses any stored value.
+Converting between units rounds only for display. Keep full precision internally.
+The live Weight page, the chart axis, weigh-in entry, goals, reports, PDFs and videos all follow the chosen unit instantly after it is changed.
+Show the unit clearly next to every number. Tapping the unit badge on the Weight page switches between the user's chosen units quickly.
+Validate input: reject impossible values (for example a weight under 20 kg or over 400 kg, or a height under 100 cm or over 250 cm) with a friendly message.
+24. BMI Calculator and BMI Trend (Optional Feature)
+BMI is calculated by the app itself from height and weight, using a simple formula. No AI is needed, which makes it accurate and works offline. The formula is weight in kilograms divided by height in metres squared.
+
+24.1 Inputs
+Height entered once in the user's chosen unit (cm, or feet and inches), stored in centimetres. Editable at any time in the profile or Settings.
+Weight comes from the weigh-ins the user already logs. No extra entry is needed.
+Optional date of birth or age, stored on the device or backend as the user chooses. It is only used for wording and is never required.
+24.2 Where It Appears
+On the live Weight page, a toggle switches the chart between Weight, Percentage change, and BMI.
+A BMI card in the header or under the chart shows the current BMI value, the starting BMI, and the change since the start.
+A BMI value is calculated for every weigh-in so the user sees how BMI changed over time on the same chart with the same cursor.
+An optional BMI calculator sheet inside Progress lets anyone type a weight and a height in any supported units and see the result instantly, without saving anything.
+The generated report can include start BMI, end BMI and the change if the user turned BMI on.
+24.3 Wording and Safety
+BMI is off by default and switched on in Settings under Privacy and Data or Weight options.
+Show a short label wherever BMI appears: "A general reference only. BMI does not account for muscle, bone or body shape, and is not a medical diagnosis."
+Show the number and the trend only. Do not label the user as underweight, overweight or obese, and do not colour the chart red, amber or green by category.
+If the user wants more context, offer a "Learn about BMI" link that explains in neutral language what it measures and what it does not, and recommends speaking with a health professional for personal advice.
+Respect the Hide weight switch: when weight is hidden, BMI is hidden too.
+BMI is not shown in videos or shared images unless the user chooses to include it.
+24.4 Data Model Update
+Add height in centimetres to the User profile, optional.
+Add a setting called showBmi, default false.
+BMI values are computed on the fly from stored weight and height, not stored separately.
+
+Important implementation instruction: Sections 25 onward supplement the original Sections 1–24. Do not delete, replace, simplify or skip any existing requirements. Preserve all existing functionality, pricing, privacy rules, design requirements and technical architecture.
+
+25. Smart Photo Quality and Consistency Score
+Add an intelligent photo quality assessment system that helps users take more consistent progress photos.
+
+25.1 Photo Quality Score
+Optional photography-only score (off by default, withheld when reliability is limited); default feedback uses technical checkmarks based on:
+
+Lighting consistency.
+
+Camera angle.
+
+Camera stability.
+
+Distance from the camera.
+
+Image sharpness.
+
+Pose alignment.
+
+Full-body visibility.
+
+Background consistency.
+
+After each capture, show a short quality note covering lighting, distance, camera tilt and alignment with the previous photo. Display individual feedback, such as:
+
+"Your lighting is consistent."
+
+"Move slightly further back."
+
+"Your camera is tilted."
+
+"Try using the same background as your previous photo."
+
+"Great alignment with your previous session."
+
+The score evaluates photography quality only. It must never evaluate the user's body, attractiveness, fitness level or physical appearance.
+
+25.2 Comparison Reliability
+When comparing two photos, display a comparison reliability indicator:
+
+High consistency.
+
+Moderate consistency.
+
+Limited consistency.
+
+Explain which photographic conditions may affect the comparison. Do not present this indicator as medical or scientific certainty.
+
+All calculations must happen locally on the device.
+
+
+Include the "How to take great progress photos" guide from section 18.1 in the first-run experience.
+
+26. Snapara AutoMovie — One-Tap Transformation Video
+Add a feature called AutoMovie that automatically creates a professional transformation video with minimal user input.
+
+The user selects a journey, date range and pose track, then taps "Create AutoMovie."
+
+Snapara automatically:
+
+Selects suitable photos.
+
+Arranges photos chronologically.
+
+Identifies duplicate or blurry photos and suggests excluding them.
+
+Aligns and crops the selected photos.
+
+Selects suitable transitions.
+
+Adjusts the duration based on the number of photos.
+
+Adds optional date and day counters.
+
+Creates an opening title and closing comparison.
+
+Generates a preview before export.
+
+Offer three automatic styles:
+
+Cinematic Transformation.
+
+Social Media Reveal.
+
+Clean and Minimal.
+
+Allow users to edit every automatically selected option before exporting.
+
+Use the existing Free and Pro export restrictions. All processing remains on the device.
+
+27. Advanced Guided Camera Features
+27.1 Voice Guidance
+Add optional spoken camera instructions for users standing away from their phones.
+
+Examples:
+
+"Move back slightly."
+
+"Move to your left."
+
+"Hold still."
+
+"Ready in three, two, one."
+
+"Photo captured."
+
+Voice guidance can be enabled or disabled in Settings.
+
+27.2 Automatic Pose Sequence
+Allow users to complete multiple poses in one guided session without touching the phone between photos.
+
+Example sequence:
+
+Front pose.
+
+Left-side pose.
+
+Back pose.
+
+Right-side pose.
+
+The app announces the next pose, waits for alignment and captures the photo.
+
+Use canonical Front, Left, Right, Back tracks. Keep legacy Side records intact until the user confirms Left or Right; never guess when uncertain.
+
+27.3 Camera Level Indicator
+Use device orientation sensors, where supported, to show whether the phone is level.
+
+Display a simple visual level indicator and provide manual guidance when orientation sensors are unavailable.
+
+27.4 Capture Profiles
+Allow users to save reusable photography setups containing:
+
+Preferred camera.
+
+Camera height reference.
+
+Framing reference.
+
+Pose selection.
+
+Timer settings.
+
+Ghost overlay opacity.
+
+Lighting reference.
+
+Location name, entered manually.
+
+Examples: Home, Gym, Studio and Competition Prep.
+
+Do not collect GPS location for this feature.
+
+
+27.5 Adaptive native inference
+Use a lightweight pose model for live feedback (Lite where available) and a supported Full model for import/final alignment when resources permit; avoid Heavy by default. Prefer hardware acceleration where device testing verifies it; use CPU or manual guides when unavailable. Benchmark instead of promising FPS. Aim for responsive guidance (about 15–20 inferences/sec on capable phones, lower when needed), downscale inference frames independently of original capture, process latest frame only, never queue stale frames, use visibility gating and roughly one second stability/hysteresis, pause while hidden, handle thermal and memory pressure. Use native worker threads or isolates where appropriate; keep UI smooth. Preload after auth, cache licensed models, reuse instances and release resources on exit. Provide live comparison of lighting, distance, framing and tilt against previous matching pose; only technical feedback and manual override. No mandatory face detection or exact body shape match. Record opt-in coarse performance diagnostics without images, filenames, landmarks or personal body information.
+
+28. Smart Photo Alignment and Visual Integrity
+Improve photo alignment while preserving an honest representation of the user's progress.
+Snapara must show real progress, never manufactured progress.
+
+Alignment may only rotate, uniformly scale, and position photos using stable landmarks, and correct mirrored selfies and orientation.
+
+Offer optional brightness and white balance correction.
+
+Manual alignment controls (drag, pinch, rotate) and a "Reset all adjustments" button.
+
+Preserve original photos permanently unless the user deletes them.
+
+Provide an Original / Aligned toggle on the Compare screen.
+
+Never digitally reshape, slim, enlarge or retouch any part of the user's body, reduce waist size, enlarge muscles, remove body fat or artificially exaggerate a transformation. Never stretch body regions to force matching proportions.
+
+Never use generative AI to invent body parts, missing frames or in-between transformation stages.
+
+Never exaggerate a transformation with filters, contrast or distortion.
+
+29. Encrypted Backup, Recovery and Device Transfer
+Extend the existing ZIP backup and restore functionality with an optional encrypted backup format.
+
+The backup should include:
+
+Original photos.
+
+Aligned photos.
+
+Journey information.
+
+Photo dates and pose tracks.
+
+Weight entries.
+
+Goals and milestones.
+
+Notes.
+
+User preferences.
+
+Saved video and report configurations.
+
+Require authenticated encryption for encrypted backups using established audited libraries; protect with a user-controlled password and optional recovery key. Do not write custom cryptography.
+
+Provide options to:
+
+Create an encrypted backup.
+
+Restore from an encrypted backup.
+
+Transfer journeys to a new phone by exporting a backup and restoring it there.
+
+Show the date of the last successful backup on Home and in Storage settings, with optional backup reminders (for example every 2 weeks).
+
+Restore from a backup, with an integrity check before anything is changed.
+
+Warn clearly: "If you lose both your backup password and recovery key, your encrypted backup cannot be recovered."
+
+Backups are never uploaded to Snapara servers. The user chooses where to save the file, such as Files, iCloud Drive, Google Drive or email.
+
+Validate every imported file and reject anything damaged or from an unknown format.
+
+Backup and recovery must not require a Pro subscription.
+
+
+29.1 Automatic recovery
+Offer optional scheduled incremental encrypted backup to user-selected provider (iCloud Drive/Google Drive or local folder where platform permits). No Snapara-hosted backups, no recovery secrets sent to backend. Verify platform permissions, provide manual encrypted export if scheduled tasks unavailable, clearly show actual last success and failures rather than imply background work always runs. Generate recovery key locally, offer secure user-controlled storage; authenticate archive contents, verify hashes and schema, stage restore before atomic commit, handle duplicates and conflicting records without silent overwrite. Include lifestyle records, chapters, local audio, settings and saved configurations. Warn before low storage and sign-out if not backed up, and explain uninstall risk during onboarding and backup setup; reminder after seven days optionally. No backup paywall. Explain copies controlled by the user or recipients are outside Snapara deletion controls.
+
+30. Face Privacy and Anonymous Sharing
+Users can protect their identity whenever they export or share.
+
+Options for exported photos, cards, reports and videos: blur face, pixelate face, cover face with a neutral shape, or crop the face out where practical.
+Options to hide display name, journey name, exact dates, weight and BMI on anything exported.
+Remove GPS and other identifying metadata from every exported file.
+Face detection and masking run locally on the device, using the same on-device pose and face models. No image is sent to a server.
+If automatic face detection fails, let the user drag and resize the mask by hand.
+Show a final privacy preview before sharing.
+These changes apply only to exported or previewed copies. Never modify the original photos.
+Remember the user's last privacy choices as a default in Settings.
+
+31. Advanced Progress Comparison
+Extend the existing Compare screen with additional viewing options.
+
+31.1 Multi-Date Comparison
+Allow users to compare up to four dates simultaneously.
+
+Example:
+
+Day 1.
+
+Day 30.
+
+Day 60.
+
+Day 90.
+
+Display photos in a consistent frame with optional dates, day counters and weight labels.
+
+31.2 Animated Comparison
+Add a looping comparison mode that alternates between selected photos using hard cuts or gentle crossfades.
+
+Do not generate artificial intermediate body shapes.
+
+31.3 Comparison Bookmarks
+Allow users to save favourite comparisons with custom names.
+
+Examples:
+
+First Month.
+
+Halfway Progress.
+
+Competition Ready.
+
+One Year Journey.
+
+Saved comparisons remain available for future viewing, editing and export.
+
+31.4 Calendar View
+Add a calendar-based timeline that shows:
+
+Days with progress photos.
+
+Days with weigh-ins.
+
+Completed photo sessions.
+
+Milestones.
+
+Optional journal entries.
+
+Tapping a date opens the corresponding locally stored information.
+
+32. Optional Manual Body Measurements
+Add a separate optional measurement tracker for users who want to record measurements manually.
+
+Supported measurements:
+
+Waist.
+
+Chest.
+
+Hips.
+
+Shoulders.
+
+Upper arms.
+
+Forearms.
+
+Thighs.
+
+Calves.
+
+Neck.
+
+Custom measurements.
+
+Allow separate left and right measurements where applicable.
+
+Features:
+
+Date-based measurement entries.
+
+Individual measurement charts.
+
+Starting and current measurements.
+
+Change over a selected date range.
+
+Optional measurement goals.
+
+Optional notes.
+
+CSV import and export.
+
+Optional inclusion in reports and videos.
+
+Store measurements in centimetres and convert to the user's preferred display units.
+
+All measurements must be entered manually and stored locally.
+
+Do not claim that Snapara can accurately calculate physical measurements from ordinary progress photos.
+
+The feature is optional and can be hidden completely.
+
+33. Professional Video Export Enhancements
+Extend the existing video builder with professional editing options.
+
+33.1 Export Quality
+Offer supported export resolutions:
+
+480p.
+
+720p HD.
+
+1080p Full HD.
+
+4K, where supported by the device.
+
+Offer supported frame rates:
+
+24 fps.
+
+30 fps.
+
+60 fps, where supported.
+
+Detect device capabilities before presenting export options.
+
+33.2 Advanced Editing
+Allow users to:
+
+Reorder selected photos manually.
+
+Exclude individual photos.
+
+Adjust how long each photo appears.
+
+Add custom titles.
+
+Choose text positions.
+
+Select fonts and text colours.
+
+Add opening and closing cards.
+
+Adjust transition duration.
+
+Preview the complete video.
+
+Save custom template configurations.
+
+33.3 Social Media Safe Zones
+Display optional safe-zone guides for TikTok, Instagram Reels and YouTube Shorts so important text is not hidden behind platform interface elements.
+
+33.4 Export Reliability
+Estimate the output file size before rendering.
+
+Check available storage where supported.
+
+Display rendering progress.
+
+Allow cancellation and retry.
+
+Save the video configuration before rendering.
+
+Recover the configuration if rendering is interrupted.
+
+Offer a lower-resolution fallback if the device cannot complete the selected export.
+
+Explain when the app must remain open during rendering.
+
+Never promise an export format or resolution that the current device cannot produce.
+
+
+33.5 Unified rendering and LifeMovie
+One shared rendering pipeline for seven original video templates, three AutoMovie styles, all card styles, recaps and LifeMovie. Configuration-driven timelines, reusable visual components, immutable local source media, cached transforms and thumbnails, preview at lower resolution, bounded streaming frame production, hardware encoding when supported, configurable duration, text, transitions, music and output settings. Do not hold every decoded frame in memory. Preflight codec, available disk, thermal state and estimated size; adapt quality and suggest splitting very large exports, without artificial photo-count restrictions. Save configuration before rendering, support cancellation, retry, interrupt recovery and native background processing only when permitted; explain foreground requirements. Validate actual playable files before success. LifeMovie is an optional story mode inside AutoMovie, not another editor: opening photo/goal, selected activities, meal photos or notes, sleep/habit records, milestones, real chronological progress photos, optional recorded statistics and closing chapter. User-recorded voiceover with optional local captions and edit controls. All personal overlays off until selected; preview and confirm before sharing. Never imply lifestyle entries caused physical changes, generate fictional images, or use remote AI/video tokens.
+
+34. Personalised Home Screen
+Allow users to customise their Home screen without removing any existing functionality.
+
+Optional dashboard cards:
+
+Active journey.
+
+Next photo reminder.
+
+Latest progress comparison.
+
+Photo consistency.
+
+Current weight.
+
+Weight trend.
+
+Body measurements.
+
+Goals and milestones.
+
+Latest video.
+
+Latest report.
+
+Backup status.
+
+Motivational message.
+
+Allow users to reorder, show or hide individual cards.
+
+Provide three preset dashboard layouts:
+
+Photo Focus.
+
+Fitness Progress.
+
+Creator Studio.
+
+Respect all existing weight, BMI and analysis visibility settings.
+
+35. Journey Recaps and Memories
+Automatically prepare optional local journey recaps.
+
+Recap types:
+
+Weekly recap.
+
+Monthly recap.
+
+90-day recap.
+
+Annual recap.
+
+Journey completion recap.
+
+Custom date-range recap.
+
+Each recap may include:
+
+Number of photos.
+
+Completed photo sessions.
+
+Consistency.
+
+Selected milestone photos.
+
+Before-and-after comparison.
+
+Optional weight or measurement changes.
+
+Achievements.
+
+A short encouraging message.
+
+Add an optional "On this day" feature that shows a progress photo from a previous month or year.
+
+Do not display sensitive photos directly in notifications or on the device lock screen.
+
+Users must be able to disable recaps and memories independently.
+
+
+35.1 Lifetime Chapters and Weekly Review
+Allow completed journeys to become linked chapters; extend, renew or start a maintenance/next chapter without losing history, with one active chapter on Free and unlimited active journeys on Pro. Provide a unified lifetime timeline and chapter filters. Optional weekly review shows actual completed sessions, selected photos, recorded activities, sleep summaries, notes and non-weight milestones; explain missing data and never score overall wellbeing. One-tap recap or standard coach check-in. Reminders and review frequency are configurable; no pressure after pauses. Never include private photos or body statistics in lock-screen notifications.
+
+36. Optional Additional Monetization
+Preserve the existing Free and Pro subscription plans:
+
+Free: $0.
+
+Pro monthly: $7.99.
+
+Pro yearly: $39.99.
+
+Add support for an optional one-time purchase called Single Premium Export.
+
+Suggested initial test price: $2.99 per export.
+
+This purchase allows a Free user to export one selected premium transformation video without subscribing.
+
+The purchase includes:
+
+Watermark removal for the selected export.
+
+Full video duration.
+
+Supported HD export quality.
+
+The selected premium template.
+
+Allow the user to retry failed exports without purchasing again.
+
+Use the existing supported payment infrastructure and validate purchase entitlements securely.
+
+Make the feature and price configurable through admin settings. Keep it disabled until the product owner chooses to activate it.
+
+Do not remove any existing Free or Pro benefits.
+
+37. Creator Growth and Organic Marketing
+37.1 Custom Creator Branding
+Allow Pro users to optionally add:
+
+Their own logo.
+
+Social media username.
+
+Brand colours.
+
+Custom opening title.
+
+Custom closing card.
+
+Logos and branding images must remain on the device.
+
+37.2 Social Media Caption Generator
+Generate optional captions based on the journey name, selected dates, photo count and milestones.
+
+Offer caption styles:
+
+Motivational.
+
+Professional.
+
+Personal story.
+
+Short and minimal.
+
+Competition preparation.
+
+Allow users to edit and copy captions.
+
+Use local text templates. Do not send photos or personal body data to an external AI service.
+
+37.3 Referral Sharing
+Generate shareable Snapara invitation links containing the user's referral code.
+
+Track non-sensitive referral information:
+
+Referral link clicks.
+
+Successful registrations.
+
+Successful paid conversions.
+
+Keep referral rewards configurable and disabled until approved by the product owner.
+
+Never include private journey information or photos in referral links.
+
+
+37.4 Partner acquisition and coach check-ins
+Offer gym, studio, coach, trainer, nutrition professional and creator challenge codes using existing referral infrastructure, consented aggregate completion counts only, optional co-branded challenge cards, hashtags and local editable captions. No participant photos or private health/lifestyle data are automatically visible to a partner. Standard weekly Coach Check-In within Reports: selectable range, pose comparison, photo session counts, consistency, optional notes and user-selected historical measurements/lifestyle data; export PDF/image or encrypted local file bundle with privacy preview and explicit consent. Recipients need no Snapara account to view standard exported files; do not bypass authentication for app access. No hosted photo/viewer links; optional expiry on local encrypted bundle is not enforceable after recipient copies data and must not be advertised as revocation. Full multi-client dashboard and paid coach subscription remain future scope.
+
+38. Interactive Demo and First-Time Experience
+Add an optional "Explore Demo" feature after authentication.
+
+Use licensed or synthetic adult demonstration photos with appropriate usage rights.
+
+The demo allows prospective users to experience:
+
+Before-and-after comparison.
+
+Photo alignment.
+
+Transformation videos.
+
+Weight charts.
+
+Progress reports.
+
+Video templates.
+
+Require authentication before exploring the demo; no payment required.
+
+Clearly label all demonstration data as sample content.
+
+Keep demo data separate from real user journeys.
+
+39. Admin Dashboard and Business Analytics
+Create a secure administrator-only dashboard.
+
+39.1 Business Metrics
+Display permitted, privacy-preserving metrics:
+
+Total registered users.
+
+Active users.
+
+New registrations.
+
+Free users.
+
+Pro subscribers.
+
+Monthly recurring revenue.
+
+Annual recurring revenue.
+
+Paid conversion rate.
+
+Subscription cancellations.
+
+Subscription renewals.
+
+Referral conversions.
+
+Successful video exports.
+
+Failed video exports.
+
+Onboarding completion rate.
+
+First-photo completion rate.
+
+First-video creation rate.
+
+39.2 Admin Controls
+Allow authorised administrators to manage:
+
+Subscription prices.
+
+Free tier limits.
+
+Optional one-time purchase prices.
+
+Promotional codes.
+
+Referral rewards.
+
+Feature flags.
+
+Available video templates.
+
+Support announcements.
+
+Maintenance messages.
+
+FAQ content.
+
+Minimum supported app version.
+
+39.3 Admin Privacy Restrictions
+Administrators must never be able to access:
+
+User photos.
+
+User videos.
+
+Body landmarks.
+
+Body analysis.
+
+Personal journal entries.
+
+Private backup files.
+
+Manual body measurements.
+
+Respect analytics opt-out preferences.
+
+Do not send image thumbnails, filenames, personal notes or body values to analytics services.
+
+Use role-based access control, administrator authentication and audit logs for administrative actions.
+
+40. Storage Management and Photo Recovery
+Add a dedicated Storage Management screen.
+
+Display, where measurable:
+
+Total local storage used.
+
+Original photo storage.
+
+Aligned photo storage.
+
+Thumbnail storage.
+
+Generated video storage.
+
+Report storage.
+
+Estimated available storage.
+
+Last backup date.
+
+Allow users to:
+
+Clear temporary files.
+
+Delete generated video files without deleting original photos.
+
+Remove unused thumbnails.
+
+Review large files.
+
+Create a backup.
+
+Use app-private persistent storage and platform storage diagnostics.
+
+Add a local Recently Deleted folder that retains individually deleted photos for up to 30 days unless permanently deleted sooner.
+
+Allow users to restore or permanently delete these photos.
+
+The existing Delete All My Data and Delete Account functions must bypass Recently Deleted and permanently remove the relevant data immediately.
+
+
+40.1 Device diagnostics and storage
+Show available storage, original/derived/cache/output usage, projected export needs and local camera/model/encoder capabilities. Warn before space becomes critical, offer cleanup of regenerable files and verified backup. Do not silently recompress or discard originals. Support paginated search and performant long multi-year archives, including thousands of photos where storage allows. Test mid-range and older supported devices, interrupted exports, storage exhaustion and migrations.
+
+41. Accessibility and Inclusive Design Enhancements
+Extend the existing accessibility requirements with:
+
+Large text support.
+
+High-contrast mode.
+
+Reduced motion mode.
+
+Screen reader support.
+
+Accessible chart descriptions.
+
+Large touch targets.
+
+One-handed camera controls.
+
+Optional vibration feedback where supported.
+
+Optional spoken camera guidance.
+
+Visual alternatives to sound notifications.
+
+Accessible comparison slider controls.
+
+Support different body shapes, heights, skin tones, mobility levels and photography environments.
+
+Allow users to capture seated or upper-body progress photos using optional dedicated framing profiles.
+
+Do not require every user to stand or complete every pose.
+
+Keep comparisons within matching framing and pose tracks.
+
+42. Security and Privacy Hardening
+Implement additional security measures appropriate for a privacy-first application.
+
+Use HTTPS.
+
+Implement a restrictive Content Security Policy.
+
+Protect against cross-site scripting.
+
+Validate all user inputs.
+
+Use secure authentication and session handling.
+
+Protect administrative endpoints.
+
+Verify payment webhooks.
+
+Prevent unauthorised access to account records.
+
+Avoid third-party scripts on sensitive photo screens.
+
+Prevent image data from appearing in crash reports or error logs.
+
+Validate imported files and backup archives.
+
+Use established cryptographic libraries rather than custom encryption.
+
+Regularly audit dependencies for security vulnerabilities.
+
+No setting may permit photos, videos, body landmarks or private records to be uploaded to Snapara servers.
+
+Explain precisely which account, subscription, referral and consented non-sensitive metrics are processed by Firebase; no private record synchronization.
+
+Only advertise biometric protection or app-switcher privacy when supported and verified on the current platform.
+
+
+42.1 Verifiable privacy
+Publish plain-language privacy transparency page and in-app privacy label: what is device-local, what Firebase receives, what user-selected backups and exports do, what deletion can and cannot erase. Link from welcome, Settings, paywall and share preview. Security review and independent audit are launch objectives; do not claim completion without evidence. Verify network allowlists and data flows, account isolation, key management, backup recovery, permissions and deletion. Prevent private data from entering crash logs, telemetry, third-party SDKs or backend. Mandatory authentication does not itself prevent hacking; enforce authorization at every backend endpoint.
+
+43. Native Installation and Mobile Reliability
+Improve the installed mobile app experience.
+
+Include:
+
+Custom Snapara app icon.
+
+Branded splash screen.
+
+Native app lifecycle, safe area and standalone experience.
+
+App Store installation and onboarding guidance for iPhone.
+
+Google Play installation guidance for Android.
+
+Offline application functionality after authenticated setup.
+
+Local caching of required pose detection models.
+
+Safe application update handling.
+
+Local database version migrations.
+
+Automatic recovery from interrupted operations.
+
+Compatibility checks for camera and video APIs.
+
+Clear offline and unsupported-feature messages.
+
+Application updates must never delete existing photos, journeys, settings or weight entries.
+
+Test long-running journeys containing hundreds of photos.
+
+Where a requested feature is unsupported by the device or operating system, provide a safe fallback and explain the limitation. Do not silently substitute a non-functional button or simulated result.
+
+44. Future Expansion Readiness
+Prepare the application architecture for optional future expansion without activating these features in Version 1.
+
+Potential future products:
+
+Snapara Coach.
+
+Branded trainer reports.
+
+Multiple client management.
+
+Gym and fitness studio subscriptions.
+
+Expanded Apple Health integration beyond the launch scope.
+
+Expanded Android Health Connect integration beyond the launch scope.
+
+Additional languages.
+
+Additional professional video templates.
+
+Any future coach functionality must require explicit client consent and preserve Snapara's privacy-first principles.
+
+Do not implement cloud photo hosting or automatic sharing.
+
+45. Shareable Progress Card (Day 1 vs Day X)
+This is the main growth feature. Build it so a user can post a result in one tap.
+
+A Share card button appears on the Compare screen, on the Home screen after a new photo, and on every milestone celebration.
+The card is a single image generated locally using the shared native composition engine. Sizes: 9:16 (Stories, TikTok), 4:5 (Instagram feed) and 1:1.
+Card layout: Day 1 photo on the left, Day X photo on the right, a large "Day X" counter, the journey name, and a small "Made with Snapara, snapara.app" footer.
+Optional lines the user can switch on or off: dates, weight change (for example historical change), photos taken, consistency percentage. All are off by default except the day counter.
+Card styles: Clean, Bold, Dark and Minimal. Remember the last style used.
+Stats-only card for users who do not want to show their body: day count, streak, photos taken and badge, with no photos.
+The free tier card carries the Snapara footer. Pro users can hide the footer or add their own username.
+Share through the native share sheet. Nothing is posted automatically and nothing is uploaded.
+Before sharing, show a preview and an optional face privacy step (see section 30).
+
+46. 30-Day Challenge Mode
+Challenges give creators and coaches a reason to invite people, and give users a clear short goal. Keep version 1 simple and private.
+
+A Challenges entry on Home offers preset challenges: 7-Day Kickstart, 30-Day Consistency, 60-Day Transformation and 90-Day Transformation.
+Starting a challenge creates a journey with the matching duration, a photo schedule, reminders and a goal such as "Take 12 photos in 30 days".
+Challenges are based on consistency, not weight loss. Success means showing up and taking the planned photos.
+Each challenge has a hashtag, for example #Snapara30, shown on the share card and copied to the clipboard with the caption.
+A challenge code (for example SNAP30-ALEX) lets a coach or creator invite followers. Entering a code starts the same preset challenge and records only the code in the database for referral counting. No photos, names or body data are shared.
+Progress screen: day count, photos completed, streak, and a progress bar toward the finish.
+Milestone moments at 25%, 50%, 75% and completion, each with an encouraging message and a share card.
+Completion screen: Before and After card, a badge, and a one-tap video using the Before and After Split template.
+Optional private accountability partner in a later version. Not in version 1.
+Tone rules from section 17.4 apply. Never rank users against each other and never show other people's photos.
+
+47. Final Implementation and Acceptance Testing
+All original requirements from Sections 1–24 remain mandatory.
+
+Integrate the additional requirements into the existing build sequence without removing existing functionality.
+
+Before declaring any feature complete:
+
+Verify that every button performs its intended action.
+
+Verify that forms save and retrieve actual data.
+
+Verify that charts use actual stored entries.
+
+Verify that photo comparisons use actual selected photos.
+
+Verify that generated videos are real playable video files.
+
+Verify that reports export correctly.
+
+Verify that payments and subscription entitlements work correctly.
+
+Verify that backup and restore preserve user data.
+
+Verify that unit conversions do not alter stored values.
+
+Verify that privacy settings are respected throughout the application.
+
+Verify that no photos, video frames or body-analysis data are transmitted to servers.
+
+Verify that existing data survives application updates.
+
+Verify that the application works on supported iOS and Android native devices.
+
+Verify accessibility, empty states, loading states and error handling.
+
+Do not use placeholder functionality, fake success messages, simulated payments or fabricated analysis in the production application.
+
+Maintain a feature completion checklist covering Sections 1–49.
+
+If Flutter or the device platform cannot support a requirement, clearly identify the limitation and provide a safe, functional fallback where possible. Do not silently omit the requirement.
+
+Before calling any section finished, test it on supported physical iPhones and Android phones.
+
+
+47.1 Additional release checks
+Maintain traceability for all 49 sections and prior 67 feature families; each condition gets test ID, actual device/platform, observed result, owner and unresolved risks. Test sign-in and verification, post-auth demo isolation, time-to-first-result, offline manual workflows, adaptive camera performance, HEIC/Live Photo and batch import, canonical poses and legacy migration, all templates/aspect ratios/device-supported codec options, LifeMovie narration and privacy selection, weekly review and chapter continuity, coach export, native health permissions/revocation, localized store prices and purchase verification, full encrypted backup and recovery on another device, no sensitive network traffic, low-memory/low-storage recovery, five launch languages and RTL layout readiness. Run unit/widget/integration tests plus physical iOS and Android tests. No simulated production success. Do not say a screen is reviewed without actual inventory and review evidence.
+
+48. Agreed Product Updates — Launch Requirements and Limited Overrides
+These consolidated requirements reinforce the architecture and feature rules above. Preserve the original feature families, native Flutter/Firebase architecture, company/domain/support details, camera implementation, original editing tools, templates, pricing ($7.99 monthly / $39.99 annually), existing Free/Pro entitlements, security, accessibility, backups, admin tools and other unrelated requirements. Build a complete integrated launch product, not a reduced MVP. Internal implementation milestones are not release-scope cuts.
+
+48.1 Product and navigation
+Snapara is a personal transformation and lifestyle organizer, not merely a photo tracker. Today’s Journey is the default home screen; keep all existing customizable cards and quick camera access. Preserve the founder-approved five-button bottom navigation in this exact order: Today, Progress, Capture, Lifestyle, Reports. Capture is the prominent central action. Profile is accessed at the top. Use contextual cards and sheets within each destination. Provide a unified chronological timeline linking photos, weight records, meals, activities, sleep, habits and milestones by date. All lifestyle modules are optional and can be hidden. Camera overlays and time-lapse remain the main marketing hook. Daily organization and long-term transformation stories provide ongoing value.
+
+48.2 Daily organization
+Add a local daily planner, calendar and timeline with editable recurring events, weekly templates, custom categories, notes, completion status and optional reminders. Support user-entered meals and meal photos, meal times, optional manual calorie values for neutral historical logging only, existing plans supplied by the user or their professional, gym, workouts, cycling, swimming, walking, sleep, hydration, other habits (including smoking-related habit records), appointments and photo sessions. Users choose their own schedules; no automatically prescribed diets, calorie targets, workouts, sleep targets or health programs. Use existing quiet hours, snooze and notification preferences. Allow natural-language text and optional voice entry processed locally; preview parsed events and obtain confirmation before saving or changing reminders. Provide manual forms when offline speech recognition is unavailable. Do not require cloud speech services.
+
+48.3 Sleep and optional integrations
+Support manual sleep start/end or duration, optional notes and descriptive history. Offer optional Apple Health and Android Health Connect integrations at launch through supported native capabilities or a verified native companion/bridge. Implement with native HealthKit and Health Connect adapters; if permissions or device capabilities are unavailable, clearly explain and retain manual entry. Request explicit granular permission for available sleep, activity and weight records; allow disconnecting, deduplication, source labels, and deletion of imported data. An authenticated account is required for initial access; manual logging and supported local integrations do not need a separate account. Never infer actual sleep from screen-off time or phone inactivity.
+
+48.4 Dashboard and descriptive intelligence
+Retain the full existing interactive weight chart, monthly/custom ranges, cursor, units, optional BMI (off by default), optional measurements and visual comparison controls. Add descriptive charts and timelines for recorded lifestyle information. AI operates on-device only and describes solely user-recorded or explicitly authorized imported data. It may organize entries, summarize observed changes, form neutral factual reports and stories and provide nonjudgmental encouragement. No recommendations, diagnoses, causal claims, medical interpretations, food grading, body grading, weight-loss forecasts or advice. Existing visual analysis remains local, approximate, and plainly labelled. If local AI is not feasible, use deterministic local summaries and user-editable templates, never undisclosed remote processing or fabricated analysis. Guardrails override conflicting target-weight progress bars, weight-loss milestones, pace calculations, or restrictive eating features.
+
+48.5 Transformation story and sharing
+Extend existing AutoMovie and report tools, preserving all templates and editing features. Let users optionally include selected lifestyle records, milestones, sleep and activity history, their own recorded voice narration, and captions in their selected language. Keep the private complete version and an optional sharing version with granular controls for face, voice, photos, weight and lifestyle details. All sensitive processing and rendering stays local; no automatic publication. Reports for trainers, fitness coaches, nutrition professionals or doctors are descriptive and user-controlled, not clinical advice. Explicitly confirm every external disclosure. Preserve local file exports; exported PDFs/videos cannot be revoked after delivery. A revocable link may be offered only through a separately authorized, supported secure mechanism that does not violate the existing prohibition on Snapara-hosted photos, video frames or body analysis; explain that recipients may retain copies. If unavailable, keep file export and do not simulate a link.
+
+48.6 Mandatory authentication and privacy
+Require verified registration or login before access to any application feature, including demo and camera. No guest mode. Support Apple, Google and verified email. Keep Free/Pro entitlements separate from authentication. After initial authentication, support secure offline local use with a bounded locally validated session. Account backend is limited to authentication, account management, subscriptions, referral/challenge codes and permitted business metrics. Local-only personal data storage is permanent, not a switch. Optional encrypted backups and transfer remain as specified in Section 29 and never require Pro. No personal journey content sync to Snapara servers. Photos, video, audio, landmarks, health, meal, sleep and habit data remain local; optional encrypted backup to user-selected storage and explicit exports are separate. Add lifestyle entries to local storage, user-controlled encrypted backups, export and deletion. Protect private content with supported device biometric authentication (fingerprint or Face ID) or secure passcode fallback where biometrics are unavailable; never claim biometric support without verification. No sensitive records in analytics or logging. Preserve original privacy promises and document platform limitations honestly.
+
+48.7 Localization and terminology
+Launch in English, Spanish, Thai, Indonesian and Vietnamese. Arabic and Simplified Chinese are phase-two candidates pending founder confirmation; RTL architecture must be ready from day one. Device locale may suggest an initial language, but users may change language independently at any time in Settings. Localize UI, validation, reminders, narration/captions where supported, reports, help and legal text; format dates, numbers and units consistently. Draft translations using AI, then require native-speaker review in each launch language before release. Maintain a reviewed multilingual terminology file containing approved neutral terms and disallowed judgmental/shaming language. Use supportive, neutral wording throughout. Never label meals, bodies, habits or people as good/bad, failures, shameful or inferior; avoid pressure and moralizing. Apply the same tone to all AI output, reminders, reports, captions and marketing.
+
+48.8 Business and acceptance
+Keep original monetization prices, tier definitions and referral features unless the founder separately changes them. Target individuals, fitness creators, gym coaches, personal trainers and nutrition professionals as acquisition channels; full multi-client management remains future scope. Market the camera and transformation time-lapse, retain users through Today’s Journey, and communicate the integrated lifestyle value honestly. Verify competitors before making first/only/best claims. Do not invent trial duration, market rankings or competitor findings.
+Extend acceptance tests to verify mandatory authentication and secure offline operation after sign-in, local-only AI and speech fallbacks, every launch language and language switching, RTL readiness, actual storage and deletion of lifestyle records, manual sleep entry, authorized integrations where supported, offline behavior, neutral summaries, optional report and narration fields, explicit sharing confirmation, and accurate limits of link revocation. Preserve and test all original requirements not explicitly superseded.
+
+
+49. Final Founder Decisions — Unified UX, Authentication, Local Architecture, and Verification
+This section is the unified navigation and acceptance contract; implement shared components once. Do not interpret simplification as a reduction in launch scope. Preserve the original feature families, Free and Pro pricing, domain, brand, legal entity, support address, video templates, export tools, admin features, privacy controls and original acceptance tests except explicit changes below. Preserve the existing five-button navigation shown in the founder-approved design. Do not generate 151 separate screens merely because requirements are numerous. Consolidate interaction surfaces and preserve capabilities. Do not set an arbitrary final screen count.
+
+49.1 Entry and onboarding
+The only unauthenticated surfaces are welcome/sign-up/login, verification, password recovery and necessary terms/privacy/language controls. No pre-login feature demo, guest mode or direct deep-link access to app content. Verified Apple, Google or email login is mandatory. Authentication is not a subscription gate. After authentication offer capture/import/sample first; ask only three initial questions (goal, journey duration, starting point), with defaults or deferral to avoid delaying the first result. Other fields are optional and accessible later. Offer 30/60/90/180/365 days, custom durations including multiple years, or open-ended. Do not require weight, BMI, calorie values or disclosure of the face. No fixed photo-count limit; handle actual storage limits transparently, preserve originals and use thumbnail caching/pagination. Preserve journey entitlement limits unless founder changes them.
+
+49.2 Navigation and interactions
+Keep the existing founder-approved bottom navigation exactly: Today | Progress | Capture | Lifestyle | Reports. Match the supplied reference: dark navigation surface, lime-green active label/icon, prominent raised rounded lime-green Capture button with camera/target icon, and neutral inactive icons and labels. Capture opens the camera in one tap from any main destination; accessible shortcuts elsewhere require at most two taps. Profile at top contains account, settings, notifications, integrations, privacy, backup/storage, subscription and help. Do not add a Journey, Share, Nutrition, Sleep, Activities, Video or Dashboard tab. Journey is the underlying unified data concept, not a sixth destination.
+Today is the home surface: large capture card, total completed days, optional forgiving consistency indicator, today timeline, expandable inline Body/Nutrition/Sleep/Activities/Habits cards and customizable cards from Section 34. Body capture is the default daily photo action; all other logs are optional and no missing log counts as failure. A floating Quick Log opens a bottom sheet with text, voice or photo, local classification and one-touch confirmation. If classification is uncertain ask the user rather than guess. Provide a full manual/text-only workflow. Nutrition photo, note, optional manually entered calories and time belong in the same entry/card. No calorie budgeting, restrictive targets, weight-loss pace calculation or prescribed plans. All lifestyle records can be edited/deleted in place. Use progressive disclosure; sheets, inline cards, reusable editors and contextual menus instead of duplicating screens. Never bury a key action merely to lower screen count.
+Progress contains the unified history, date/range picker, progress charts, photo gallery, compare, bookmarks, milestones and optional recaps. Lifestyle provides detailed editable Nutrition, Sleep, Activities and Habits cards on a single consolidated surface, with optional expanded detail. Reports contains both video creation and descriptive report tools, saved outputs and sharing. Contextual Create Video/Create Report/Share Card actions from Progress or Today open the same focused editors in Reports; keep full editing tools. No separate Share tab. Today and Lifestyle use the same records and reusable editors, not duplicated data or independently maintained screens. Allow output for any date range at any time; after 14/30 days or other milestones gently suggest a recap if photos are available. No automatic sharing or sensitive lock-screen previews. Continue, extend or start a new journey chapter after completion without losing history.
+
+49.3 Smart Camera
+Front body view is the standard required pose to establish a photographic journey; left, right and back are separate optional tracks, changeable later. Never require a visible face or standing posture; support seated/upper-body framing and manual capture. Guide each selected pose using optional spoken and text instructions, alignment/ghost overlay, adjustable timer, large shutter and retake. A user can stop or skip optional poses. Preserve original media and honest alignment. Return to Today after save. Keep quality feedback technical, never a rating of body or appearance.
+
+49.4 One local timeline
+One local event source with stable IDs, journey IDs, timestamps/time zone, type, source, optional notes and local media references. Every capture, meal, sleep entry, activity, habit, optional weight/measurement/BMI record and milestone reads/writes through consistent local data access. Today filters by day; Progress filters by chosen date range; Lifestyle and Reports read the same underlying records. Charts, reports and videos read from that same source. Use atomic transactions, migrations, source labels for imported records and no duplicate data entry. Preserve units and timestamp history. Local inference may organize and describe only recorded or authorized imported data; no medical, nutritional, training or body judgments, no unsupported causal claims. If on-device model is unavailable use transparent deterministic local rules/templates. Do not upload sensitive data to external AI. Multilingual neutral terminology has priority over literal translations; AI drafts are reviewed by native speakers before release.
+
+49.5 Video and cost
+Ordinary time-lapse and cinematic recap rendering use local alignment, composition, licensed music, transitions, captions and templates; no generative video calls or invented intermediate frames. Cache reusable transforms and thumbnails; preview and edit repeatedly without paid AI calls. Keep user-recorded narration optional and local. Use cancellable rendering, progress and retry; background rendering and completion notification only where actually supported, otherwise clearly explain foreground rendering. Preserve previous export restrictions and existing optional single premium export feature flag; no new token/credit charges without founder approval and measured costs. Make private and shareable variants configurable; branding says Made with Snapara, never Snapchat. Preview and obtain consent before each external share; a PDF/video already delivered cannot be recalled. Any optional revocable link must have a verified privacy-compatible architecture or remain unavailable with real file export as fallback.
+
+49.6 Security and recovery
+Mandatory account backend is for authentication, account management, subscriptions, permitted referral/challenge information and privacy-respecting aggregate business metrics. Never store private journey data, photos, health records, voice, video or body landmarks on Snapara servers. Encrypted local storage; native iOS Keychain/Android Keystore with biometric protection where verified and supported. Protected gallery and passcode alternative; no unsupported security claims. Optional encrypted backup to user-chosen iCloud Drive, Google Drive or local file, encrypted before leaving device with user-controlled recovery secret; explain unrecoverability if password AND recovery key are lost. Offer recovery key, integrity check, restore and optional reminder after a week; no Pro requirement. Explicitly explain during onboarding. Do not collect all permissions at first launch: request camera on capture, microphone on voice choice, photos on import, notification permission in context, health permissions only on optional connection. Provide accessibility alternatives, no-audio flow, large controls and flexible framing.
+
+49.7 Acceptance and scope audit
+First design and test Today, Quick Log sheet and Camera in parallel with the full feature audit; these three prototype views are not the limit of release. Preserve all other agreed features. Keep a feature register based on the 67 feature families and original Sections 1–48; link every original generated screen (151 reported by founder) to one or more features once screen inventory is available. Use separate registers for feature mapping, screen audit, and technical/non-screen requirements. For each record capture original section/feature, original screen ID if any, proposed destination, target taps, status (retained/merged/explicitly deferred/platform-dependent), reason, actual review status and measured usability test outcome. Mark duplicate, multi-purpose and redundant screens separately with reason; never silently remove functionality. Randomly sample ten actual screens as a diagnostic check, then complete the full audit. Do not infer coverage from 67 feature groups or claim the 151 screens were inspected without evidence. Test with real users, measure tap counts and clarity, adapt layouts, then derive final screen count. A deferred launch feature requires founder approval. Existing explicitly future coach/client management and optional disabled monetization flags remain so. Verify actual local rendering, native integrations, access control, deletion, backup restoration, accessibility, language switching and device capabilities before describing a feature as implemented. If a Flutter plugin cannot meet a native requirement, record the gap and implement the honest fallback or native integration path; do not mark it complete.
+
+Navigation acceptance test: confirm that Today, Progress, Capture, Lifestyle and Reports appear in exactly that order, with Capture centered and visually dominant. Confirm all destinations share one local timeline, editors are reused, and no competing bottom navigation or duplicate Journey tab is introduced. Keep existing visual identity; reduce internal screen duplication only.
+
+END OF FINAL SNAPARA FLUTTER MASTER PROMPT.

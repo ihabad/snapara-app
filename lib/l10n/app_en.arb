@@ -1,0 +1,67 @@
+{
+  "@@locale": "en",
+  "appTitle": "Flutter Demo",
+  "@appTitle": {
+    "description": "Application title for the existing developer counter screen."
+  },
+  "counterPageTitle": "Flutter Demo Home Page",
+  "@counterPageTitle": {
+    "description": "App bar title for the existing developer counter screen."
+  },
+  "counterDescription": "You have pushed the button this many times:",
+  "@counterDescription": {
+    "description": "Caption above the counter value."
+  },
+  "counterValue": "{count}",
+  "@counterValue": {
+    "description": "The current counter value, formatted for the active locale.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "counterIncrement": "Increment",
+  "@counterIncrement": {
+    "description": "Tooltip and accessibility label for the add button."
+  },
+  "authLocalTitle": "Snapara local sign-in",
+  "@authLocalTitle": { "description": "Title for the isolated development authentication screen." },
+  "authLocalEmailHint": "Use a .test email address. The local emulator records verification and reset links.",
+  "@authLocalEmailHint": { "description": "Instructions for synthetic email addresses in the emulator." },
+  "authEmail": "Email",
+  "@authEmail": { "description": "Label for the email input." },
+  "authLocalEmailRequired": "Enter a .test email address.",
+  "@authLocalEmailRequired": { "description": "Validation error for an invalid synthetic email." },
+  "authPassword": "Password",
+  "@authPassword": { "description": "Label for the password input." },
+  "authPasswordRequired": "Enter a password.",
+  "@authPasswordRequired": { "description": "Validation error for a missing password." },
+  "authSignIn": "Sign in",
+  "@authSignIn": { "description": "Action to sign in with an existing account." },
+  "authRegister": "Create account",
+  "@authRegister": { "description": "Action to create an email and password account." },
+  "authResetPassword": "Reset password",
+  "@authResetPassword": { "description": "Action to request a password reset link." },
+  "authVerifyPrompt": "Open the verification link from the local emulator, then check verification.",
+  "@authVerifyPrompt": { "description": "Instructions for a signed-in account awaiting verification." },
+  "authUnavailable": "The session could not be verified. Check the local emulator and try again.",
+  "@authUnavailable": { "description": "Status when the session verification request fails." },
+  "authCheckAgain": "Check verification",
+  "@authCheckAgain": { "description": "Action to reload and check the current verification state." },
+  "authResendVerification": "Resend verification link",
+  "@authResendVerification": { "description": "Action to request another email verification link." },
+  "authSignOut": "Sign out",
+  "@authSignOut": { "description": "Action to sign out and close the verified route." },
+  "authVerified": "Email verified in the Firebase emulator.",
+  "@authVerified": { "description": "Status showing successful verification in the development emulator." },
+  "authRequestFailed": "The request could not be completed. Try again.",
+  "@authRequestFailed": { "description": "Generic error when an authentication operation fails." },
+  "authVerificationSent": "Verification link requested from the local emulator.",
+  "@authVerificationSent": { "description": "Confirmation when the client requests a verification link." },
+  "authResetSent": "If the test account exists, a reset link is available in the local emulator.",
+  "@authResetSent": { "description": "Privacy-preserving confirmation when the client requests a reset link." },
+  "authChecking": "Checking the session…",
+  "@authChecking": { "description": "Status shown while validating the current session." }
+}

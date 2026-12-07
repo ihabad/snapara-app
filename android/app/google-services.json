@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "944662161481",
+    "project_id": "snapara-app-6c224",
+    "storage_bucket": "snapara-app-6c224.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:944662161481:android:fd99024c598ec26a78b798",
+        "android_client_info": {
+          "package_name": "app.snapara"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "944662161481-t87olqth5nv92vd31vcvlnehmnvdna11.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.snapara",
+            "certificate_hash": "e7921558a0c67766a0c78f01b6cc4a2d0ffb345e"
+          }
+        },
+        {
+          "client_id": "944662161481-5jbth5i32k3ep09qhh29g06chtm3187q.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAtQfPqGpITzAOG405U2pRcOx4okG99I4I"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "944662161481-5jbth5i32k3ep09qhh29g06chtm3187q.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

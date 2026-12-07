@@ -1,0 +1,16 @@
+{
+  "project_info": {
+    "project_number": "000000000000",
+    "project_id": "demo-snapara-phase2a"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:000000000000:android:0000000000000000000000",
+        "android_client_info": { "package_name": "app.snapara.local" }
+      },
+      "api_key": [{ "current_key": "demo-local-emulator" }]
+    }
+  ],
+  "configuration_version": "1"
+}

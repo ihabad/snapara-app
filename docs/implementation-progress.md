@@ -1,0 +1,46 @@
+# Phase 1 acceptance checkpoint
+
+See the [Phase 1B acceptance report](phase-1b-acceptance.md) for the dedicated Git repository and baseline Android startup, and the [Phase 2A acceptance report](phase-2a-acceptance.md) for the isolated Auth and Firestore verification.
+
+## Reference review
+
+| Reference | Finding |
+| --- | --- |
+| [Master product requirements](product/README.md) | Authoritative for functionality, business rules, privacy, security, and founder decisions. The previously reviewed native Flutter master specifies verified accounts, private local data, original media preservation, five launch languages, and Today, Progress, Capture, Lifestyle, and Reports. |
+| [V5 Apple Dark Full Atlas](design/README.md) | Authoritative for UI and UX. It contains 179 prototype states. Verify native behavior in Flutter as each feature is built. |
+| V4 and earlier product briefs | V4 is superseded. The native master governs over older two-tab and optional privacy-mode descriptions. |
+
+Phase 2A copied and verified the V5 HTML and native master in their linked project folders. This checkpoint uses V5 colors verified from the local atlas. Phase 1B added project-level [AGENTS.md](../AGENTS.md).
+
+## Work completed
+
+- Feature-first layout, app composition, declarative navigation, and the existing counter behavior through the app entry point.
+- The verified V5 dark palette, light and dark themes, semantic theme roles, two reusable layouts, and localized demo strings for five launch locales.
+- Testable feature state and a repository interface backed by in-memory data. Firebase still initializes through the existing Android client configuration.
+- Android automatic backup opt-out and resolution of the startup string-interpolation analyzer lint.
+
+## Git scope and ignore rules
+
+During Phase 1, Git resolved the app through the home-directory repository at `C:/Users/ihaba`. The project had 149 visible untracked files and zero tracked files before the ignore update. Phase 1B initialized the dedicated app-rooted repository and left the parent Git metadata unchanged.
+
+The updated ignore rules cover nested native build outputs and caches, regenerable plugin registrants, the existing Dart backup file, packaged binaries, local environment files, service-account credentials, and signing material. Visible untracked paths dropped to 143 after adding the two reference-folder guides. The Firebase Android client configuration, Gradle wrapper configuration, and dependency lockfile are visible. Existing files are still on disk.
+
+## Verification
+
+| Check | Result |
+| --- | --- |
+| Dependency resolution and localization generation | Passed. Router 18.1.5 and its logging dependency resolved. Existing package versions stayed pinned. |
+| `flutter analyze --no-pub` | Passed with zero issues. |
+| `flutter test --no-pub` | All eight widget tests passed. Coverage includes the counter, all five locales, V5 dark colors on system theme change, and a small layout at 200% text scaling. |
+| `flutter build apk --debug --no-pub` | Passed. APK inspection confirmed `app.snapara`, Firebase project `snapara-app-6c224`, min SDK 24, target SDK 36, and Android backup opt-out. |
+| Project Git ignore rules | Passed for 37 artifact or credential path examples and 10 paths intended to stay visible. Zero app files are tracked. |
+| Phase 1B device launch | Latest APK installed and launched at the Phase 1B checkpoint. Android resumed the app and Firebase initialized for the expected project. |
+| iOS build and startup | Pending Apple app configuration and verification with Xcode on macOS. |
+
+## Outstanding work before product feature acceptance
+
+1. Review the proposed local initial commit. Remote setup is a separate decision.
+2. Confirm the approved Firebase account fields before implementing verified email, Google, or Apple sign-in. The earlier proposed profile includes `language` and `photoUrl`. The native spec keeps preferences local and constrains photo movement. Verify Firebase Console provider settings, Firestore rules, and Android signing fingerprints before using live accounts.
+3. Design and verify the encrypted private database, file storage, and keys for iOS and Android. Test user-controlled backup and export, account isolation, and original preservation before accepting private data. Authentication and local encryption remain open in the broader Flutter V1 Phase 1 gate.
+4. Provision the iOS bundle and Firebase registration on macOS and run simulator and physical-device checks. Configure production Android signing and register release fingerprints. Gradle currently uses the debug key for release builds. Track the AGP compatibility warnings for the legacy DSL and Kotlin opt-outs ahead of future toolchain changes.
+5. After acceptance, build the verified entry and account boundary, then the local journey and media repositories. Validate a narrow slice of native screens against V5 before expanding implementation.
