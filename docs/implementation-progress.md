@@ -44,3 +44,12 @@ The updated ignore rules cover nested native build outputs and caches, regenerab
 3. Design and verify the encrypted private database, file storage, and keys for iOS and Android. Test user-controlled backup and export, account isolation, and original preservation before accepting private data. Authentication and local encryption remain open in the broader Flutter V1 Phase 1 gate.
 4. Provision the iOS bundle and Firebase registration on macOS and run simulator and physical-device checks. Configure production Android signing and register release fingerprints. Gradle currently uses the debug key for release builds. Track the AGP compatibility warnings for the legacy DSL and Kotlin opt-outs ahead of future toolchain changes.
 5. After acceptance, build the verified entry and account boundary, then the local journey and media repositories. Validate a narrow slice of native screens against V5 before expanding implementation.
+
+## Current checkpoint · limited Phase 2B
+
+The founder accepted Phase 2A for its verified local engineering scope. The reviewed baseline is committed on local `main` as `6250a2e`. D-08a is complete. The [Phase 2B acceptance report](phase-2b/README.md) covers the design system, representative Android showcase, rendered evidence and regressions. The V5 visual acceptance decision is pending. The [staging checklist](staging-configuration-checklist.md) records preparation only. Follow the [decision register](decision-register.md) for all remaining founder and live-platform gates.
+
+## Current checkpoints · 2026-12-08
+
+- [Phase 2B.1](phase-2b.1/README.md) refines the existing showcase and documents its Android before/after evidence, regressions and founder visual checkpoint. The premium standard and 179-state register govern future UI.
+- The [Phase 1B enterprise governance addendum](governance/README.md) incorporates the newly supplied engineering sources, risk register, current assessment and enterprise requirements. The existing local Phase 2A and engineering Phase 2B acceptances carry forward. The two current reviews do not grant Phase 3, production, staging or commerce authorization.

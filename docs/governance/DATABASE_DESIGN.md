@@ -1,0 +1,15 @@
+# Database and private media design
+
+The [native storage ADR](../adr/0001-private-native-storage.md) is the design authority for native encryption, keys, atomic files, account isolation, backup and recovery. This is an implementation plan. Database, key and file behavior must be proven on each supported platform before personal records are accepted.
+
+| Domain | Proposed shape and invariants |
+| --- | --- |
+| Device identity partition | Opaque partition ID scoped by Firebase UID and environment, with key version. Close old handles and cancel pending work on sign-out/switch. Encrypted originals survive sign-out. Missing keys preserve encrypted state for recovery. |
+| Structured records | SQLCipher relational data. Use canonical stable IDs for journeys, chapters, timestamped records and original media metadata. Typed joins and foreign-key enforcement. Apply uniqueness for the relevant domain and keep transactions small. Exact schemas and migration versions are feature work with reviewed acceptance tests. |
+| Media and derivatives | Immutable original bytes and verified hash. Derivative IDs distinguish alignment, thumbnails, editing and redaction from originals. Authenticated encrypted objects and atomic same-volume publication. Store passwords, auth tokens and encryption keys outside records. |
+| Reads and caches | Use bounded queries keyed to actual timeline, date/pose and owner workflows. Inspect Query Plan for real fixtures. Use lazy pages and bounded in-memory decode. Keep temporary files protected and short-lived and discard decrypted caches on lock, low resources and account switch. |
+| Schema updates | Versioned migration, constraints and concurrent revision checks. Rehearse interruption, old and newer versions, integrity checks before promotion and safe rollback or forward repair. Preserve the original verified database until promotion succeeds. |
+| Repair and lifecycle | Process death and disk full reconcile pending jobs into old or verified new state. Corruption, key loss during uninstall or device loss require an encrypted archive and approved recovery path. Wrong or missing keys fail closed. The user chooses backup/export destination explicitly. No automatic private sync or cloud buckets. |
+| Approved account/business records | Proposed UID owner reads and trusted multi-record writes under server IAM. Username reservation and entitlement transitions are transactional and idempotent. Conflicts resolve under trusted server contract. Client mirror never overrides newer server status or expiry. |
+
+Document recovery point as the latest validated user-controlled backup for device loss. Approval of any scheduled backup, recovery service objective, cross-account recovery, retention, bulk export and all-device deletion remains with the founder. A native test matrix must prove atomicity, constraints, migrations, original byte preservation, corruption and key handling, sign-out/switch isolation, app uninstall/device loss paths, restore and backup failure. [Firebase account boundary](../firebase-account-boundary.md) · [Data privacy](DATA_PRIVACY.md)

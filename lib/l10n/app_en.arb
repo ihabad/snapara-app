@@ -63,5 +63,597 @@
   "authResetSent": "If the test account exists, a reset link is available in the local emulator.",
   "@authResetSent": { "description": "Privacy-preserving confirmation when the client requests a reset link." },
   "authChecking": "Checking the session…",
-  "@authChecking": { "description": "Status shown while validating the current session." }
+  "@authChecking": { "description": "Status shown while validating the current session." },
+  "showcasePreview": "Development preview · Synthetic data",
+  "@showcasePreview": {
+    "description": "Synthetic showcase preview label."
+  },
+  "showcasePreviewNotice": "This sample action changes no account or device data.",
+  "@showcasePreviewNotice": {
+    "description": "Synthetic showcase preview notice label."
+  },
+  "showcaseCompositions": "Preview screens",
+  "@showcaseCompositions": {
+    "description": "Synthetic showcase compositions label."
+  },
+  "showcaseWelcome": "Welcome",
+  "@showcaseWelcome": {
+    "description": "Synthetic showcase welcome label."
+  },
+  "showcaseBrand": "Snapara",
+  "@showcaseBrand": {
+    "description": "Synthetic showcase brand label."
+  },
+  "showcaseWelcomeTitle": "Your life. Your progress. Your story.",
+  "@showcaseWelcomeTitle": {
+    "description": "Synthetic showcase welcome title label."
+  },
+  "showcaseWelcomeBody": "Document your journey privately, at your own pace.",
+  "@showcaseWelcomeBody": {
+    "description": "Synthetic showcase welcome body label."
+  },
+  "showcaseLocalPrivacy": "Your private records stay on your device.",
+  "@showcaseLocalPrivacy": {
+    "description": "Synthetic showcase local privacy label."
+  },
+  "showcaseLanguage": "Language",
+  "@showcaseLanguage": {
+    "description": "Synthetic showcase language label."
+  },
+  "showcaseTerms": "Terms",
+  "@showcaseTerms": {
+    "description": "Synthetic showcase terms label."
+  },
+  "showcasePrivacy": "Privacy",
+  "@showcasePrivacy": {
+    "description": "Synthetic showcase privacy label."
+  },
+  "showcaseSignInTitle": "Welcome back.",
+  "@showcaseSignInTitle": {
+    "description": "Synthetic showcase sign in title label."
+  },
+  "showcaseSignInBody": "Sign in to continue your journey.",
+  "@showcaseSignInBody": {
+    "description": "Synthetic showcase sign in body label."
+  },
+  "showcaseApple": "Continue with Apple",
+  "@showcaseApple": {
+    "description": "Synthetic showcase apple label."
+  },
+  "showcaseGoogle": "Continue with Google",
+  "@showcaseGoogle": {
+    "description": "Synthetic showcase google label."
+  },
+  "showcaseOrEmail": "Or sign in with email",
+  "@showcaseOrEmail": {
+    "description": "Synthetic showcase or email label."
+  },
+  "showcaseToday": "Today",
+  "@showcaseToday": {
+    "description": "Synthetic showcase today label."
+  },
+  "showcaseProgress": "Progress",
+  "@showcaseProgress": {
+    "description": "Synthetic showcase progress label."
+  },
+  "showcaseCapture": "Capture",
+  "@showcaseCapture": {
+    "description": "Synthetic showcase capture label."
+  },
+  "showcaseLifestyle": "Lifestyle",
+  "@showcaseLifestyle": {
+    "description": "Synthetic showcase lifestyle label."
+  },
+  "showcaseReports": "Reports",
+  "@showcaseReports": {
+    "description": "Synthetic showcase reports label."
+  },
+  "showcaseTodayTitle": "Today’s journey",
+  "@showcaseTodayTitle": {
+    "description": "Synthetic showcase today title label."
+  },
+  "showcaseJourneyDays": "Day {day} of {total}",
+  "@showcaseJourneyDays": {
+    "description": "Synthetic showcase journey days label.",
+    "placeholders": {
+      "day": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "showcasePhotoDays": "{count} days with photos",
+  "@showcasePhotoDays": {
+    "description": "Synthetic showcase photo days label.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "showcaseCompare": "Compare",
+  "@showcaseCompare": {
+    "description": "Synthetic showcase compare label."
+  },
+  "showcaseTimeline": "Timeline",
+  "@showcaseTimeline": {
+    "description": "Synthetic showcase timeline label."
+  },
+  "showcaseBreakfast": "Breakfast",
+  "@showcaseBreakfast": {
+    "description": "Synthetic showcase breakfast label."
+  },
+  "showcaseFrontPhoto": "Front photo",
+  "@showcaseFrontPhoto": {
+    "description": "Synthetic showcase front photo label."
+  },
+  "showcaseWalk": "Walk",
+  "@showcaseWalk": {
+    "description": "Synthetic showcase walk label."
+  },
+  "showcaseWeek": "This week",
+  "@showcaseWeek": {
+    "description": "Synthetic showcase week label."
+  },
+  "showcaseProgressBody": "See how your journey unfolds over time.",
+  "@showcaseProgressBody": {
+    "description": "Synthetic showcase progress body label."
+  },
+  "showcaseComparePhotos": "Compare photos",
+  "@showcaseComparePhotos": {
+    "description": "Synthetic showcase compare photos label."
+  },
+  "showcaseLibrary": "Photo library",
+  "@showcaseLibrary": {
+    "description": "Synthetic showcase library label."
+  },
+  "showcasePhotoLibraryBody": "Browse original photos by date.",
+  "@showcasePhotoLibraryBody": {
+    "description": "Synthetic showcase photo library body label."
+  },
+  "showcaseRecords": "Records",
+  "@showcaseRecords": {
+    "description": "Synthetic showcase records label."
+  },
+  "showcaseMilestones": "Milestones",
+  "@showcaseMilestones": {
+    "description": "Synthetic showcase milestones label."
+  },
+  "showcaseSaved": "Saved projects",
+  "@showcaseSaved": {
+    "description": "Synthetic showcase saved label."
+  },
+  "showcaseQuality": "Photo quality",
+  "@showcaseQuality": {
+    "description": "Synthetic showcase quality label."
+  },
+  "showcaseOriginals": "Original photos",
+  "@showcaseOriginals": {
+    "description": "Synthetic showcase originals label."
+  },
+  "showcaseCamera": "Smart Camera",
+  "@showcaseCamera": {
+    "description": "Synthetic showcase camera label."
+  },
+  "showcaseFront": "Front",
+  "@showcaseFront": {
+    "description": "Synthetic showcase front label."
+  },
+  "showcaseLeft": "Left",
+  "@showcaseLeft": {
+    "description": "Synthetic showcase left label."
+  },
+  "showcaseRight": "Right",
+  "@showcaseRight": {
+    "description": "Synthetic showcase right label."
+  },
+  "showcaseBackPose": "Back",
+  "@showcaseBackPose": {
+    "description": "Synthetic showcase back pose label."
+  },
+  "showcaseAlign": "Align inside the frame",
+  "@showcaseAlign": {
+    "description": "Synthetic showcase align label."
+  },
+  "showcaseTimer": "Timer",
+  "@showcaseTimer": {
+    "description": "Synthetic showcase timer label."
+  },
+  "showcaseGuide": "Guide",
+  "@showcaseGuide": {
+    "description": "Synthetic showcase guide label."
+  },
+  "showcaseFlip": "Flip",
+  "@showcaseFlip": {
+    "description": "Synthetic showcase flip label."
+  },
+  "showcaseImportPhoto": "Import",
+  "@showcaseImportPhoto": {
+    "description": "Synthetic showcase import photo label."
+  },
+  "showcaseVoice": "Voice",
+  "@showcaseVoice": {
+    "description": "Synthetic showcase voice label."
+  },
+  "showcaseManual": "Manual capture",
+  "@showcaseManual": {
+    "description": "Synthetic showcase manual label."
+  },
+  "showcaseSnapshot": "Sample shutter",
+  "@showcaseSnapshot": {
+    "description": "Synthetic showcase snapshot label."
+  },
+  "showcaseSlider": "Slider",
+  "@showcaseSlider": {
+    "description": "Synthetic showcase slider label."
+  },
+  "showcaseSideBySide": "Side by side",
+  "@showcaseSideBySide": {
+    "description": "Synthetic showcase side by side label."
+  },
+  "showcaseGhost": "Ghost overlay",
+  "@showcaseGhost": {
+    "description": "Synthetic showcase ghost label."
+  },
+  "showcaseComparisonPosition": "Comparison position",
+  "@showcaseComparisonPosition": {
+    "description": "Synthetic showcase comparison position label."
+  },
+  "showcaseCompareNotice": "Appearance is not a measurement.",
+  "@showcaseCompareNotice": {
+    "description": "Synthetic showcase compare notice label."
+  },
+  "showcaseCompareHint": "Use the same pose and framing for a clearer comparison.",
+  "@showcaseCompareHint": {
+    "description": "Synthetic showcase compare hint label."
+  },
+  "showcaseSamplePhoto": "Synthetic reference photo",
+  "@showcaseSamplePhoto": {
+    "description": "Synthetic showcase sample photo label."
+  },
+  "showcaseLifestyleBody": "Make room for the parts of your day you want to remember.",
+  "@showcaseLifestyleBody": {
+    "description": "Synthetic showcase lifestyle body label."
+  },
+  "showcaseLifestyleOptional": "Log only what matters to you.",
+  "@showcaseLifestyleOptional": {
+    "description": "Synthetic showcase lifestyle optional label."
+  },
+  "showcaseNutrition": "Nutrition",
+  "@showcaseNutrition": {
+    "description": "Synthetic showcase nutrition label."
+  },
+  "showcaseNutritionSample": "Breakfast and lunch",
+  "@showcaseNutritionSample": {
+    "description": "Synthetic showcase nutrition sample label."
+  },
+  "showcaseSleep": "Sleep",
+  "@showcaseSleep": {
+    "description": "Synthetic showcase sleep label."
+  },
+  "showcaseSleepSample": "A full night of rest",
+  "@showcaseSleepSample": {
+    "description": "Synthetic showcase sleep sample label."
+  },
+  "showcaseActivity": "Activity",
+  "@showcaseActivity": {
+    "description": "Synthetic showcase activity label."
+  },
+  "showcaseActivitySample": "An afternoon walk",
+  "@showcaseActivitySample": {
+    "description": "Synthetic showcase activity sample label."
+  },
+  "showcaseHabits": "Habits & notes",
+  "@showcaseHabits": {
+    "description": "Synthetic showcase habits label."
+  },
+  "showcaseHabitsSample": "A moment to reflect",
+  "@showcaseHabitsSample": {
+    "description": "Synthetic showcase habits sample label."
+  },
+  "showcaseStudio": "Reports & studio",
+  "@showcaseStudio": {
+    "description": "Synthetic showcase studio label."
+  },
+  "showcaseStudioBody": "Tell the story of your progress, your way.",
+  "@showcaseStudioBody": {
+    "description": "Synthetic showcase studio body label."
+  },
+  "showcaseAutoMovie": "AutoMovie",
+  "@showcaseAutoMovie": {
+    "description": "Synthetic showcase auto movie label."
+  },
+  "showcaseAutoMovieBody": "A time-lapse of your progress photos.",
+  "@showcaseAutoMovieBody": {
+    "description": "Synthetic showcase auto movie body label."
+  },
+  "showcaseLifeMovie": "LifeMovie",
+  "@showcaseLifeMovie": {
+    "description": "Synthetic showcase life movie label."
+  },
+  "showcaseLifeMovieBody": "Turn everyday moments into a short film.",
+  "@showcaseLifeMovieBody": {
+    "description": "Synthetic showcase life movie body label."
+  },
+  "showcaseMakeReport": "Create a report",
+  "@showcaseMakeReport": {
+    "description": "Synthetic showcase make report label."
+  },
+  "showcaseShareCard": "Share card",
+  "@showcaseShareCard": {
+    "description": "Synthetic showcase share card label."
+  },
+  "showcaseCoach": "Coach check-in",
+  "@showcaseCoach": {
+    "description": "Synthetic showcase coach label."
+  },
+  "showcaseProfile": "Profile & settings",
+  "@showcaseProfile": {
+    "description": "Synthetic showcase profile label."
+  },
+  "showcaseSampleName": "Alex",
+  "@showcaseSampleName": {
+    "description": "Synthetic showcase sample name label."
+  },
+  "showcaseSampleVerified": "Sample verified account",
+  "@showcaseSampleVerified": {
+    "description": "Synthetic showcase sample verified label."
+  },
+  "showcaseFree": "Snapara Free",
+  "@showcaseFree": {
+    "description": "Synthetic showcase free label."
+  },
+  "showcasePreferences": "Preferences",
+  "@showcasePreferences": {
+    "description": "Synthetic showcase preferences label."
+  },
+  "showcaseAppearance": "Appearance & language",
+  "@showcaseAppearance": {
+    "description": "Synthetic showcase appearance label."
+  },
+  "showcaseNotifications": "Notifications",
+  "@showcaseNotifications": {
+    "description": "Synthetic showcase notifications label."
+  },
+  "showcaseHealth": "Health integrations",
+  "@showcaseHealth": {
+    "description": "Synthetic showcase health label."
+  },
+  "showcaseDataSettings": "Privacy & data",
+  "@showcaseDataSettings": {
+    "description": "Synthetic showcase data settings label."
+  },
+  "showcaseAppLock": "Privacy & app lock",
+  "@showcaseAppLock": {
+    "description": "Synthetic showcase app lock label."
+  },
+  "showcaseBackup": "Storage & backup",
+  "@showcaseBackup": {
+    "description": "Synthetic showcase backup label."
+  },
+  "showcaseHelp": "Help & legal",
+  "@showcaseHelp": {
+    "description": "Synthetic showcase help label."
+  },
+  "showcaseBack": "Back",
+  "@showcaseBack": {
+    "description": "Synthetic showcase back label."
+  },
+  "showcaseClose": "Close",
+  "@showcaseClose": {
+    "description": "Synthetic showcase close label."
+  },
+  "showcaseReviewDisclosure": "Synthetic preview",
+  "@showcaseReviewDisclosure": {
+    "description": "Synthetic showcase copy for review disclosure."
+  },
+  "showcaseDestinations": "Destinations",
+  "@showcaseDestinations": {
+    "description": "Synthetic showcase copy for destinations."
+  },
+  "showcasePlanner": "Planner",
+  "@showcasePlanner": {
+    "description": "Synthetic showcase copy for planner."
+  },
+  "showcaseQuickLog": "Quick Log",
+  "@showcaseQuickLog": {
+    "description": "Synthetic showcase copy for quick log."
+  },
+  "showcasePhotoToday": "Today’s photo",
+  "@showcasePhotoToday": {
+    "description": "Synthetic showcase copy for photo today."
+  },
+  "showcaseSearchPhotos": "Search by date or pose",
+  "@showcaseSearchPhotos": {
+    "description": "Synthetic showcase copy for search photos."
+  },
+  "showcaseAllPhotos": "All photos",
+  "@showcaseAllPhotos": {
+    "description": "Synthetic showcase copy for all photos."
+  },
+  "showcaseThisMonth": "This month",
+  "@showcaseThisMonth": {
+    "description": "Synthetic showcase copy for this month."
+  },
+  "showcasePreviousMonth": "Previous month",
+  "@showcasePreviousMonth": {
+    "description": "Synthetic showcase copy for previous month."
+  },
+  "showcaseFilters": "Filters",
+  "@showcaseFilters": {
+    "description": "Synthetic showcase copy for filters."
+  },
+  "showcaseSelect": "Select",
+  "@showcaseSelect": {
+    "description": "Synthetic showcase copy for select."
+  },
+  "showcaseDone": "Done",
+  "@showcaseDone": {
+    "description": "Synthetic showcase copy for done."
+  },
+  "showcaseClear": "Clear",
+  "@showcaseClear": {
+    "description": "Synthetic showcase copy for clear."
+  },
+  "showcaseNoPhotos": "No photos here yet",
+  "@showcaseNoPhotos": {
+    "description": "Synthetic showcase copy for no photos."
+  },
+  "showcaseNoResults": "No matching photos",
+  "@showcaseNoResults": {
+    "description": "Synthetic showcase copy for no results."
+  },
+  "showcaseEmptyPhotoMessage": "Photos will appear by date when they are added.",
+  "@showcaseEmptyPhotoMessage": {
+    "description": "Synthetic showcase copy for empty photo message."
+  },
+  "showcaseLibraryEmpty": "Photo library · Empty",
+  "@showcaseLibraryEmpty": {
+    "description": "Synthetic showcase copy for library empty."
+  },
+  "showcaseLibrarySparse": "Photo library · One photo",
+  "@showcaseLibrarySparse": {
+    "description": "Synthetic showcase copy for library sparse."
+  },
+  "showcaseOriginalFile": "Original · Full frame",
+  "@showcaseOriginalFile": {
+    "description": "Synthetic showcase copy for original file."
+  },
+  "showcasePhotoDetail": "Photo details",
+  "@showcasePhotoDetail": {
+    "description": "Synthetic showcase copy for photo detail."
+  },
+  "showcaseThumbnailNotice": "Thumbnails are cropped. Tap a photo for its full frame.",
+  "@showcaseThumbnailNotice": {
+    "description": "Synthetic showcase copy for thumbnail notice."
+  },
+  "showcaseDevelopmentEmail": "Sample email",
+  "@showcaseDevelopmentEmail": {
+    "description": "Synthetic showcase copy for development email."
+  },
+  "showcaseDevelopmentPassword": "Sample password",
+  "@showcaseDevelopmentPassword": {
+    "description": "Synthetic showcase copy for development password."
+  },
+  "showcaseSampleEmailRequired": "Enter a sample address ending in .test.",
+  "@showcaseSampleEmailRequired": {
+    "description": "Synthetic showcase copy for sample email required."
+  },
+  "showcaseShowPassword": "Show password",
+  "@showcaseShowPassword": {
+    "description": "Synthetic showcase copy for show password."
+  },
+  "showcaseHidePassword": "Hide password",
+  "@showcaseHidePassword": {
+    "description": "Synthetic showcase copy for hide password."
+  },
+  "showcaseCameraControls": "Capture controls",
+  "@showcaseCameraControls": {
+    "description": "Synthetic showcase copy for camera controls."
+  },
+  "showcaseCameraTimerOff": "Off",
+  "@showcaseCameraTimerOff": {
+    "description": "Synthetic showcase copy for camera timer off."
+  },
+  "showcaseFiveSeconds": "Five seconds",
+  "@showcaseFiveSeconds": {
+    "description": "Synthetic showcase copy for five seconds."
+  },
+  "showcaseGhostGuide": "Ghost guide",
+  "@showcaseGhostGuide": {
+    "description": "Synthetic showcase copy for ghost guide."
+  },
+  "showcasePhotoDateChoice": "Choose photo date",
+  "@showcasePhotoDateChoice": {
+    "description": "Synthetic showcase copy for photo date choice."
+  },
+  "showcaseComparisonDecrease": "Show more recent photo",
+  "@showcaseComparisonDecrease": {
+    "description": "Synthetic showcase copy for comparison decrease."
+  },
+  "showcaseComparisonIncrease": "Show more earlier photo",
+  "@showcaseComparisonIncrease": {
+    "description": "Synthetic showcase copy for comparison increase."
+  },
+  "showcaseOriginalComparison": "Original frames",
+  "@showcaseOriginalComparison": {
+    "description": "Synthetic showcase copy for original comparison."
+  },
+  "showcaseJournalNote": "A quiet afternoon",
+  "@showcaseJournalNote": {
+    "description": "Synthetic showcase copy for journal note."
+  },
+  "showcaseOatBowl": "Oats, berries and tea",
+  "@showcaseOatBowl": {
+    "description": "Synthetic showcase copy for oat bowl."
+  },
+  "showcaseActivityDuration": "{minutes} min",
+  "@showcaseActivityDuration": {
+    "description": "Synthetic showcase copy for activity duration.",
+    "placeholders": {
+      "minutes": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "showcaseSleepDuration": "{hours} h {minutes} min",
+  "@showcaseSleepDuration": {
+    "description": "Synthetic showcase copy for sleep duration.",
+    "placeholders": {
+      "hours": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "minutes": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "showcaseSleepWeek": "Sleep duration this week",
+  "@showcaseSleepWeek": {
+    "description": "Synthetic showcase copy for sleep week."
+  },
+  "showcasePrivateStudio": "Private workspace",
+  "@showcasePrivateStudio": {
+    "description": "Synthetic showcase copy for private studio."
+  },
+  "showcasePhotoPeriod": "Photo dates",
+  "@showcasePhotoPeriod": {
+    "description": "Synthetic showcase copy for photo period."
+  },
+  "showcaseSubscription": "Subscription",
+  "@showcaseSubscription": {
+    "description": "Synthetic showcase copy for subscription."
+  },
+  "showcaseLoadingPhoto": "Loading photo…",
+  "@showcaseLoadingPhoto": {
+    "description": "Synthetic showcase copy for loading photo."
+  },
+  "showcasePhotoUnavailable": "Photo unavailable",
+  "@showcasePhotoUnavailable": {
+    "description": "Synthetic showcase copy for photo unavailable."
+  },
+  "showcaseKeepEditing": "Keep editing",
+  "@showcaseKeepEditing": {
+    "description": "Synthetic showcase copy for keep editing."
+  },
+  "showcaseDiscardSelection": "Clear selected photos?",
+  "@showcaseDiscardSelection": {
+    "description": "Synthetic showcase copy for discard selection."
+  },
+  "showcaseSelectedPhoto": "Selected photo",
+  "@showcaseSelectedPhoto": {
+    "description": "Synthetic showcase copy for selected photo."
+  },
+  "showcaseWeeklyDates": "Week dates",
+  "@showcaseWeeklyDates": {
+    "description": "Synthetic showcase copy for weekly dates."
+  }
 }

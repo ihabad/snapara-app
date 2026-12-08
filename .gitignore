@@ -91,3 +91,6 @@ client_secret_*.json
 
 # Widget Preview related
 .widget_preview/
+
+# Local founder review bundle
+/SNAPARA_FOUNDER_ACCEPTANCE_PACKAGE.zip

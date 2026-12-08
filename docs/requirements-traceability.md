@@ -14,3 +14,19 @@
 | ENV-01 | Founder Phase 2A §§3, 7–8 | Passed for Windows and Android. Flutter Doctor passed, APK inspection confirmed distinct app IDs and Firebase projects, and the local variant package contains the host-only network policy. The local release task is absent. iOS requires a provisioned Xcode environment. |
 
 See the [Phase 2A acceptance report](phase-2a-acceptance.md) for commands, device evidence, and open decisions.
+
+## Limited Phase 2B extension
+
+| ID | Source | Acceptance criterion and observed status |
+| --- | --- | --- |
+| DS-01 | V5 atlas and limited Phase 2B approval | Shared colors, spacing, typography, surfaces and controls are implemented. Review the actual Android renders at the founder checkpoint. |
+| DS-02 | Native master §49.2 | Showcase preserves Today, Progress, Capture, Lifestyle and Reports in order. Capture has the prominent center control at standard text size. The preview directory is development-only. |
+| DS-03 | Native master §§6, 48.7 | Five locale variants render in widget tests. Layout tests cover 320×568 at 200% text and a forced RTL navigation ordering case. Native-speaker copy review and native accessibility testing remain release work. |
+| DS-04 | Limited Phase 2B approval and native master §§2.1, 42 | Local debug showcase opens synthetic fixtures only. The default Android APK contains zero showcase images and retains its existing Firebase project. New routes are confined to the dedicated showcase entry point. |
+| DS-05 | Native master §§37.3, 39 and limited Phase 2B approval | Free/Pro specification is preserved. Optional trials, single premium exports and referral rewards remain disabled. No checkout or entitlement implementation was added. |
+
+See the [Phase 2B acceptance report](phase-2b/README.md) for verification evidence.
+
+## Permanent governance references
+
+See the [enterprise engineering register](governance/REQUIREMENTS_TRACEABILITY.md) for cross-cutting security, reliability, operations, testing and release requirements. The [179-state native design matrix](design/SNAPARA_V5_CONFORMANCE.md) tracks V5 patterns and rendered review. [Phase 2B.1 evidence](phase-2b.1/README.md) records visual and interaction verification.

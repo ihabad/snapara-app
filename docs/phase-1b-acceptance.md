@@ -55,3 +55,7 @@ The candidate review inspected 111 text files for secret markers and checked 36 
 - Confirm the account schema and server trust model, username normalization, Apple provider verification fallback if needed, offline session limits, recovery and deletion policy, and any separately disclosed bulk ZIP export. Place the authoritative reference copies in the project for future screen work. Production Android signing and iOS Firebase provisioning remain release gates.
 
 **Phase 2A readiness:** The foundation can support verified-authentication implementation once the account proposal and non-production provider/Console verification are approved. Full authentication, private storage, and V5 feature screens have not started at this checkpoint.
+
+## Enterprise governance addendum · 2026-12-08
+
+The [enterprise governance addendum](governance/README.md) extends this historical Phase 1B foundation with the supplied playbook, full requirements register, security and risk models, roadmap and release gates. The founder approved the enterprise documentation baseline for its local scope. Subsequent accepted checkpoints carry forward with their original scope.

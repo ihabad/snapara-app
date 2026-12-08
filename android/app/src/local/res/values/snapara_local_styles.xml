@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="SnaparaLocalWindowTheme" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+    <style name="SnaparaLocalLaunchTheme" parent="@style/SnaparaLocalWindowTheme">
+        <item name="android:windowBackground">@drawable/snapara_local_launch_background</item>
+    </style>
+    <color name="snapara_local_splash_accent">#CBF547</color>
+</resources>

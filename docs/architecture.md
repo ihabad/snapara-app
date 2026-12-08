@@ -30,3 +30,7 @@ Dependencies added by Phase 1 are `go_router` for navigation and direct declarat
 Run `flutter pub get` in a fresh checkout before building directly with a native tool. Flutter generates the platform plugin registrants. The repository ignore rules cover these outputs, caches, build artifacts, and signing and credential files.
 
 Phase 2A adds an authentication repository and session controller using the existing GoRouter and ChangeNotifier architecture. The isolated Android app routes signed-out and unverified identities away from its verified preview. A separately scoped backend account check is required before product routes can open. [Local Firebase verification](../dev/firebase/README.md)
+
+## Enterprise system boundary
+
+The [system design](governance/SYSTEM_DESIGN.md) describes the observed directory structure, dependency choices, account interfaces and future lifecycle controls. The [enterprise governance index](governance/README.md) is the permanent entry point for the security, test, performance, scaling, cost and release standards. The [data design](governance/DATABASE_DESIGN.md) extends the existing private storage ADR with schema, migration and verification expectations. The [Phase 2B.1 component guide](phase-2b.1/components.md) documents the isolated showcase and shared adaptive design layer.
