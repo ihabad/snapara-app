@@ -1,23 +1,53 @@
 package com.example.snapara_app.storage
 
+import android.app.Activity
 import android.app.Application
 import android.database.sqlite.SQLiteException
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.system.ErrnoException
+import android.view.WindowManager
 import com.example.snapara_app.LocalEngineRegistration
+import com.example.snapara_app.MainActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicReference
 
-class StorageApplication : Application(), LocalEngineRegistration {
+class StorageApplication : Application(), LocalEngineRegistration, Application.ActivityLifecycleCallbacks {
     private val host by lazy {
         check(packageName == "app.snapara.local")
         val root = checkedDirectory(File(noBackupFilesDir, "snapara-phase2c-probe"))
         syncDirectory(noBackupFilesDir)
         StorageHost(root)
     }
+
+    override fun onCreate() {
+        super.onCreate()
+        registerActivityLifecycleCallbacks(this)
+    }
+
+    override fun onActivityCreated(activity: Activity, state: Bundle?) {
+        if (activity is MainActivity) activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
+    override fun onActivityResumed(activity: Activity) {
+        if (activity is MainActivity) host.resume()
+    }
+
+    override fun onActivityPaused(activity: Activity) {
+        if (activity is MainActivity) host.pause()
+    }
+
+    override fun onActivityStarted(activity: Activity) = Unit
+    override fun onActivityStopped(activity: Activity) = Unit
+    override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
+    override fun onActivityDestroyed(activity: Activity) = Unit
 
     override fun configureLocalEngine(engine: FlutterEngine) {
         engine.plugins.add(StoragePlugin(host))
@@ -27,14 +57,27 @@ class StorageApplication : Application(), LocalEngineRegistration {
 private class StoragePlugin(private val host: StorageHost) : FlutterPlugin {
     private var channel: MethodChannel? = null
     private val owner = Any()
+    private val main = Handler(Looper.getMainLooper())
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         val messenger = binding.binaryMessenger
         channel = MethodChannel(messenger, "app.snapara/private_storage_probe",
             io.flutter.plugin.common.StandardMethodCodec.INSTANCE, messenger.makeBackgroundTaskQueue())
         channel!!.setMethodCallHandler { call, result ->
+            val epoch = host.foregroundToken()
             try {
-                result.success(host.call(owner, call))
+                val value = host.call(owner, call, epoch)
+                main.post {
+                    try {
+                        if (call.method == "close" || host.isCurrent(epoch)) {
+                            result.success(value)
+                        } else {
+                            result.error("locked", null, null)
+                        }
+                    } finally {
+                        (value as? ByteArray)?.fill(0)
+                    }
+                }
             } catch (error: StorageFault) {
                 result.error(error.code, null, null)
             } catch (_: SQLiteException) {
@@ -54,16 +97,50 @@ private class StoragePlugin(private val host: StorageHost) : FlutterPlugin {
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         channel?.setMethodCallHandler(null)
         channel = null
-        host.detach(owner)
+        host.detachLater(owner)
     }
 }
 
 private class StorageHost(private val root: File) {
-    private data class Session(val owner: Any, val lease: String, val vault: PrivateVault)
+    private data class Session(val owner: Any, val lease: String, val epoch: Any, val vault: PrivateVault)
+    private val foreground = AtomicReference<Any?>(null)
+    private val lifecycleCleanup = Executors.newSingleThreadExecutor()
     private var active: Session? = null
 
-    @Synchronized
-    fun detach(owner: Any) {
+    fun foregroundToken(): Any? = foreground.get()
+    fun isCurrent(epoch: Any?): Boolean = epoch != null && foreground.get() === epoch
+
+    fun resume() {
+        foreground.set(Any())
+    }
+
+    fun pause() {
+        foreground.set(null)
+        cleanup { closeStale() }
+    }
+
+    fun detachLater(owner: Any) {
+        cleanup { closeOwned(owner) }
+    }
+
+    private fun cleanup(closeSession: () -> Unit) {
+        lifecycleCleanup.execute {
+            try {
+                synchronized(this) { closeSession() }
+            } catch (_: SQLiteException) {
+                // The session was revoked and key arrays were cleared before returning.
+                android.util.Log.w("SnaparaStorageProbe", "Synthetic catalog handle close failed")
+            } catch (_: IOException) {
+                android.util.Log.w("SnaparaStorageProbe", "Synthetic file handle close failed")
+            }
+        }
+    }
+
+    private fun closeStale() {
+        active?.let { if (!isCurrent(it.epoch)) close() }
+    }
+
+    private fun closeOwned(owner: Any) {
         if (active?.owner == owner) close()
     }
 
@@ -74,24 +151,37 @@ private class StorageHost(private val root: File) {
     }
 
     @Synchronized
-    fun call(owner: Any, call: MethodCall): Any? {
+    fun call(owner: Any, call: MethodCall, epoch: Any?): Any? {
+        if (call.method == "close") {
+            closeOwned(owner)
+            return null
+        }
+        closeStale()
+        if (epoch == null || !isCurrent(epoch)) fail("locked")
         fun <T> arg(name: String): T = call.argument<T>(name) ?: fail("locked")
         return when (call.method) {
             "open" -> {
                 close()
                 val identity = ProbeIdentity(arg("environment"), arg("account"))
                 val lease = newOpaqueId()
-                active = Session(owner, lease, PrivateVault.open(root, identity))
+                active = Session(owner, lease, epoch, PrivateVault.open(root, identity))
                 lease
             }
-            "close" -> {
-                detach(owner)
-                null
-            }
             "runSyntheticFaults" -> {
-                // Dedicated fixture identities and paths; never operates on a caller's records.
                 if (active != null) fail("locked")
                 StorageFaults.run(root)
+            }
+            "runPhase2DValidation" -> {
+                if (active != null) fail("locked")
+                StorageValidation.run(root)
+            }
+            "armPhase2DInterruption" -> {
+                if (active != null) fail("locked")
+                ProcessInterruption.arm(root, arg("run"), arg("boundary"))
+            }
+            "recoverPhase2DInterruption" -> {
+                if (active != null) fail("locked")
+                ProcessInterruption.recover(root, arg("run"), arg("boundary"), arg("original"), arg("pending"))
             }
             else -> {
                 val session = active ?: fail("locked")

@@ -3,6 +3,7 @@ package com.example.snapara_app.storage
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
+import android.os.StatFs
 import java.io.File
 import java.io.RandomAccessFile
 import java.util.UUID
@@ -25,6 +26,7 @@ internal class PrivateVault private constructor(
     private val keys: PartitionKeys,
     private val db: SQLiteDatabase,
     private val partitionLock: RandomAccessFile,
+    private val availableBytes: (File) -> Long,
 ) : AutoCloseable {
     private val journals = checkedDirectory(File(dir, "pending"))
     private val objects = checkedDirectory(File(dir, "media"))
@@ -32,7 +34,11 @@ internal class PrivateVault private constructor(
     companion object {
         private val heldPartitions = mutableSetOf<String>()
 
-        fun open(root: File, identity: ProbeIdentity): PrivateVault {
+        fun open(
+            root: File,
+            identity: ProbeIdentity,
+            availableBytes: (File) -> Long = { StatFs(it.path).availableBytes },
+        ): PrivateVault {
             val dir = File(root, identity.partition)
             val create = dir.mkdir()
             if (create) syncDirectory(root)
@@ -46,7 +52,7 @@ internal class PrivateVault private constructor(
                     val db = MediaCatalog.connect(file, keys.database, create)
                     try {
                         MediaCatalog.prepare(db, create)
-                        val vault = PrivateVault(dir, identity, keys, db, lock)
+                        val vault = PrivateVault(dir, identity, keys, db, lock, availableBytes)
                         vault.reconcile()
                         if (create) syncDirectory(dir)
                         return vault
@@ -104,6 +110,8 @@ internal class PrivateVault private constructor(
         val limit = if (parent == null) EncryptedMedia.originalLimit else EncryptedMedia.thumbnailLimit
         if (bytes.size !in 1..limit) fail("limit")
         if (parent != null && ready(parent).parent != null) fail("missing")
+        // Allow space for authenticated framing and small catalog/journal writes.
+        if (availableBytes(dir) < bytes.size.toLong() + 1024 * 1024) fail("lowSpace")
         if (MediaCatalog.pending(db).size >= 32) fail("recovery")
         val record = MediaRecord(newOpaqueId(), bytes.size, sha256(bytes).hex(), parent, true)
         MediaCatalog.insert(db, record)

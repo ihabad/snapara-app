@@ -4,6 +4,8 @@
 
 Native master §10.1 puts encryption and the database before real camera, pose and media, which precede Phase 3 comparison and progress. The existing V5 showcase provides synthetic visual evidence. The [reconciled roadmap](../governance/DEVELOPMENT_ROADMAP.md) preserves each approved V1 feature and its order.
 
+The founder subsequently accepted the limited Android emulator scope. The 32 reviewed files are committed locally at `7b22496bda0175651eeb5c73104baff61e7c4a6c`. [Phase 2D follow-up](../phase-2d/README.md)
+
 ## Architecture and security
 
 | Requirement | Implementation and evidence |

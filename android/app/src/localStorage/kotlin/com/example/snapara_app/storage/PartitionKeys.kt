@@ -1,6 +1,8 @@
 package com.example.snapara_app.storage
 
+import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyInfo
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
 import java.io.File
@@ -9,6 +11,7 @@ import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
+import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 
 internal class PartitionKeys(
@@ -32,6 +35,23 @@ internal class PartitionKeys(
         private fun alias(partition: String) = "snapara.local.storage.v1.$partition"
 
         fun deleteSyntheticAlias(partition: String) = keyStore().deleteEntry(alias(partition))
+
+        @Suppress("DEPRECATION")
+        fun inspectSyntheticKey(partition: String): String {
+            val key = keyStore().getKey(alias(partition), null) as? SecretKey ?: fail("recovery")
+            check(key.encoded == null)
+            val factory = SecretKeyFactory.getInstance(key.algorithm, "AndroidKeyStore")
+            val info = factory.getKeySpec(key, KeyInfo::class.java) as KeyInfo
+            if (Build.VERSION.SDK_INT < 31) {
+                return if (info.isInsideSecureHardware) "inside-secure-hardware" else "software"
+            }
+            return when (info.securityLevel) {
+                KeyProperties.SECURITY_LEVEL_SOFTWARE -> "software"
+                KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT -> "trusted-environment"
+                KeyProperties.SECURITY_LEVEL_STRONGBOX -> "strongbox"
+                else -> "unknown"
+            }
+        }
 
         fun open(dir: File, partition: String, create: Boolean): PartitionKeys {
             val alias = alias(partition)

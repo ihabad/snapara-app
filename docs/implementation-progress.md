@@ -61,3 +61,7 @@ The founder approved the Phase 1B enterprise baseline and Phase 2B.1 visual foun
 The [reconciled roadmap](governance/DEVELOPMENT_ROADMAP.md) follows native master §10.1. Encrypted local storage precedes actual camera and media work, which precedes comparison and progress. The showcase provides visual evidence.
 
 Phase 2C adds a bounded synthetic Android vault for early proof of the private storage architecture. It runs only with the Android local debug opt-in. See the [acceptance report](phase-2c/README.md), [enterprise traceability](governance/REQUIREMENTS_TRACEABILITY.md) and [risk register](governance/RISK_REGISTER.md) for results and open evidence. D-05 and D-06 remain gated. Review the storage checkpoint before actual capture or import work.
+
+## Phase 2C conditional acceptance and Phase 2D
+
+The founder accepted the documented Phase 2C emulator scope. The 32 reviewed paths are committed on local `main` as `7b22496bda0175651eeb5c73104baff61e7c4a6c`. Phase 2D adds Android process/lifecycle validation, a larger synthetic library and isolated iOS foundation source. The [Phase 2D report](phase-2d/README.md) records the actual tests and device limits. [D-05 and D-06 recommendations](phase-2d/founder-decisions.md) remain open for approval.

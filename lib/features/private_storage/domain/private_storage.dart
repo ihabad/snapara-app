@@ -4,7 +4,15 @@ enum StorageEnvironment { syntheticTest, syntheticPreview }
 
 typedef StorageIdentity = ({StorageEnvironment environment, String account});
 
-enum StorageFailure { locked, missing, integrity, recovery, limit, unavailable }
+enum StorageFailure {
+  locked,
+  missing,
+  integrity,
+  recovery,
+  limit,
+  lowSpace,
+  unavailable,
+}
 
 final class StorageException implements Exception {
   const StorageException(this.failure);

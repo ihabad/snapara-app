@@ -39,3 +39,12 @@ See the [enterprise engineering register](governance/REQUIREMENTS_TRACEABILITY.m
 | STORE-02 | Native master §§2.1, 5, 10.1 and DAT-03–05 | Preserve original hashes, reserve and publish atomically, and exercise rollback and interrupted writes with synthetic inputs. |
 | STORE-03 | Native master §§3, 42 and ARC-05, DAT-09 | Reject stale completions and foreign leases or object IDs. Synthetic identity is distinct from the verified product session. |
 | STORE-04 | Native master §§2.1, 49.3–49.6 and DAT-07–08, SEC-10 | Device backup, factory reset/transfer, iOS, product identity and D-05/D-06 are separate gates. |
+
+## Phase 2D extension
+
+| ID | Source | Evidence and remaining gate |
+| --- | --- | --- |
+| STORE-05 | Native master §§2.1, 40, 42 and REL-05, DAT-03, QA-04 | Android exercises actual force-stop and relaunch at three durable write boundaries. Synthetic low-space/ENOSPC coverage is separate from OS disk-full, reboot and vendor recovery. |
+| STORE-06 | Native master §§42, 48.6 and DAT-06, DAT-09 | Android test host protects its window and expires foreground leases. Physical key authorization and product biometric/passcode behavior remain release gates. |
+| STORE-07 | Native master §§2.1, 29, 49.6 and DAT-01, SEC-10 | Separate iOS Keychain/file protection source and simulator tests are staged. Signed-device tests, SQLCipher/media integration and actual backup exclusion remain open. |
+| STORE-08 | Native master §§8, 40 and PERF-02, QA-04 | Synthetic Android storage workload covers 96 originals and 60 MiB, with digest and sampled PSS evidence. Profile-build workloads and real codec and timeline tests remain open. |
