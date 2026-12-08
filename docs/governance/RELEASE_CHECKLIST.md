@@ -8,7 +8,7 @@ Assessment date shown per gate. Owners are responsibilities pending assignment. 
 | Founder V5 synthetic visual foundation | Pass | Founder/design | 2026-12-08 | [Approved Android renders](../phase-2b.1/README.md) | New production states require review against the locked design. |
 | Product behavior and verified identity | Blocked | Mobile/identity | 2026-12-08 | [Phase 2A local](../phase-2a-acceptance.md) | Real providers, provisioning and verified access, product completeness. |
 | Security, IAM and rules | Blocked | Security/backend | 2026-12-08 | [STRIDE model](THREAT_MODEL.md) and [risk register](RISK_REGISTER.md) | Effective stage/prod rules, cloud access review and high-risk closure. |
-| Private data and restore | Blocked | Storage/mobile | 2026-12-08 | [Native ADR](../adr/0001-private-native-storage.md) | Encryption, migrations, backup exclusions, restore and user policy. |
+| Private data and restore | Blocked | Storage/mobile | 2026-12-08 | [Native ADR](../adr/0001-private-native-storage.md) and [Phase 2C](../phase-2c/README.md) | Verified product access, physical Android/iOS vault and exclusions, restore, lifecycle policy and production migration proof. |
 | Data privacy and legal/store disclosures | Blocked | Privacy/founder | 2026-12-08 | [Data inventory](DATA_PRIVACY.md) | Vendor, consent, rights policy, markets, contacts and qualified review. |
 | Static analysis, unit/widget and local checks | Pass | Flutter/QA | 2026-12-08 | [Phase 2B.1 checks](../phase-2b.1/README.md) | Scope is local and synthetic. |
 | Native compatibility, localization and accessibility | Blocked | QA/design | 2026-12-08 | [Testing strategy](TESTING_STRATEGY.md) | iOS, real devices, TalkBack/VoiceOver and native-speaker approval. |

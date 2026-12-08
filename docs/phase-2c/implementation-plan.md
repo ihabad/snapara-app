@@ -1,0 +1,10 @@
+# Phase 2C implementation boundary
+
+The founder approved the local governance and V5 synthetic baseline at `84a738bcc12b66c8e18fa6c4c330c7a6e2a3a240`. The native master §10.1 places encryption and database foundations in Phase 1, real camera, pose inference, Magic Import and media management in Phase 2, and comparison and progress features in Phase 3. Phase 2C addresses the open storage prerequisite. The earlier showcase is synthetic visual evidence.
+
+Apply [ADR 0001](../adr/0001-private-native-storage.md), [database design](../governance/DATABASE_DESIGN.md), [privacy inventory](../governance/DATA_PRIVACY.md), [threat model](../governance/THREAT_MODEL.md), [performance budget](../governance/PERFORMANCE_BUDGET.md), [security architecture](../governance/SECURITY_ARCHITECTURE.md), and [requirements register](../governance/REQUIREMENTS_TRACEABILITY.md), principally DAT-01–07, DAT-09, SEC-09–10, ARC-05 and ARC-08. Mobile/storage owns the probe and QA owns device evidence.
+
+- The isolated Android debug probe uses synthetically asserted account identities. It does not extend product routing, Firebase identity or camera. Default and ordinary local builds exclude its adapter and dependencies.
+- Accept only bounded input and immutable original records. Partition identity by account and environment, enforce active session on each operation, and deny stale completions in Dart. Use independently generated database, original and derivative secrets. Use Android Keystore, SQLCipher, and libsodium rather than custom cryptography.
+- Reopen and reconcile a bounded SQLCipher journal. Require authenticated reads and matching original hashes. Preserve ciphertext on missing keys, corruption or migration failure. Exercise interrupted promotion, wrong keys/accounts, reopened data and migration rollback with synthetic fixtures.
+- Collect scope-specific emulator timings and preserve the accepted regression tests. Physical Android, the iOS native implementation, device transfer, biometric/passcode policy, retention and backup/recovery remain distinct gates. D-05 and D-06 are unchanged.

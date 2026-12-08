@@ -1,6 +1,6 @@
 # ADR 0001 · Private native storage
 
-**Status: Finalized Phase 2A engineering decision.** SQLCipher, media encryption, secure key storage, and backup and restore remain pending implementation and device verification. The product and platform gates below govern rollout. The source requirements are the [native master](../product/Snapara_Final_Flutter_Master_Prompt_V1.txt) §§2, 2.1, 7, 42, and 49.3–49.6.
+**Status.** Finalized Phase 2A engineering decision with an opt-in synthetic Android implementation in Phase 2C. See the [acceptance report](../phase-2c/README.md) for observed evidence. The product and platform gates below govern rollout. The source requirements are the [native master](../product/Snapara_Final_Flutter_Master_Prompt_V1.txt) §§2, 2.1, 7, 10.1, 42, and 49.3–49.6.
 
 ## Decision
 
@@ -54,3 +54,9 @@ Keep caches and temporary directories inside the same account boundary. Stream d
 Approve and test the SQLCipher and libsodium bindings, linking and licenses, supported OS levels, secure key handling, biometric and passcode policy, and the backup format. Verify iOS and Android on physical devices with lock and key invalidation tests, wrong credentials, modified files, low storage, interrupted writes, migration/rollback, account switches, cloud and transfer exclusions, account and local deletion, and real backup recovery. Confirm offline session limits, other-device deletion behavior, retention, and whether the master’s bulk ZIP export is permitted as a separate disclosed export. Record proof before describing encryption or backup exclusions as implemented.
 
 For each supported platform, demonstrate an unreadable database and media copy without the correct keys, unchanged original hashes after derive/restore, isolation across two accounts, and recovery to either the prior verified state or the new verified state at every write interruption. An authorization test or emulator smoke test cannot substitute for these device measurements. The remaining policy decisions are tracked in the [decision register](../decision-register.md).
+
+## Phase 2C implementation boundary
+
+The local Android flavor has a debug opt-in that adds a separate, synthetic probe. The probe uses a SQLCipher catalog with explicit cipher and integrity checks, an Android Keystore wrapping alias with three independent database, original and thumbnail keys per partition, and libsodium secretstream for media. Ciphertext files and the encrypted catalog live under `noBackupFilesDir`. A pending catalog row and synced, authenticated staging file precede same-volume no-replacement publication. Version 1 to 2 implements one additive fixture migration. This does not establish a production migration or archive format.
+
+An active lease binds the adapter to one synthetic identity and Flutter engine. Closing drops the native session, closes the database and clears managed key arrays. Switching also drops results from the prior Dart generation. The current byte bridge bounds supplied originals and pre-encoded thumbnails. Native decode, thumbnail creation, lifetime guarantees for every runtime copy, product auth wiring, app lock, archive restore, deletion, OS migration and iOS have independent implementation or verification gates.

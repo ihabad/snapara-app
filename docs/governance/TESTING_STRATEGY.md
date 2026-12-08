@@ -19,3 +19,5 @@
 | Supply-chain and security | Secret/scan outputs, SBOM, release signature, independent review where warranted, backup, incident and rollback rehearsal | Exact revision/artifact, date/scope, owner and findings disposition. Targets and authorization recorded before tests. |
 
 Run `flutter analyze --no-pub`, `flutter test --no-pub` and an Android build for Flutter checkpoint changes. Run the relevant integration and local service suites. Save commands, result counts, OS/toolchain, device, evidence and unresolved risks. Before release require physical devices, platform disclosures and stores, profile budgets, confidentiality checks and verified production release controls. [Release gates](RELEASE_CHECKLIST.md)
+
+The [Phase 2C report](../phase-2c/README.md) records the isolated Android storage command and exact cases. Its interruption hooks throw at known points and reopen the database. A physical process-kill, locked-device, disk-full, power-loss or device-transfer test needs a separate procedure and evidence.

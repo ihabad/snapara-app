@@ -6,6 +6,8 @@ plugins {
 }
 
 val localFirebase = providers.environmentVariable("SNAPARA_LOCAL_FIREBASE").orNull == "true"
+val localStorage = providers.environmentVariable("SNAPARA_LOCAL_STORAGE").orNull == "true"
+require(!localStorage || localFirebase) { "The storage probe requires the local Android flavor." }
 
 android {
     namespace = "com.example.snapara_app"
@@ -38,8 +40,17 @@ android {
             create("local") {
                 dimension = "backend"
                 applicationIdSuffix = ".local"
+                manifestPlaceholders["snaparaLocalApplication"] = if (localStorage) {
+                    "com.example.snapara_app.storage.StorageApplication"
+                } else {
+                    "android.app.Application"
+                }
             }
         }
+    }
+
+    if (localStorage) {
+        sourceSets.getByName("local").java.srcDir("src/localStorage/kotlin")
     }
 
     buildTypes {
@@ -56,6 +67,17 @@ if (localFirebase) {
         beforeVariants { variant ->
             variant.enable = variant.buildType == "debug"
         }
+    }
+}
+
+if (localStorage) {
+    dependencies {
+        add("localImplementation", "net.zetetic:sqlcipher-android:4.21.0")
+        add("localImplementation", "androidx.sqlite:sqlite:2.7.0")
+        add("localImplementation", "com.goterl:lazysodium-android:5.2.0") {
+            exclude(group = "net.java.dev.jna", module = "jna")
+        }
+        add("localImplementation", "net.java.dev.jna:jna:5.19.1@aar")
     }
 }
 

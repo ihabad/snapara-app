@@ -1,6 +1,6 @@
 # Database and private media design
 
-The [native storage ADR](../adr/0001-private-native-storage.md) is the design authority for native encryption, keys, atomic files, account isolation, backup and recovery. This is an implementation plan. Database, key and file behavior must be proven on each supported platform before personal records are accepted.
+The [native storage ADR](../adr/0001-private-native-storage.md) governs native encryption, keys, atomic files, account isolation, backup and recovery. Phase 2C adds an Android-only synthetic catalog, encrypted objects and a bounded pending index. The catalog has no journey or health schema. Database, key and file behavior must be proven on each supported platform before personal records are accepted. [Phase 2C acceptance evidence](../phase-2c/README.md)
 
 | Domain | Proposed shape and invariants |
 | --- | --- |

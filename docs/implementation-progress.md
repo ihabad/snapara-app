@@ -45,11 +45,19 @@ The updated ignore rules cover nested native build outputs and caches, regenerab
 4. Provision the iOS bundle and Firebase registration on macOS and run simulator and physical-device checks. Configure production Android signing and register release fingerprints. Gradle currently uses the debug key for release builds. Track the AGP compatibility warnings for the legacy DSL and Kotlin opt-outs ahead of future toolchain changes.
 5. After acceptance, build the verified entry and account boundary, then the local journey and media repositories. Validate a narrow slice of native screens against V5 before expanding implementation.
 
-## Current checkpoint · limited Phase 2B
+## Historical checkpoint · limited Phase 2B
 
-The founder accepted Phase 2A for its verified local engineering scope. The reviewed baseline is committed on local `main` as `6250a2e`. D-08a is complete. The [Phase 2B acceptance report](phase-2b/README.md) covers the design system, representative Android showcase, rendered evidence and regressions. The V5 visual acceptance decision is pending. The [staging checklist](staging-configuration-checklist.md) records preparation only. Follow the [decision register](decision-register.md) for all remaining founder and live-platform gates.
+The founder accepted Phase 2A for its verified local engineering scope. The reviewed baseline is committed on local `main` as `6250a2e`. D-08a is complete. The [Phase 2B acceptance report](phase-2b/README.md) covers the design system, representative Android showcase, rendered evidence and regressions. The visual approval was still pending at that checkpoint. The [staging checklist](staging-configuration-checklist.md) records preparation only. Follow the [decision register](decision-register.md) for all remaining founder and live-platform gates.
 
-## Current checkpoints · 2026-12-08
+## Phase 1B enterprise and Phase 2B.1 review evidence · 2026-12-08
 
 - [Phase 2B.1](phase-2b.1/README.md) refines the existing showcase and documents its Android before/after evidence, regressions and founder visual checkpoint. The premium standard and 179-state register govern future UI.
 - The [Phase 1B enterprise governance addendum](governance/README.md) incorporates the newly supplied engineering sources, risk register, current assessment and enterprise requirements. The existing local Phase 2A and engineering Phase 2B acceptances carry forward. The two current reviews do not grant Phase 3, production, staging or commerce authorization.
+
+## Founder approval and Phase 2C checkpoint · 2026-12-08
+
+The founder approved the Phase 1B enterprise baseline and Phase 2B.1 visual foundation for local and synthetic use. Git checkpoint `84a738bcc12b66c8e18fa6c4c330c7a6e2a3a240` records those changes on local `main`. The acceptance ZIP is excluded. No remote is configured.
+
+The [reconciled roadmap](governance/DEVELOPMENT_ROADMAP.md) follows native master §10.1. Encrypted local storage precedes actual camera and media work, which precedes comparison and progress. The showcase provides visual evidence.
+
+Phase 2C adds a bounded synthetic Android vault for early proof of the private storage architecture. It runs only with the Android local debug opt-in. See the [acceptance report](phase-2c/README.md), [enterprise traceability](governance/REQUIREMENTS_TRACEABILITY.md) and [risk register](governance/RISK_REGISTER.md) for results and open evidence. D-05 and D-06 remain gated. Review the storage checkpoint before actual capture or import work.

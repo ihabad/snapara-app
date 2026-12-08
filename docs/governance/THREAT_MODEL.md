@@ -27,3 +27,7 @@ Review this model on changes to data classes, routes, platform permissions, prov
 | Elevation of privilege | Native permission, external file/intent, link or imported media crosses a platform boundary. | Minimized platform permissions, bounded types and file paths, bridge/file-provider review, consent on share, physical device testing. | R-02, R-07 |
 
 Acceptance requires evidence for the applicable trust boundary, including real-device tests for local storage and approved staging tests for live authorization. The model records possible failure, controls and test needs. Current implementation status resides in the [requirements register](REQUIREMENTS_TRACEABILITY.md).
+
+## Phase 2C probe boundary
+
+The storage test bridge is available only in an explicitly opted-in Android local debug build. It accepts only synthetic environments and fixture identities. Product verification and account providers do not call this bridge. The bridge, file framing and native libraries add a test attack surface. Bound byte and journal sizes, use lease and engine checks, authenticate file and partition identifiers, and fail closed on sensitive faults. Rooted-device memory access, actual backup vendors, physical key strength, platform invalidation, native codec input and backup restoration remain open test boundaries. [Phase 2C evidence](../phase-2c/README.md)

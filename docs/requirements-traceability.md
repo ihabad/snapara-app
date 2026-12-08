@@ -30,3 +30,12 @@ See the [Phase 2B acceptance report](phase-2b/README.md) for verification eviden
 ## Permanent governance references
 
 See the [enterprise engineering register](governance/REQUIREMENTS_TRACEABILITY.md) for cross-cutting security, reliability, operations, testing and release requirements. The [179-state native design matrix](design/SNAPARA_V5_CONFORMANCE.md) tracks V5 patterns and rendered review. [Phase 2B.1 evidence](phase-2b.1/README.md) records visual and interaction verification.
+
+## Phase 2C extension
+
+| ID | Source | Scope and evidence |
+| --- | --- | --- |
+| STORE-01 | Native master §§2.1, 10.1, 42, 49.3–49.6 and DAT-01, DAT-06, ARC-08 | Android local debug can opt into SQLCipher and authenticated media under a partition-specific Keystore wrapper and no-backup root. The [acceptance report](phase-2c/README.md) records wrong-key and corruption evidence. |
+| STORE-02 | Native master §§2.1, 5, 10.1 and DAT-03–05 | Preserve original hashes, reserve and publish atomically, and exercise rollback and interrupted writes with synthetic inputs. |
+| STORE-03 | Native master §§3, 42 and ARC-05, DAT-09 | Reject stale completions and foreign leases or object IDs. Synthetic identity is distinct from the verified product session. |
+| STORE-04 | Native master §§2.1, 49.3–49.6 and DAT-07–08, SEC-10 | Device backup, factory reset/transfer, iOS, product identity and D-05/D-06 are separate gates. |
