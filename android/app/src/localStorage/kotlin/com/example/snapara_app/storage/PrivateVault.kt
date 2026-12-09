@@ -131,6 +131,12 @@ internal class PrivateVault private constructor(
         return EncryptedMedia.read(published(record), record, key(record), aad(record), true)!!
     }
 
+    fun readOriginal(id: String): ByteArray {
+        val record = ready(id)
+        if (record.parent != null) fail("missing")
+        return EncryptedMedia.read(published(record), record, keys.original, aad(record), true)!!
+    }
+
     internal fun verifyWithWrongMediaKey(record: MediaRecord) {
         val wrongKey = key(record).copyOf().also { it[0] = (it[0].toInt() xor 1).toByte() }
         try {

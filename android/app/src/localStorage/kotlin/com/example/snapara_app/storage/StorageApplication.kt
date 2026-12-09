@@ -2,6 +2,7 @@ package com.example.snapara_app.storage
 
 import android.app.Activity
 import android.app.Application
+import android.content.Context
 import android.database.sqlite.SQLiteException
 import android.os.Bundle
 import android.os.Handler
@@ -21,10 +22,10 @@ import java.util.concurrent.atomic.AtomicReference
 
 class StorageApplication : Application(), LocalEngineRegistration, Application.ActivityLifecycleCallbacks {
     private val host by lazy {
-        check(packageName == "app.snapara.local")
+        check(packageName in setOf("app.snapara.local", "app.snapara.local.physicalprobe"))
         val root = checkedDirectory(File(noBackupFilesDir, "snapara-phase2c-probe"))
         syncDirectory(noBackupFilesDir)
-        StorageHost(root)
+        StorageHost(root, applicationContext)
     }
 
     override fun onCreate() {
@@ -101,7 +102,7 @@ private class StoragePlugin(private val host: StorageHost) : FlutterPlugin {
     }
 }
 
-private class StorageHost(private val root: File) {
+private class StorageHost(private val root: File, private val context: Context) {
     private data class Session(val owner: Any, val lease: String, val epoch: Any, val vault: PrivateVault)
     private val foreground = AtomicReference<Any?>(null)
     private val lifecycleCleanup = Executors.newSingleThreadExecutor()
@@ -174,6 +175,11 @@ private class StorageHost(private val root: File) {
             "runPhase2DValidation" -> {
                 if (active != null) fail("locked")
                 StorageValidation.run(root)
+            }
+            "readSyntheticPrivacyFacts" -> PrivacyPolicyProbe.deviceFacts(context)
+            "runSyntheticOriginalZip" -> {
+                if (active != null) fail("locked")
+                PrivacyPolicyProbe.validateOriginalZip(root)
             }
             "armPhase2DInterruption" -> {
                 if (active != null) fail("locked")

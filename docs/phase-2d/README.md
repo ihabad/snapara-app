@@ -4,6 +4,8 @@
 
 ## Scope and observed behavior
 
+The founder subsequently accepted the synthetic emulator scope. The 23 reviewed files are committed locally at `f4341f1bcb0fb6698668defaf81aa109653ca856`. [Approved privacy rules and next checkpoint](../privacy-checkpoint/README.md)
+
 | Boundary | Observed result |
 | --- | --- |
 | Encryption, isolation and key lifecycle | The Phase 2C suite reran against current source. Keyed SQLCipher rejected an incorrect key, excluded the plaintext SQLite header and preserved the corrupted catalog on a failed open. The media vault rejected a wrong key, changed ciphertext and a truncated pending file. Account/environment binding, exclusive writer, missing alias, corrupt wrapped keyset and migration rollback/retry passed. Android Keystore returned no encoded wrapping key and reported **software** for this emulator. Keyguard, biometric enrollment, hardware-backed strength and OS invalidation require physical devices. |

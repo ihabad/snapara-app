@@ -65,3 +65,9 @@ Phase 2C adds a bounded synthetic Android vault for early proof of the private s
 ## Phase 2C conditional acceptance and Phase 2D
 
 The founder accepted the documented Phase 2C emulator scope. The 32 reviewed paths are committed on local `main` as `7b22496bda0175651eeb5c73104baff61e7c4a6c`. Phase 2D adds Android process/lifecycle validation, a larger synthetic library and isolated iOS foundation source. The [Phase 2D report](phase-2d/README.md) records the actual tests and device limits. [D-05 and D-06 recommendations](phase-2d/founder-decisions.md) remain open for approval.
+
+## Phase 2D acceptance and private data policies · 2026-12-08
+
+The founder accepted the documented Phase 2D synthetic Android emulator scope. The 23 reviewed paths are committed at `f4341f1bcb0fb6698668defaf81aa109653ca856`. The founder approved [D-05.1–D-05.6 and D-06](privacy-checkpoint/approved-policies.md). The [next checkpoint](privacy-checkpoint/README.md) distinguishes those approvals, bounded implementation, observed tests and physical or live-service gates.
+
+On 2026-12-09, physical Android verification remained blocked after the USB connection retry. Windows and ADB did not enumerate a phone, the isolated APK passed host inspection, and no device tests ran. [Connection evidence](privacy-checkpoint/README.md#physical-connection-retry--2026-12-09)

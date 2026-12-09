@@ -48,3 +48,10 @@ See the [enterprise engineering register](governance/REQUIREMENTS_TRACEABILITY.m
 | STORE-06 | Native master §§42, 48.6 and DAT-06, DAT-09 | Android test host protects its window and expires foreground leases. Physical key authorization and product biometric/passcode behavior remain release gates. |
 | STORE-07 | Native master §§2.1, 29, 49.6 and DAT-01, SEC-10 | Separate iOS Keychain/file protection source and simulator tests are staged. Signed-device tests, SQLCipher/media integration and actual backup exclusion remain open. |
 | STORE-08 | Native master §§8, 40 and PERF-02, QA-04 | Synthetic Android storage workload covers 96 originals and 60 MiB, with digest and sampled PSS evidence. Profile-build workloads and real codec and timeline tests remain open. |
+
+## Approved private data policies
+
+| ID | Source | Bounded evidence and next gate |
+| --- | --- | --- |
+| STORE-09 | Native master §48.6 and D-05.1–D-05.2 | Tests cover offline validation and app-lock transitions. Product grant persistence, durable revocation, authentic OS prompts and physical device verification remain open. |
+| STORE-10 | Native master §§14, 29, 40, 49.6 and D-05.3–D-06 | Tests cover retention, deletion/recovery preconditions, exact ZIP scope and byte-preserving Android ZIP generation in memory. Native purge and erasure, encrypted archive/restore and selected destination integration remain open. |

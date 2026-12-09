@@ -17,3 +17,27 @@ The Windows host has Flutter and Android emulators. It has no `xcodebuild`, `swi
 1. Use an approved macOS/Xcode host. From `ios/PrivateStorageFoundation`, run `swift package dump-package` and `xcodebuild -list`, then test the package scheme on an iOS simulator selected with `xcrun simctl list devices booted`. Review warnings and failures before wiring the package into a synthetic-only Runner configuration.
 2. Use a signed synthetic app host on a physical iPhone with an approved development identity. Run the partition and file tests with Keychain available to that host. Extend verification to lock, key availability, actual backup/transfer, app switch, fault recovery, encrypted DB/media and original hashes. A macOS-only package test cannot stand in for these runtime checks.
 3. Keep real data admission gated by a tested platform path, approved lifecycle policy, maintained crypto dependencies, audited local egress and release signing. Use synthetic, deterministic inputs for interoperability and corruption tests.
+
+### Reproducible checks on an authorized Mac
+
+Use a local copy of the reviewed repository. Check the installed toolchain and enumerate local iOS destinations:
+
+```sh
+xcodebuild -version
+flutter doctor -v
+xcrun simctl list devices available
+xcrun xctrace list devices
+cd ios/PrivateStorageFoundation
+swift package dump-package
+xcodebuild -list
+```
+
+Select the actual package scheme listed by Xcode and an installed iOS simulator. The device identifier in the command below is their local simulator identifier and belongs outside the report.
+
+```sh
+xcodebuild -scheme SnaparaPrivateStorageFoundation -destination 'platform=iOS Simulator,id=SIMULATOR_ID' test
+```
+
+Use the name emitted by `xcodebuild -list` if it differs. Record Xcode and SDK versions, exact destination, pass/fail counts, skipped tests and logs. The iOS device-owner adapter also needs a signed synthetic host to verify Face ID usage copy, native passcode fallback, enrollment changes, lock and cancellation. The sample package has no Runner linkage.
+
+After creating the isolated Runner scheme and linking the reviewed SQLCipher and libsodium artifacts, build the simulator app with `flutter build ios --simulator --debug` from the repo root. Select the synthetic scheme and entry point when compiling or launching it. For the iPhone run, use an approved Apple development team and certificate, a separate test bundle ID and explicit device trust/Developer Mode, then use the local Xcode device destination. Verify the exact bundle before launch. Collect protected-data lock, backup exclusion, Keychain, media corruption, original hash, performance and recovery evidence separately for simulator and physical iPhone. Keep signing secrets in platform-managed storage. This plan requires no source upload, external CI or paid Mac service.

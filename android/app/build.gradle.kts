@@ -2,12 +2,18 @@ plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
-    id("com.google.gms.google-services")
+    id("com.google.gms.google-services") apply false
 }
 
 val localFirebase = providers.environmentVariable("SNAPARA_LOCAL_FIREBASE").orNull == "true"
 val localStorage = providers.environmentVariable("SNAPARA_LOCAL_STORAGE").orNull == "true"
+val isolatedFixture = providers.environmentVariable("SNAPARA_ISOLATED_STORAGE_FIXTURE").orNull == "true"
 require(!localStorage || localFirebase) { "The storage probe requires the local Android flavor." }
+require(!isolatedFixture || localStorage) { "The isolated fixture requires the local storage probe." }
+
+if (!isolatedFixture) {
+    apply(plugin = "com.google.gms.google-services")
+}
 
 android {
     namespace = "com.example.snapara_app"
@@ -39,7 +45,7 @@ android {
         productFlavors {
             create("local") {
                 dimension = "backend"
-                applicationIdSuffix = ".local"
+                applicationIdSuffix = if (isolatedFixture) ".local.physicalprobe" else ".local"
                 manifestPlaceholders["snaparaLocalApplication"] = if (localStorage) {
                     "com.example.snapara_app.storage.StorageApplication"
                 } else {
@@ -51,6 +57,9 @@ android {
 
     if (localStorage) {
         sourceSets.getByName("local").java.srcDir("src/localStorage/kotlin")
+    }
+    if (isolatedFixture) {
+        sourceSets.maybeCreate("localDebug").manifest.srcFile("src/isolatedStorageFixture/AndroidManifest.xml")
     }
 
     buildTypes {

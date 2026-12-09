@@ -1,5 +1,7 @@
 # Phase 2D founder decisions
 
+This is the historical options briefing. The founder subsequently approved [D-05.1 through D-05.6 and D-06](../privacy-checkpoint/approved-policies.md).
+
 The recommendations below are approval requests. The [native master](../product/Snapara_Final_Flutter_Master_Prompt_V1.txt) and [ADR 0001](../adr/0001-private-native-storage.md) govern the implementation. Basic backup, recovery and deletion are available on Free under the master. Key loss is never represented as recovered access.
 
 | ID and decision | Existing requirement | Recommended approval | Alternatives and consequences |
