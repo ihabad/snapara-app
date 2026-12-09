@@ -11,6 +11,7 @@ enum StorageFailure {
   recovery,
   limit,
   lowSpace,
+  invalidMedia,
   unavailable,
 }
 

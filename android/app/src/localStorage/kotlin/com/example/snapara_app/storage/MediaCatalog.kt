@@ -11,8 +11,18 @@ internal data class MediaRecord(
     fun response(): Map<String, Any> = mapOf("id" to id, "sha256" to digest, "byteCount" to size)
 }
 
+internal data class CaptureEntry(
+    val original: MediaRecord, val details: CaptureDetails, val thumbnail: String?,
+) {
+    fun response(): Map<String, Any?> = original.response() + mapOf(
+        "journey" to details.journey, "takenAt" to details.takenAt,
+        "pose" to details.pose, "orientation" to details.orientation,
+        "exifDate" to details.capturedAtSuggestion, "thumbnail" to thumbnail,
+    )
+}
+
 internal object MediaCatalog {
-    const val version = 2
+    const val version = 3
 
     fun connect(file: File, key: ByteArray, create: Boolean): SQLiteDatabase {
         System.loadLibrary("sqlcipher")
@@ -35,11 +45,15 @@ internal object MediaCatalog {
                 db.execSQL("CREATE TABLE media (id TEXT PRIMARY KEY NOT NULL, size INTEGER NOT NULL CHECK(size > 0), digest TEXT NOT NULL, pending INTEGER NOT NULL CHECK(pending IN (0,1)))")
                 db.execSQL("ALTER TABLE media ADD COLUMN parent TEXT REFERENCES media(id)")
                 db.execSQL("CREATE INDEX media_pending ON media(pending)")
+                createCaptureTable(db)
                 db.version = version
             }
-            db.version == 1 -> transaction(db) {
-                db.execSQL("ALTER TABLE media ADD COLUMN parent TEXT REFERENCES media(id)")
-                db.execSQL("CREATE INDEX media_pending ON media(pending)")
+            db.version in 1..2 -> transaction(db) {
+                if (db.version == 1) {
+                    db.execSQL("ALTER TABLE media ADD COLUMN parent TEXT REFERENCES media(id)")
+                    db.execSQL("CREATE INDEX media_pending ON media(pending)")
+                }
+                createCaptureTable(db)
                 db.version = version
                 beforeUpgradeCommit?.invoke()
             }
@@ -48,6 +62,16 @@ internal object MediaCatalog {
         db.rawQuery("PRAGMA quick_check(1)", null).use {
             if (!it.moveToFirst() || it.getString(0) != "ok") fail("recovery")
         }
+    }
+
+    private fun createCaptureTable(db: SQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE capture_details (original TEXT PRIMARY KEY NOT NULL REFERENCES media(id) ON DELETE CASCADE," +
+                " journey TEXT NOT NULL, taken_at INTEGER NOT NULL, pose TEXT NOT NULL," +
+                " orientation INTEGER NOT NULL CHECK(orientation BETWEEN 1 AND 8), exif_date TEXT)"
+        )
+        db.execSQL("CREATE INDEX capture_journey_date ON capture_details(journey, taken_at DESC, original DESC)")
+        db.execSQL("CREATE INDEX media_parent ON media(parent, pending)")
     }
 
     fun transaction(db: SQLiteDatabase, work: () -> Unit) {
@@ -64,6 +88,38 @@ internal object MediaCatalog {
         db.execSQL("INSERT INTO media(id,size,digest,pending,parent) VALUES(?,?,?,1,?)",
             arrayOf<Any?>(record.id, record.size, record.digest, record.parent))
     }
+
+    fun insertCapture(db: SQLiteDatabase, id: String, capture: CaptureDetails) {
+        db.execSQL("INSERT INTO capture_details VALUES(?,?,?,?,?,?)",
+            arrayOf<Any?>(id, capture.journey, capture.takenAt, capture.pose, capture.orientation, capture.capturedAtSuggestion))
+    }
+
+    private const val captureSelect = "SELECT m.id,m.size,m.digest,m.parent,m.pending,c.journey,c.taken_at," +
+        "c.pose,c.orientation,c.exif_date,(SELECT child.id FROM media child " +
+        "WHERE child.parent=m.id AND child.pending=0 ORDER BY child.id LIMIT 1) " +
+        "FROM capture_details c JOIN media m ON m.id=c.original WHERE m.pending=0"
+
+    fun findCapture(db: SQLiteDatabase, details: CaptureDetails, digest: String): CaptureEntry? =
+        db.rawQuery("$captureSelect AND c.journey=? AND c.pose=? AND m.digest=? LIMIT 1",
+            arrayOf(details.journey, details.pose, digest)).use {
+            if (it.moveToFirst()) capture(it) else null
+        }
+
+    fun listCaptures(db: SQLiteDatabase, journey: String?, offset: Int): List<CaptureEntry> {
+        if ((journey != null && !Regex("fixture-[a-z0-9-]{1,40}").matches(journey)) ||
+            offset !in 0..100_000) fail("invalidMedia")
+        val scope = if (journey == null) "" else " AND c.journey=?"
+        val arguments = if (journey == null) arrayOf(offset.toString()) else arrayOf(journey, offset.toString())
+        return db.rawQuery("$captureSelect$scope ORDER BY c.taken_at DESC,c.original DESC LIMIT 16 OFFSET ?",
+            arguments).use {
+            buildList { while (it.moveToNext()) add(capture(it)) }
+        }
+    }
+
+    private fun capture(row: android.database.Cursor) = CaptureEntry(
+        record(row), CaptureDetails(row.getString(5), row.getLong(6), row.getString(7), row.getInt(8),
+            row.getString(9)), row.getString(10),
+    )
 
     fun markReady(db: SQLiteDatabase, id: String) {
         db.execSQL("UPDATE media SET pending=0 WHERE id=? AND pending=1", arrayOf(id))

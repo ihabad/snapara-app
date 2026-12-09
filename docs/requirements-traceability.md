@@ -55,3 +55,15 @@ See the [enterprise engineering register](governance/REQUIREMENTS_TRACEABILITY.m
 | --- | --- | --- |
 | STORE-09 | Native master §48.6 and D-05.1–D-05.2 | Tests cover offline validation and app-lock transitions. Product grant persistence, durable revocation, authentic OS prompts and physical device verification remain open. |
 | STORE-10 | Native master §§14, 29, 40, 49.6 and D-05.3–D-06 | Tests cover retention, deletion/recovery preconditions, exact ZIP scope and byte-preserving Android ZIP generation in memory. Native purge and erasure, encrypted archive/restore and selected destination integration remain open. |
+
+## Phase 2E synthetic capture and media
+
+| ID | Source | Scope |
+| --- | --- | --- |
+| CAM-01 | Native master §§3, 27, 49.3 · V5 33–37, 138–139 | Synthetic lifecycle, lens, pose, timer, manual capture, confirmation and retake. Read-only Android camera capabilities. Physical camera and actual OS permissions remain gated. |
+| CAM-02 | Native master §§27–28, 49.3 · V5 new13 | Manual framing and adjustable reference overlay. Geometry validates supplied anchors and declines unsafe alignment. Model inference and saved alignment derivatives remain open. |
+| MED-01 | Native master §§2.1, 7–8, 28, 49.4 · V5 38, new10 | Bounded JPEG imports, encrypted catalog metadata, unchanged originals, separately encrypted oriented thumbnails, repeat-file detection and paged synthetic archive. Production picker, platform-native formats and physical evidence remain gated. |
+
+[Phase 2E evidence](phase-2e/README.md)
+
+Phase 2E.1 extends CAM-01 with distinct permission, countdown cancellation and save recovery states. MED-01 covers per-item import outcomes, cancellation and retry, paged fixture-journey aggregation, date/pose grouping and full-frame viewing inside the synthetic account lease. [Corrected Android checkpoint](phase-2e.1/README.md)

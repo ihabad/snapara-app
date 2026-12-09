@@ -106,7 +106,8 @@ internal class PrivateVault private constructor(
         "snapara-media-v1:${identity.partition}:${record.id}:${record.parent.orEmpty()}".toByteArray(Charsets.UTF_8)
 
     fun save(bytes: ByteArray, parent: String? = null, afterWrite: (() -> Unit)? = null,
-             afterPublish: (() -> Unit)? = null, afterReservation: (() -> Unit)? = null): MediaRecord {
+             afterPublish: (() -> Unit)? = null, afterReservation: (() -> Unit)? = null,
+             capture: CaptureDetails? = null): MediaRecord {
         val limit = if (parent == null) EncryptedMedia.originalLimit else EncryptedMedia.thumbnailLimit
         if (bytes.size !in 1..limit) fail("limit")
         if (parent != null && ready(parent).parent != null) fail("missing")
@@ -114,7 +115,15 @@ internal class PrivateVault private constructor(
         if (availableBytes(dir) < bytes.size.toLong() + 1024 * 1024) fail("lowSpace")
         if (MediaCatalog.pending(db).size >= 32) fail("recovery")
         val record = MediaRecord(newOpaqueId(), bytes.size, sha256(bytes).hex(), parent, true)
-        MediaCatalog.insert(db, record)
+        if (capture == null) {
+            MediaCatalog.insert(db, record)
+        } else {
+            check(parent == null)
+            MediaCatalog.transaction(db) {
+                MediaCatalog.insert(db, record)
+                MediaCatalog.insertCapture(db, record.id, capture)
+            }
+        }
         afterReservation?.invoke()
         EncryptedMedia.write(stage(record), bytes, key(record), aad(record))
         syncDirectory(journals)
@@ -125,6 +134,9 @@ internal class PrivateVault private constructor(
         MediaCatalog.markReady(db, record.id)
         return record.copy(pending = false)
     }
+
+    fun findCapture(details: CaptureDetails, digest: String) = MediaCatalog.findCapture(db, details, digest)
+    fun listCaptures(journey: String?, offset: Int) = MediaCatalog.listCaptures(db, journey, offset)
 
     fun read(id: String): ByteArray {
         val record = ready(id)

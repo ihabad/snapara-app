@@ -185,3 +185,28 @@ Each row specifies the intended native shape, typography, navigation, accessibil
 | new26 Privacy transparency label | Settings | Top bar, grouped rows, switch, alert, sheet | Contextual back | Page, group title, row and helper | Explicit statuses, toggles and confirmation | Availability, loading and error for async settings | Planned · visual review pending |
 | new27 Optional BMI calculator | Form | Scaffold, title, field, action, alert | Contextual back | Page, field label, hint, error | Keyboard, label/error association and focus order | Loading and field/service error | Planned · visual review pending |
 | new28 Store unavailable or purchase cancelled | Status or recovery | State, status, alert, actions | Contextual back, retry or dismiss | Title, explanation, next action | Announce state, offer text action | State-specific empty, pending or error | Planned · visual review pending |
+
+## Phase 2E capture lab review
+
+The Phase 2E synthetic-only Flutter lab uses the Android vault. Eighteen actual emulator frames were reviewed. The table records which atlas compositions those frames represent. Founder acceptance and native product verification are pending. [Phase 2E evidence](../phase-2e/README.md)
+
+| V5 states | Phase 2E coverage | Native product verification still required |
+| --- | --- | --- |
+| 33, 34 and 37 | Viewfinder, pose selection, grid, ghost, timer, capture controls, countdown and interrupted restart | Sensor preview, automatic pose sequence, real earlier capture as ghost and camera defaults persistence |
+| 35 | Save, retake and recoverable save failure with fixture images | Real original preview, orientation and platform capture handoff |
+| 38 and new10 | Bundled image selection, duplicate handling, serial batch, cancel between writes and failure retry | System picker, supported native formats, per-item metadata editing and durable batch recovery |
+| 138 and 139 | Synthetic permission request, denial and camera-unavailable states | OS consent and Settings recovery on physical devices |
+| new13 | Manual framing and bounded landmark transform calculations | On-device landmark confidence, live alignment, and derivative application |
+| 41 and 44 | Empty archive and encrypted thumbnail list | Real archive pagination, thumbnail cache profiling and full original viewing |
+
+## Phase 2E.1 founder visual review
+
+The correction keeps the launch selector in the isolated development route. Camera, review, Magic Import and the archive use contextual navigation. The paired evidence and remaining gates are indexed in the [Phase 2E.1 checkpoint](../phase-2e.1/README.md).
+
+| V5 states | Revision coverage |
+| --- | --- |
+| 33, 34, 37 and new13 | Fitted viewfinder, restrained grid and corner guides, centered shutter, compact pose and timer controls, visible ghost opacity, countdown and cancellation. |
+| 35 | Full-frame review, contextual back and retake, explicit saving and failed-save recovery. |
+| 38 and new10 | Thumbnail selection, measurable batch progress, distinct per-photo outcomes and remaining-item retry. |
+| 41, 44 and new15 | Date-grouped encrypted photo grids, large-text list layout, date/pose search and selection, full original viewing. |
+| 138 and 139 | Distinct request, temporary denial, permanent denial, unavailable and interruption states in the synthetic lab. |

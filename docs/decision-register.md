@@ -21,3 +21,5 @@
 | D-08e Phase 2D validation checkpoint | Accepted for synthetic Android emulator scope and committed locally | The 23 reviewed paths are committed at `f4341f1bcb0fb6698668defaf81aa109653ca856`. Physical Android, backups and transfers, iOS and production admission remain open. |
 
 The [founder-approved privacy rules](privacy-checkpoint/approved-policies.md) record D-05 and D-06 in full. D-03 normalization, uniqueness, trusted provisioning and account policy, D-04 provider staging, D-07 store lifecycle and D-08b live-service authorization remain open. Existing Free/Pro specifications carry forward. Optional trials, premium single exports and referral rewards remain disabled.
+
+The reviewed privacy implementation is checkpointed locally at `49cea1ab31a15e27c8c35e89cd48a3eb9b0386f3`. Phase 2E introduces no changes to those decisions. It exercises the capture and import boundary with bundled fixtures. Founder visual review of the synthetic lab and approval for real-media admission remain separate gates. [Phase 2E checkpoint](phase-2e/README.md)

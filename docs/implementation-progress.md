@@ -71,3 +71,7 @@ The founder accepted the documented Phase 2C emulator scope. The 32 reviewed pat
 The founder accepted the documented Phase 2D synthetic Android emulator scope. The 23 reviewed paths are committed at `f4341f1bcb0fb6698668defaf81aa109653ca856`. The founder approved [D-05.1–D-05.6 and D-06](privacy-checkpoint/approved-policies.md). The [next checkpoint](privacy-checkpoint/README.md) distinguishes those approvals, bounded implementation, observed tests and physical or live-service gates.
 
 On 2026-12-09, physical Android verification remained blocked after the USB connection retry. Windows and ADB did not enumerate a phone, the isolated APK passed host inspection, and no device tests ran. [Connection evidence](privacy-checkpoint/README.md#physical-connection-retry--2026-12-09)
+
+The reviewed privacy checkpoint was committed locally at `49cea1ab31a15e27c8c35e89cd48a3eb9b0386f3`. [Phase 2E](phase-2e/README.md) records the synthetic-only Smart Camera lab, encrypted media path, native compatibility work, rendered evidence and remaining product gates.
+
+The founder provisionally accepted Phase 2E engineering within the documented synthetic Android scope. [Phase 2E.1](phase-2e.1/README.md) records the visual corrections, account-scoped archive pagination, per-photo import outcomes and the paired Android evidence for founder review.

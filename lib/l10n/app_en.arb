@@ -655,5 +655,250 @@
   "showcaseWeeklyDates": "Week dates",
   "@showcaseWeeklyDates": {
     "description": "Synthetic showcase copy for weekly dates."
+  },
+  "labPermission": "Camera access",
+  "@labPermission": {
+    "description": "Action or status in the synthetic Phase 2E camera and media lab."
+  },
+  "labPermissionBody": "Try the camera flow with bundled photos. This preview uses no camera or photo permissions.",
+  "@labPermissionBody": {
+    "description": "Action or status in the synthetic Phase 2E camera and media lab."
+  },
+  "labOpen": "Open viewfinder",
+  "@labOpen": {
+    "description": "Action or status in the synthetic Phase 2E camera and media lab."
+  },
+  "labDenied": "Camera permission denied",
+  "@labDenied": {
+    "description": "Action or status in the synthetic Phase 2E camera and media lab."
+  },
+  "labUnavailable": "Camera unavailable",
+  "@labUnavailable": {
+    "description": "Action or status in the synthetic Phase 2E camera and media lab."
+  },
+  "labInterrupted": "Camera paused",
+  "@labInterrupted": {
+    "description": "Action or status in the synthetic Phase 2E camera and media lab."
+  },
+  "labRetry": "Try again",
+  "@labRetry": {
+    "description": "Action or status in the synthetic Phase 2E camera and media lab."
+  },
+  "labReview": "Review photo",
+  "@labReview": {
+    "description": "Action or status in the synthetic Phase 2E camera and media lab."
+  },
+  "labRetake": "Retake",
+  "@labRetake": {
+    "description": "Action or status in the synthetic Phase 2E camera and media lab."
+  },
+  "labSave": "Save photo",
+  "@labSave": {
+    "description": "Action or status in the synthetic Phase 2E camera and media lab."
+  },
+  "labSaved": "Photo saved",
+  "@labSaved": {
+    "description": "Action or status in the synthetic Phase 2E camera and media lab."
+  },
+  "labDuplicate": "This original is already in the library.",
+  "@labDuplicate": {
+    "description": "Action or status in the synthetic Phase 2E camera and media lab."
+  },
+  "labManual": "Manual framing",
+  "@labManual": {
+    "description": "Action or status in the synthetic Phase 2E camera and media lab."
+  },
+  "labMagic": "Magic Import",
+  "@labMagic": {
+    "description": "Action or status in the synthetic Phase 2E camera and media lab."
+  },
+  "labImportHint": "Select sample originals to add to this journey.",
+  "@labImportHint": {
+    "description": "Action or status in the synthetic Phase 2E camera and media lab."
+  },
+  "labImportSelected": "Import selected",
+  "@labImportSelected": {
+    "description": "Action or status in the synthetic Phase 2E camera and media lab."
+  },
+  "labBusy": "Working…",
+  "@labBusy": {
+    "description": "Action or status in the synthetic Phase 2E camera and media lab."
+  },
+  "labFailed": "Couldn’t finish",
+  "@labFailed": {
+    "description": "Action or status in the synthetic Phase 2E camera and media lab."
+  },
+  "labImportDone": "Import complete",
+  "@labImportDone": {
+    "description": "Action or status in the synthetic Phase 2E camera and media lab."
+  },
+  "labImportStopped": "Import stopped. Saved photos are in the library.",
+  "@labImportStopped": {
+    "description": "Action or status in the synthetic Phase 2E camera and media lab."
+  },
+  "labCancel": "Cancel",
+  "@labCancel": {
+    "description": "Action or status in the synthetic Phase 2E camera and media lab."
+  },
+  "labMore": "Load more",
+  "@labMore": {
+    "description": "Action or status in the synthetic Phase 2E camera and media lab."
+  },
+  "labTenSeconds": "Ten seconds",
+  "@labTenSeconds": {
+    "description": "Action or status in the synthetic Phase 2E camera and media lab."
+  },
+  "labCapture": "Capture",
+  "@labCapture": {
+    "description": "Action or status in the synthetic Phase 2E camera and media lab."
+  },
+  "labFrontLens": "Front camera",
+  "@labFrontLens": {
+    "description": "Action or status in the synthetic Phase 2E camera and media lab."
+  },
+  "labRearLens": "Rear camera",
+  "@labRearLens": {
+    "description": "Action or status in the synthetic Phase 2E camera and media lab."
+  },
+  "labBlocked": "Camera access is off",
+  "@labBlocked": {
+    "description": "Phase 2E local capture and media copy. Camera access is off"
+  },
+  "labBlockedBody": "This preview represents a camera permission that can only be restored in device settings.",
+  "@labBlockedBody": {
+    "description": "Phase 2E local capture and media copy. This preview represents a camera permission that can only be restored in device settings."
+  },
+  "labDeniedBody": "Allow access to continue to the viewfinder, or go back to keep browsing.",
+  "@labDeniedBody": {
+    "description": "Phase 2E local capture and media copy. Allow access to continue to the viewfinder, or go back to keep browsing."
+  },
+  "labUnavailableBody": "The viewfinder could not open. You can still add a photo with Magic Import.",
+  "@labUnavailableBody": {
+    "description": "Phase 2E local capture and media copy. The viewfinder could not open. You can still add a photo with Magic Import."
+  },
+  "labInterruptedBody": "The viewfinder paused while you were away. Reopen it when you’re ready.",
+  "@labInterruptedBody": {
+    "description": "Phase 2E local capture and media copy. The viewfinder paused while you were away. Reopen it when you’re ready."
+  },
+  "labCameraStarting": "Starting camera",
+  "@labCameraStarting": {
+    "description": "Phase 2E local capture and media copy. Starting camera"
+  },
+  "labSavingPhoto": "Saving photo",
+  "@labSavingPhoto": {
+    "description": "Phase 2E local capture and media copy. Saving photo"
+  },
+  "labSaveFailed": "Photo didn’t save",
+  "@labSaveFailed": {
+    "description": "Phase 2E local capture and media copy. Photo didn’t save"
+  },
+  "labSaveFailedBody": "Your photo is still here. Try saving again, or retake it.",
+  "@labSaveFailedBody": {
+    "description": "Phase 2E local capture and media copy. Your photo is still here. Try saving again, or retake it."
+  },
+  "labRetrySave": "Retry save",
+  "@labRetrySave": {
+    "description": "Phase 2E local capture and media copy. Retry save"
+  },
+  "labTakeFailed": "Couldn’t take the photo",
+  "@labTakeFailed": {
+    "description": "Phase 2E local capture and media copy. Couldn’t take the photo"
+  },
+  "labCancelTimer": "Cancel countdown",
+  "@labCancelTimer": {
+    "description": "Phase 2E local capture and media copy. Cancel countdown"
+  },
+  "labPose": "Pose",
+  "@labPose": {
+    "description": "Phase 2E local capture and media copy. Pose"
+  },
+  "labSelectedCount": "{count} selected",
+  "@labSelectedCount": {
+    "description": "Phase 2E local capture and media copy.  selected",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "labImportProgress": "{done} of {total} processed",
+  "@labImportProgress": {
+    "description": "Phase 2E local capture and media copy.  of  processed",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "labImportPending": "Pending",
+  "@labImportPending": {
+    "description": "Phase 2E local capture and media copy. Pending"
+  },
+  "labImportWorking": "Importing",
+  "@labImportWorking": {
+    "description": "Phase 2E local capture and media copy. Importing"
+  },
+  "labImportAdded": "Imported",
+  "@labImportAdded": {
+    "description": "Phase 2E local capture and media copy. Imported"
+  },
+  "labImportDuplicate": "Already in library",
+  "@labImportDuplicate": {
+    "description": "Phase 2E local capture and media copy. Already in library"
+  },
+  "labImportFailed": "Couldn’t import",
+  "@labImportFailed": {
+    "description": "Phase 2E local capture and media copy. Couldn’t import"
+  },
+  "labImportSkipped": "Skipped",
+  "@labImportSkipped": {
+    "description": "Phase 2E local capture and media copy. Skipped"
+  },
+  "labImportPartial": "Some photos need attention",
+  "@labImportPartial": {
+    "description": "Phase 2E local capture and media copy. Some photos need attention"
+  },
+  "labImportRetry": "Retry remaining",
+  "@labImportRetry": {
+    "description": "Phase 2E local capture and media copy. Retry remaining"
+  },
+  "labImportChoose": "Choose photos",
+  "@labImportChoose": {
+    "description": "Phase 2E local capture and media copy. Choose photos"
+  },
+  "labLibraryFailed": "Photo library couldn’t open",
+  "@labLibraryFailed": {
+    "description": "Phase 2E local capture and media copy. Photo library couldn’t open"
+  },
+  "labLibraryLoading": "Loading photos",
+  "@labLibraryLoading": {
+    "description": "Phase 2E local capture and media copy. Loading photos"
+  },
+  "labLibraryAdd": "Add photos",
+  "@labLibraryAdd": {
+    "description": "Phase 2E local capture and media copy. Add photos"
+  },
+  "labClearSelection": "Clear selection",
+  "@labClearSelection": {
+    "description": "Phase 2E local capture and media copy. Clear selection"
+  },
+  "labNoMatchesBody": "Try another date or pose.",
+  "@labNoMatchesBody": {
+    "description": "Phase 2E local capture and media copy. Try another date or pose."
+  },
+  "labReadingOriginal": "Opening original",
+  "@labReadingOriginal": {
+    "description": "Phase 2E local capture and media copy. Opening original"
+  },
+  "labPreparingCapture": "Preparing photo",
+  "@labPreparingCapture": {
+    "description": "Phase 2E local capture and media copy. Preparing photo"
+  },
+  "labLibraryPaused": "Photo library paused",
+  "@labLibraryPaused": {
+    "description": "Protected archive checkpoint after leaving the app."
   }
 }

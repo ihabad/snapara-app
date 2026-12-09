@@ -177,6 +177,9 @@ private class StorageHost(private val root: File, private val context: Context) 
                 StorageValidation.run(root)
             }
             "readSyntheticPrivacyFacts" -> PrivacyPolicyProbe.deviceFacts(context)
+            "readSyntheticCameraCapabilities" -> SyntheticCaptureMedia.cameraCapabilities(context)
+            "verifySyntheticCaptureTransforms" -> SyntheticCaptureMedia.verifyTransforms()
+            "readSyntheticCaptureMemory" -> SyntheticCaptureMedia.memoryKiB()
             "runSyntheticOriginalZip" -> {
                 if (active != null) fail("locked")
                 PrivacyPolicyProbe.validateOriginalZip(root)
@@ -197,6 +200,14 @@ private class StorageHost(private val root: File, private val context: Context) 
                         "saveOriginal" -> save(session.vault, arg("bytes"), null)
                         "saveThumbnail" -> save(session.vault, arg("bytes"), arg("parent"))
                         "readMedia" -> session.vault.read(arg("id"))
+                        "importSyntheticCapture" -> SyntheticCaptureMedia.importFixture(
+                            context, session.vault, arg("slot"), arg("journey"), arg<Number>("takenAt").toLong(), arg("pose"),
+                        )
+                        "listSyntheticCaptures" -> {
+                            val journey = call.argument<Any>("journey")
+                            if (journey != null && journey !is String) fail("invalidMedia")
+                            session.vault.listCaptures(journey as String?, arg("offset")).map { it.response() }
+                        }
                         else -> fail("unavailable")
                     }
                 } catch (error: Exception) {

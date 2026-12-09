@@ -56,6 +56,24 @@ final class AndroidPrivateStorageProbe implements PrivateStorage {
   Future<Uint8List> readMedia(String id) =>
       _access<Uint8List>('readMedia', {'id': id});
 
+  Future<Map<Object?, Object?>> importCaptureFixture({
+    required int slot,
+    required String journey,
+    required DateTime takenAt,
+    required String pose,
+  }) => _access<Map<Object?, Object?>>('importSyntheticCapture', {
+    'slot': slot,
+    'journey': journey,
+    'takenAt': takenAt.millisecondsSinceEpoch,
+    'pose': pose,
+  });
+
+  Future<List<Object?>> listCaptureFixtures(String? journey, int offset) =>
+      _access<List<Object?>>('listSyntheticCaptures', {
+        'journey': ?journey,
+        'offset': offset,
+      });
+
   Future<T> _access<T>(String method, Map<String, Object> values) async {
     final lease = _lease;
     if (lease == null) throw const StorageException(StorageFailure.locked);
