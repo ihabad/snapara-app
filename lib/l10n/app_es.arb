@@ -546,5 +546,9 @@
   "encryptedBackupBody": "Haz una copia segura de toda tu bóveda en el dispositivo, protegida por contraseña y clave de recuperación.",
   "originalZipTitle": "Exportar ZIP original",
   "originalZipBody": "Exporta todas las fotos originales sin cifrar directamente a un archivo ZIP local.",
-  "zipPlaintextExclusionBadge": "Exportación sin cifrar · Excluye Eliminados recientes"
+  "zipPlaintextExclusionBadge": "Exportación sin cifrar · Excluye Eliminados recientes",
+  "authSplashLocalFirstCaption": "Privacidad local primero",
+  "authEmailShortPlaceholder": "Ingresa tu correo",
+  "authForgotPasswordTitle": "Olvidé mi contraseña",
+  "authBackToSignInLink": "Volver a Iniciar sesión"
 }

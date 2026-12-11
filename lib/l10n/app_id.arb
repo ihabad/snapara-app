@@ -546,5 +546,9 @@
   "encryptedBackupBody": "Cadangkan seluruh brankas Anda ke penyimpanan perangkat secara aman, dilindungi kata sandi dan kunci pemulihan.",
   "originalZipTitle": "Ekspor ZIP Asli",
   "originalZipBody": "Ekspor semua media asli tanpa enkripsi langsung ke file ZIP lokal.",
-  "zipPlaintextExclusionBadge": "Ekspor teks biasa · Tidak termasuk Baru Dihapus"
+  "zipPlaintextExclusionBadge": "Ekspor teks biasa · Tidak termasuk Baru Dihapus",
+  "authSplashLocalFirstCaption": "Privasi lokal utama",
+  "authEmailShortPlaceholder": "Masukkan email Anda",
+  "authForgotPasswordTitle": "Lupa Kata Sandi",
+  "authBackToSignInLink": "Kembali ke Masuk"
 }

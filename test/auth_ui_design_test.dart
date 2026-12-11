@@ -7,11 +7,12 @@ import 'package:snapara_app/core/theme/app_theme.dart';
 import 'package:snapara_app/features/authentication/data/authentication_repository.dart';
 import 'package:snapara_app/features/authentication/domain/account_boundary.dart';
 import 'package:snapara_app/features/authentication/presentation/auth_pages.dart';
+import 'package:snapara_app/features/settings/domain/app_preferences.dart';
 import 'package:snapara_app/l10n/generated/app_localizations.dart';
 
 void main() {
   testWidgets(
-    'splash shows on session check then navigates Sign In <-> Create Account <-> Password Recovery with validation',
+    'splash shows On-device encrypted & Local-first privacy, then navigates Sign In <-> Create Account <-> Forgot Password with validation',
     (tester) async {
       final auth = _RecordingAuthRepository();
       addTearDown(auth.close);
@@ -19,26 +20,31 @@ void main() {
       await tester.pumpWidget(MyApp(authentication: auth));
       await tester.pump();
       expect(find.byType(AuthSplashPage), findsOneWidget);
-      expect(
-        find.text('On-device encryption active · Local-first privacy'),
-        findsOneWidget,
-      );
+      expect(find.text('On-device encrypted'), findsOneWidget);
+      expect(find.text('Local-first privacy'), findsOneWidget);
 
       auth.emit(null);
       await tester.pumpAndSettle();
 
-      expect(find.text('Welcome Back'), findsOneWidget);
-      expect(find.text('Sign In'), findsOneWidget);
-      expect(find.text('Sign in with Apple'), findsOneWidget);
-      expect(find.text('Continue with Google'), findsOneWidget);
+      // Sign In card elements + password visibility toggle.
+      expect(find.text('Sign In'), findsNWidgets(2)); // card title + primary button
+      expect(find.text('Email'), findsOneWidget);
+      expect(find.text('Password'), findsOneWidget);
+      expect(find.text('Forgot Password'), findsOneWidget);
       expect(find.text('Create Account'), findsOneWidget);
 
-      // Navigate to Forgot Password / Password Recovery.
-      await tester.ensureVisible(find.text('Forgot Password?'));
-      await tester.tap(find.text('Forgot Password?'));
+      await tester.tap(find.byTooltip('Show password'));
+      await tester.pump();
+      expect(find.byTooltip('Hide password'), findsOneWidget);
+
+      // Navigate to Forgot Password.
+      await tester.ensureVisible(find.text('Forgot Password'));
+      await tester.tap(find.text('Forgot Password'));
       await tester.pumpAndSettle();
-      expect(find.text('Password Recovery'), findsOneWidget);
+      expect(find.text('Forgot Password'), findsOneWidget);
+      expect(find.text('Reset Password'), findsOneWidget);
       expect(find.text('Send Reset Link'), findsOneWidget);
+      expect(find.text('Back to Sign In'), findsOneWidget);
 
       await tester.enterText(find.byType(TextFormField), 'alex@example.com');
       await tester.ensureVisible(find.text('Send Reset Link'));
@@ -52,52 +58,45 @@ void main() {
         findsOneWidget,
       );
 
-      // Return to Sign In.
-      await tester.ensureVisible(find.text('Sign In'));
-      await tester.tap(find.text('Sign In'));
+      // Return to Sign In via underlined Back to Sign In link.
+      await tester.ensureVisible(find.text('Back to Sign In'));
+      await tester.tap(find.text('Back to Sign In'));
       await tester.pumpAndSettle();
-      expect(find.text('Welcome Back'), findsOneWidget);
+      expect(find.text('Forgot Password'), findsOneWidget);
 
       // Navigate to Create Account.
       await tester.ensureVisible(find.text('Create Account'));
       await tester.tap(find.text('Create Account'));
       await tester.pumpAndSettle();
-      expect(find.text('Create Your Account'), findsOneWidget);
+      expect(find.text('Create Account'), findsNWidgets(2)); // header title + primary button
+      expect(find.text('Email'), findsOneWidget);
+      expect(find.text('Password'), findsOneWidget);
+      expect(find.text('Confirm Password'), findsOneWidget);
+      expect(find.text('Already have an account?'), findsOneWidget);
 
       // Submit empty form to verify validation guards.
-      await tester.ensureVisible(find.text('Create Account'));
-      await tester.tap(find.text('Create Account'));
+      await tester.ensureVisible(find.text('Create Account').last);
+      await tester.tap(find.text('Create Account').last);
       await tester.pumpAndSettle();
-      expect(find.text('Enter your display name.'), findsOneWidget);
       expect(find.text('Enter a valid email address.'), findsOneWidget);
-      expect(
-        find.text('Accept the Terms of Service and Privacy Policy to continue.'),
-        findsOneWidget,
-      );
+      expect(find.text('Enter a password.'), findsNWidgets(2));
 
-      // Fill valid fields with mismatched password first.
+      // Fill valid email with mismatched confirm password.
       final fields = find.byType(TextFormField);
-      await tester.enterText(fields.at(0), 'Alex Rivera');
-      await tester.enterText(fields.at(1), 'alex@example.com');
-      await tester.enterText(fields.at(2), 'secret123');
-      await tester.enterText(fields.at(3), 'different');
-      await tester.ensureVisible(find.text('Create Account'));
-      await tester.tap(find.text('Create Account'));
+      await tester.enterText(fields.at(0), 'alex@example.com');
+      await tester.enterText(fields.at(1), 'secret123');
+      await tester.enterText(fields.at(2), 'different');
+      await tester.ensureVisible(find.text('Create Account').last);
+      await tester.tap(find.text('Create Account').last);
       await tester.pumpAndSettle();
       expect(find.text('Passwords do not match.'), findsOneWidget);
 
-      // Fix confirm password and accept Terms checkbox.
-      await tester.enterText(fields.at(3), 'secret123');
-      final checkbox = find.byType(Checkbox);
-      await tester.ensureVisible(checkbox);
-      await tester.tap(checkbox);
-      await tester.pumpAndSettle();
-
-      await tester.ensureVisible(find.text('Create Account'));
-      await tester.tap(find.text('Create Account'));
+      // Fix confirm password and submit.
+      await tester.enterText(fields.at(2), 'secret123');
+      await tester.ensureVisible(find.text('Create Account').last);
+      await tester.tap(find.text('Create Account').last);
       await tester.pumpAndSettle();
       expect(auth.lastRegisteredEmail, 'alex@example.com');
-      expect(auth.lastRegisteredDisplayName, 'Alex Rivera');
       expect(tester.takeException(), isNull);
     },
   );
@@ -140,50 +139,54 @@ void main() {
         auth.emit(null);
         await tester.pumpAndSettle();
 
-        // Check >=48dp height on primary action and inline links on Sign In.
-        for (final label in [
-          'Sign In',
-          'Forgot Password?',
-          'Create Account',
-          'Sign in with Apple',
-          'Continue with Google',
+        // Check >=48dp touch targets on Sign In button, Forgot Password, and Create Account links.
+        for (final targetFinder in [
+          find.text('Sign In').last,
+          find.text('Forgot Password'),
+          find.text('Create Account'),
         ]) {
-          final target = find.text(label);
-          await tester.ensureVisible(target);
-          final size = tester.getSize(target);
-          expect(size.height, greaterThan(0));
+          await tester.ensureVisible(targetFinder);
+          final box = tester.getSize(
+            find.ancestor(
+              of: targetFinder,
+              matching: find.byType(InkWell),
+            ).first,
+          );
+          expect(box.height, greaterThanOrEqualTo(48));
         }
-        final resetBox = tester.getSize(
-          find.ancestor(
-            of: find.text('Forgot Password?'),
-            matching: find.byType(InkWell),
-          ).first,
-        );
-        expect(resetBox.height, greaterThanOrEqualTo(48));
 
         // Navigate cleanly to Create Account under 320x568 @ 200% scale.
         await tester.ensureVisible(find.text('Create Account'));
         await tester.tap(find.text('Create Account'));
         await tester.pumpAndSettle();
-        expect(find.text('Create Your Account'), findsOneWidget);
+        expect(find.text('Confirm Password'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        // Navigate back and into Forgot Password under 320x568 @ 200% scale.
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Forgot Password'));
+        await tester.tap(find.text('Forgot Password'));
+        await tester.pumpAndSettle();
+        expect(find.text('Send Reset Link'), findsOneWidget);
         expect(tester.takeException(), isNull);
       }
     },
   );
 
-  testWidgets('all 6 supported locales render auth screens cleanly', (
+  testWidgets('all 6 supported locales render Splash & Auth strings cleanly', (
     tester,
   ) async {
-    final expectedSignInHeading = <Locale, String>{
-      const Locale('en'): 'Welcome Back',
-      const Locale('es'): 'Bienvenido de nuevo',
-      const Locale('th'): 'ยินดีต้อนรับกลับมา',
-      const Locale('id'): 'Selamat Datang Kembali',
-      const Locale('vi'): 'Chào Mừng Trở Lại',
-      const Locale('pt', 'BR'): 'Bem-vindo de volta',
+    final expectedResetHeading = <Locale, String>{
+      const Locale('en'): 'Sign In',
+      const Locale('es'): 'Iniciar sesión',
+      const Locale('th'): 'เข้าสู่ระบบ',
+      const Locale('id'): 'Masuk',
+      const Locale('vi'): 'Đăng Nhập',
+      const Locale('pt', 'BR'): 'Entrar',
     };
 
-    for (final entry in expectedSignInHeading.entries) {
+    for (final entry in expectedResetHeading.entries) {
       final dispatcher = tester.binding.platformDispatcher;
       dispatcher.localesTestValue = [entry.key];
       addTearDown(dispatcher.clearLocalesTestValue);
@@ -196,8 +199,16 @@ void main() {
       auth.emit(null);
       await tester.pumpAndSettle();
 
-      expect(find.text(entry.value), findsOneWidget);
+      expect(find.text(entry.value), findsWidgets);
       expect(tester.takeException(), isNull);
+    }
+
+    for (final locale in AppPreferences.supportedLocales) {
+      final s = await AppLocalizations.delegate.load(locale);
+      expect(s.authSplashLocalFirstCaption.isNotEmpty, isTrue);
+      expect(s.authEmailShortPlaceholder.isNotEmpty, isTrue);
+      expect(s.authForgotPasswordTitle.isNotEmpty, isTrue);
+      expect(s.authBackToSignInLink.isNotEmpty, isTrue);
     }
   });
 }
@@ -206,7 +217,6 @@ final class _RecordingAuthRepository implements AuthenticationRepository {
   final _accounts = StreamController<String?>.broadcast();
   String? lastResetEmail;
   String? lastRegisteredEmail;
-  String? lastRegisteredDisplayName;
 
   void emit(String? uid) => _accounts.add(uid);
 
@@ -231,7 +241,6 @@ final class _RecordingAuthRepository implements AuthenticationRepository {
     String? displayName,
   }) async {
     lastRegisteredEmail = email;
-    lastRegisteredDisplayName = displayName;
   }
 
   @override
@@ -251,5 +260,5 @@ final class _RecordingAuthRepository implements AuthenticationRepository {
   }
 
   @override
-  Future<void> signOut() async => emit(null);
+  Future<void> signOut() async {}
 }

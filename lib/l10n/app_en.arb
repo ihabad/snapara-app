@@ -1564,5 +1564,13 @@
   "originalZipBody": "Export all original unencrypted media directly to a local ZIP file.",
   "@originalZipBody": { "description": "Description inside Original ZIP Export card." },
   "zipPlaintextExclusionBadge": "Plaintext export · Excludes Recently Deleted",
-  "@zipPlaintextExclusionBadge": { "description": "Explicit plaintext and exclusion warning banner in Original ZIP Export card." }
+  "@zipPlaintextExclusionBadge": { "description": "Explicit plaintext and exclusion warning banner in Original ZIP Export card." },
+  "authSplashLocalFirstCaption": "Local-first privacy",
+  "@authSplashLocalFirstCaption": { "description": "Caption below the On-device encrypted pill on the splash screen." },
+  "authEmailShortPlaceholder": "Enter your email",
+  "@authEmailShortPlaceholder": { "description": "Concise email placeholder hint on Create Account screen." },
+  "authForgotPasswordTitle": "Forgot Password",
+  "@authForgotPasswordTitle": { "description": "App bar and inline link label for password recovery." },
+  "authBackToSignInLink": "Back to Sign In",
+  "@authBackToSignInLink": { "description": "Underlined return link below the Forgot Password card." }
 }

@@ -1,4 +1,3 @@
-import 'package:flutter/gestures.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -60,23 +59,6 @@ Future<void> showSnaparaLanguageSheet(
   if (selected != null) {
     await preferences.setLocale(selected.$1);
   }
-}
-
-Future<void> _showAuthLegalSheet(
-  BuildContext context, {
-  required String title,
-  required String body,
-}) {
-  final s = AppLocalizations.of(context);
-  return showSnaparaSheet<void>(
-    context,
-    title: title,
-    closeLabel: s.showcaseClose,
-    builder: (sheetContext) => Padding(
-      padding: const EdgeInsets.only(bottom: SnaparaSpace.sm),
-      child: Text(body, style: sheetContext.readingText),
-    ),
-  );
 }
 
 class SnaparaBrandMark extends StatelessWidget {
@@ -171,14 +153,16 @@ class AuthSplashPage extends StatelessWidget {
                           textAlign: TextAlign.center,
                           style: context.secondaryText,
                         ),
-                        const SizedBox(height: SnaparaSpace.xxl + SnaparaSpace.md),
+                        const SizedBox(
+                          height: SnaparaSpace.xxl + SnaparaSpace.md,
+                        ),
                         SizedBox(
                           width: 34,
                           height: 34,
                           child: CircularProgressIndicator(
                             value: disableAnimations ? 0.72 : null,
-                            strokeWidth: 3.2,
-                            color: context.accentInk,
+                            strokeWidth: 3.0,
+                            color: context.palette.onSurfaceVariant,
                             backgroundColor: context.palette.outlineVariant
                                 .withValues(alpha: 0.28),
                             semanticsLabel: s.authChecking,
@@ -188,9 +172,54 @@ class AuthSplashPage extends StatelessWidget {
                     ),
                     Padding(
                       padding: const EdgeInsets.only(top: SnaparaSpace.xxl),
-                      child: SnaparaStatus(
-                        s.authSplashPrivacyFooter,
-                        icon: Icons.lock_outline_rounded,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          DecoratedBox(
+                            decoration: ShapeDecoration(
+                              color: context.palette.surfaceContainerLow,
+                              shape: StadiumBorder(
+                                side: BorderSide(
+                                  color: context.palette.outlineVariant
+                                      .withValues(alpha: 0.75),
+                                ),
+                              ),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: SnaparaSpace.md,
+                                vertical: SnaparaSpace.xs + 3,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.lock_outline_rounded,
+                                    size: 15,
+                                    color: context.accentInk,
+                                  ),
+                                  const SizedBox(width: SnaparaSpace.xs + 2),
+                                  Flexible(
+                                    child: Text(
+                                      s.captureEncryptedBadge,
+                                      textAlign: TextAlign.center,
+                                      style: context.metadata.copyWith(
+                                        color: context.palette.onSurface,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: SnaparaSpace.xs + 2),
+                          Text(
+                            s.authSplashLocalFirstCaption,
+                            textAlign: TextAlign.center,
+                            style: context.metadata,
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -204,56 +233,18 @@ class AuthSplashPage extends StatelessWidget {
   }
 }
 
-class _AuthBrandHeader extends StatelessWidget {
-  const _AuthBrandHeader({
-    this.showBack = false,
-    this.onBack,
+class _AuthBrandLockup extends StatelessWidget {
+  const _AuthBrandLockup({
     this.preferences,
-    this.stacked = false,
-    this.markSize = 30,
+    this.markSize = 34,
   });
 
-  final bool showBack;
-  final VoidCallback? onBack;
   final PreferencesController? preferences;
-  final bool stacked;
   final double markSize;
 
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
-    if (stacked) {
-      return Column(
-        children: [
-          SnaparaBrandMark(size: markSize),
-          const SizedBox(height: SnaparaSpace.sm),
-          Text(
-            s.showcaseBrand,
-            textAlign: TextAlign.center,
-            style: context.sectionTitle.copyWith(
-              fontSize: 25,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.5,
-            ),
-          ),
-          const SizedBox(height: SnaparaSpace.xs),
-          Text(
-            s.showcaseWelcomeTitle,
-            textAlign: TextAlign.center,
-            style: context.secondaryText,
-          ),
-        ],
-      );
-    }
-
-    final leading = showBack
-        ? SnaparaIconButton(
-            label: s.showcaseBack,
-            icon: Icons.arrow_back_ios_new_rounded,
-            onPressed: onBack,
-          )
-        : const SizedBox(width: SnaparaSpace.minTarget);
-
     final trailing = preferences == null
         ? const SizedBox(width: SnaparaSpace.minTarget)
         : SnaparaIconButton(
@@ -269,7 +260,7 @@ class _AuthBrandHeader extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: SnaparaSpace.minTarget),
           child: Row(
             children: [
-              leading,
+              const SizedBox(width: SnaparaSpace.minTarget),
               Expanded(
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -283,7 +274,7 @@ class _AuthBrandHeader extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: context.sectionTitle.copyWith(
-                          fontSize: 24,
+                          fontSize: 25,
                           fontWeight: FontWeight.w700,
                           letterSpacing: -0.5,
                         ),
@@ -307,8 +298,29 @@ class _AuthBrandHeader extends StatelessWidget {
   }
 }
 
-class _AuthEncryptionCard extends StatelessWidget {
-  const _AuthEncryptionCard(this.text);
+class _AuthCardContainer extends StatelessWidget {
+  const _AuthCardContainer({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: context.palette.surfaceContainerLow,
+      borderRadius: SnaparaShape.surface,
+      border: Border.all(
+        color: context.palette.outlineVariant.withValues(alpha: 0.65),
+      ),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.all(SnaparaSpace.lg),
+      child: child,
+    ),
+  );
+}
+
+class _AuthSecurityCallout extends StatelessWidget {
+  const _AuthSecurityCallout(this.text);
 
   final String text;
 
@@ -333,7 +345,7 @@ class _AuthEncryptionCard extends StatelessWidget {
             padding: const EdgeInsetsDirectional.only(top: 2),
             child: Icon(
               Icons.lock_outline_rounded,
-              size: 18,
+              size: 16,
               color: context.palette.onSurfaceVariant,
             ),
           ),
@@ -349,51 +361,6 @@ class _AuthEncryptionCard extends StatelessWidget {
           ),
         ],
       ),
-    ),
-  );
-}
-
-class _AuthOrDivider extends StatelessWidget {
-  const _AuthOrDivider(this.label);
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      const Expanded(child: SnaparaDivider()),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: SnaparaSpace.md),
-        child: Text(
-          label,
-          style: context.secondaryText.copyWith(fontSize: 13),
-        ),
-      ),
-      const Expanded(child: SnaparaDivider()),
-    ],
-  );
-}
-
-class _AuthProviderButton extends StatelessWidget {
-  const _AuthProviderButton({
-    required this.label,
-    required this.leading,
-    required this.onPressed,
-  });
-
-  final String label;
-  final Widget leading;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: double.infinity,
-    child: SnaparaAction(
-      label: label,
-      leading: leading,
-      kind: SnaparaActionStyle.secondary,
-      outlined: true,
-      onPressed: onPressed,
     ),
   );
 }
@@ -462,52 +429,20 @@ class CredentialsPage extends StatefulWidget {
 
 class _CredentialsPageState extends State<CredentialsPage> {
   final _form = GlobalKey<FormState>();
-  final _displayName = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _confirmPassword = TextEditingController();
-  late final TapGestureRecognizer _termsTap;
-  late final TapGestureRecognizer _privacyTap;
   bool _hidePassword = true;
   bool _hideConfirmPassword = true;
-  bool _acceptedTerms = false;
 
   static final _emailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
 
   @override
-  void initState() {
-    super.initState();
-    _termsTap = TapGestureRecognizer()..onTap = _openTerms;
-    _privacyTap = TapGestureRecognizer()..onTap = _openPrivacy;
-  }
-
-  @override
   void dispose() {
-    _termsTap.dispose();
-    _privacyTap.dispose();
-    _displayName.dispose();
     _email.dispose();
     _password.dispose();
     _confirmPassword.dispose();
     super.dispose();
-  }
-
-  void _openTerms() {
-    final s = AppLocalizations.of(context);
-    _showAuthLegalSheet(
-      context,
-      title: s.authTermsOfService,
-      body: s.authTermsSummary,
-    );
-  }
-
-  void _openPrivacy() {
-    final s = AppLocalizations.of(context);
-    _showAuthLegalSheet(
-      context,
-      title: s.authPrivacyPolicy,
-      body: s.privacyTransparencyBody,
-    );
   }
 
   Future<void> _submit() async {
@@ -515,15 +450,10 @@ class _CredentialsPageState extends State<CredentialsPage> {
     FocusScope.of(context).unfocus();
     final email = _email.text.trim();
     final password = _password.text;
-    final displayName = _displayName.text.trim();
     _password.clear();
     _confirmPassword.clear();
     if (widget.registerMode) {
-      await widget.controller.register(
-        email,
-        password,
-        displayName: displayName,
-      );
+      await widget.controller.register(email, password);
     } else {
       await widget.controller.signIn(email, password);
     }
@@ -548,28 +478,6 @@ class _CredentialsPageState extends State<CredentialsPage> {
     };
   }
 
-  Widget _appleIcon(BuildContext context) => Image.asset(
-    'assets/showcase/providers/apple-white.png',
-    width: 18,
-    height: 18,
-    color: context.palette.onSurface,
-    excludeFromSemantics: true,
-    errorBuilder: (context, error, stack) =>
-        Icon(Icons.apple, size: 20, color: context.palette.onSurface),
-  );
-
-  Widget _googleIcon(BuildContext context) => Image.asset(
-    'assets/showcase/providers/google-g.png',
-    width: 18,
-    height: 18,
-    excludeFromSemantics: true,
-    errorBuilder: (context, error, stack) => Icon(
-      Icons.g_mobiledata_rounded,
-      size: 22,
-      color: context.palette.onSurface,
-    ),
-  );
-
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
@@ -579,200 +487,144 @@ class _CredentialsPageState extends State<CredentialsPage> {
       builder: (context, _) {
         final working = auth.working;
         final notice = _noticeText(s, auth);
-        return SnaparaScaffold(
-          content: Form(
-            key: _form,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (widget.registerMode)
-                  _AuthBrandHeader(
-                    showBack: true,
-                    markSize: 28,
-                    onBack: working
-                        ? null
-                        : () => _returnToSignIn(context, auth),
-                  )
-                else
-                  _AuthBrandHeader(
-                    preferences: widget.preferences,
-                    markSize: 30,
-                  ),
-                SizedBox(
-                  height: widget.registerMode
-                      ? SnaparaSpace.lg
-                      : SnaparaSpace.xl,
-                ),
-                SnaparaHeading(
-                  widget.registerMode
-                      ? s.authCreateAccountHeading
-                      : s.authSignInHeading,
-                  page: true,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: SnaparaSpace.xs + 2),
-                Text(
-                  widget.registerMode
-                      ? s.authCreateAccountSubtitle
-                      : s.authSignInSubtitle,
-                  textAlign: TextAlign.center,
-                  style: context.secondaryText,
-                ),
-                const SizedBox(height: SnaparaSpace.xl),
-                if (widget.registerMode) ...[
-                  ..._buildRegisterFields(context, s, working),
-                ] else ...[
-                  _buildSignInCard(context, s, auth, working),
-                ],
-                const SizedBox(height: SnaparaSpace.lg),
-                if (working) ...[
-                  LinearProgressIndicator(semanticsLabel: s.authChecking),
-                  const SizedBox(height: SnaparaSpace.md),
-                ],
-                if (notice != null) ...[
-                  Semantics(
-                    liveRegion: true,
-                    child: SnaparaSurface(
-                      child: Text(notice, style: context.readingText),
-                    ),
-                  ),
-                  const SizedBox(height: SnaparaSpace.md),
-                ],
-                SnaparaAction(
-                  label: widget.registerMode
-                      ? s.authCreateAccountButton
-                      : s.authSignInButton,
-                  onPressed: working ? null : _submit,
-                ),
-                const SizedBox(height: SnaparaSpace.lg),
-                _AuthOrDivider(s.authOrDivider),
-                const SizedBox(height: SnaparaSpace.lg),
-                _AuthProviderButton(
-                  label: s.authSignInWithApple,
-                  leading: _appleIcon(context),
-                  onPressed: working ? null : auth.signInWithApple,
-                ),
-                const SizedBox(height: SnaparaSpace.sm),
-                _AuthProviderButton(
-                  label: s.showcaseGoogle,
-                  leading: _googleIcon(context),
-                  onPressed: working ? null : auth.signInWithGoogle,
-                ),
-                const SizedBox(height: SnaparaSpace.lg),
-                _AuthEncryptionCard(
-                  widget.registerMode
-                      ? s.authCreateAccountEncryptionNote
-                      : s.authSignInEncryptionNote,
-                ),
-                const SizedBox(height: SnaparaSpace.md),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: SnaparaSpace.xs,
-                  runSpacing: SnaparaSpace.xs,
-                  children: [
-                    Text(
-                      widget.registerMode
-                          ? s.authHaveAccountPrompt
-                          : s.authNoAccountPrompt,
-                      style: context.secondaryText,
-                    ),
-                    _AuthInlineLinkButton(
-                      label: widget.registerMode
-                          ? s.authSignInButton
-                          : s.authCreateAccountButton,
-                      color: context.accentInk,
-                      onTap: working
-                          ? null
-                          : () {
-                              if (widget.registerMode) {
-                                _returnToSignIn(context, auth);
-                              } else {
-                                auth.clearNotice();
-                                context.push('/register');
-                              }
-                            },
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
+
+        if (widget.registerMode) {
+          return _buildCreateAccountScaffold(
+            context,
+            s: s,
+            auth: auth,
+            working: working,
+            notice: notice,
+          );
+        }
+        return _buildSignInScaffold(
+          context,
+          s: s,
+          auth: auth,
+          working: working,
+          notice: notice,
         );
       },
     );
   }
 
-  Widget _buildSignInCard(
-    BuildContext context,
-    AppLocalizations s,
-    AuthenticationController auth,
-    bool working,
-  ) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: context.palette.surfaceContainerLow,
-      borderRadius: SnaparaShape.surface,
-      border: Border.all(
-        color: context.palette.outlineVariant.withValues(alpha: 0.65),
-      ),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(
-        SnaparaSpace.lg,
-        SnaparaSpace.lg,
-        SnaparaSpace.lg,
-        SnaparaSpace.sm,
-      ),
+  Widget _buildSignInScaffold(
+    BuildContext context, {
+    required AppLocalizations s,
+    required AuthenticationController auth,
+    required bool working,
+    required String? notice,
+  }) => SnaparaScaffold(
+    content: Form(
+      key: _form,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SnaparaField(
-            label: s.authEmailAddressLabel,
-            externalLabel: true,
-            hintText: s.authEmailPlaceholder,
-            fillColor: context.palette.surfaceContainerLowest,
-            controller: _email,
-            keyboardType: TextInputType.emailAddress,
-            autofillHints: const [AutofillHints.email],
-            action: TextInputAction.next,
-            validator: (input) => _emailPattern.hasMatch(input?.trim() ?? '')
-                ? null
-                : s.authEmailRequired,
+          const SizedBox(height: SnaparaSpace.xl),
+          _AuthBrandLockup(
+            preferences: widget.preferences,
+            markSize: 34,
           ),
-          const SizedBox(height: SnaparaSpace.md),
-          SnaparaField(
-            label: s.authPassword,
-            externalLabel: true,
-            hintText: '••••••••••••',
-            fillColor: context.palette.surfaceContainerLowest,
-            controller: _password,
-            autofillHints: const [AutofillHints.password],
-            action: TextInputAction.done,
-            obscure: _hidePassword,
-            validator: (input) =>
-                (input ?? '').isEmpty ? s.authPasswordRequired : null,
-            onSubmitted: (_) => _submit(),
-            suffix: SnaparaIconButton(
-              label: _hidePassword
-                  ? s.showcaseShowPassword
-                  : s.showcaseHidePassword,
-              icon: _hidePassword
-                  ? Icons.visibility_outlined
-                  : Icons.visibility_off_outlined,
-              onPressed: () => setState(() => _hidePassword = !_hidePassword),
+          const SizedBox(height: SnaparaSpace.xl),
+          _AuthCardContainer(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  s.authSignInButton,
+                  textAlign: TextAlign.center,
+                  style: context.sectionTitle.copyWith(fontSize: 22),
+                ),
+                const SizedBox(height: SnaparaSpace.lg),
+                SnaparaField(
+                  label: s.authEmail,
+                  externalLabel: true,
+                  hintText: s.authEmailPlaceholder,
+                  fillColor: context.palette.surfaceContainerLowest,
+                  controller: _email,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
+                  action: TextInputAction.next,
+                  validator: (input) =>
+                      _emailPattern.hasMatch(input?.trim() ?? '')
+                      ? null
+                      : s.authEmailRequired,
+                ),
+                const SizedBox(height: SnaparaSpace.md),
+                SnaparaField(
+                  label: s.authPassword,
+                  externalLabel: true,
+                  hintText: '••••••••••••',
+                  fillColor: context.palette.surfaceContainerLowest,
+                  controller: _password,
+                  autofillHints: const [AutofillHints.password],
+                  action: TextInputAction.done,
+                  obscure: _hidePassword,
+                  validator: (input) =>
+                      (input ?? '').isEmpty ? s.authPasswordRequired : null,
+                  onSubmitted: (_) => _submit(),
+                  suffix: SnaparaIconButton(
+                    label: _hidePassword
+                        ? s.showcaseShowPassword
+                        : s.showcaseHidePassword,
+                    icon: _hidePassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    onPressed: () =>
+                        setState(() => _hidePassword = !_hidePassword),
+                  ),
+                ),
+                const SizedBox(height: SnaparaSpace.xs),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: _AuthInlineLinkButton(
+                    label: s.authForgotPasswordTitle,
+                    color: context.palette.onSurfaceVariant,
+                    onTap: working
+                        ? null
+                        : () {
+                            auth.clearNotice();
+                            context.push('/reset-password');
+                          },
+                  ),
+                ),
+                if (working) ...[
+                  const SizedBox(height: SnaparaSpace.sm),
+                  LinearProgressIndicator(semanticsLabel: s.authChecking),
+                ],
+                if (notice != null) ...[
+                  const SizedBox(height: SnaparaSpace.sm),
+                  Semantics(
+                    liveRegion: true,
+                    child: _AuthSecurityCallout(notice),
+                  ),
+                ],
+                const SizedBox(height: SnaparaSpace.md),
+                SnaparaAction(
+                  label: s.authSignInButton,
+                  onPressed: working ? null : _submit,
+                ),
+                const SizedBox(height: SnaparaSpace.sm),
+                Center(
+                  child: _AuthInlineLinkButton(
+                    label: s.authCreateAccountButton,
+                    color: context.palette.onSurfaceVariant,
+                    onTap: working
+                        ? null
+                        : () {
+                            auth.clearNotice();
+                            context.push('/register');
+                          },
+                  ),
+                ),
+              ],
             ),
           ),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: _AuthInlineLinkButton(
-              label: s.authForgotPasswordLink,
-              color: context.accentInk,
-              onTap: working
-                  ? null
-                  : () {
-                      auth.clearNotice();
-                      context.push('/reset-password');
-                    },
+          const SizedBox(height: SnaparaSpace.xl),
+          Center(
+            child: SnaparaStatus(
+              s.authSplashPrivacyFooter,
+              icon: Icons.lock_outline_rounded,
             ),
           ),
         ],
@@ -780,161 +632,173 @@ class _CredentialsPageState extends State<CredentialsPage> {
     ),
   );
 
-  List<Widget> _buildRegisterFields(
-    BuildContext context,
-    AppLocalizations s,
-    bool working,
-  ) => [
-    SnaparaField(
-      label: s.authDisplayNameLabel,
-      externalLabel: true,
-      hintText: s.authDisplayNameHint,
-      controller: _displayName,
-      textCapitalization: TextCapitalization.words,
-      autofillHints: const [AutofillHints.name],
-      action: TextInputAction.next,
-      validator: (input) =>
-          (input ?? '').trim().isEmpty ? s.authDisplayNameRequired : null,
+  Widget _buildCreateAccountScaffold(
+    BuildContext context, {
+    required AppLocalizations s,
+    required AuthenticationController auth,
+    required bool working,
+    required String? notice,
+  }) => SnaparaScaffold(
+    header: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: SnaparaSpace.sm),
+          child: SnaparaTopBar(
+            leading: SnaparaIconButton(
+              label: s.showcaseBack,
+              icon: Icons.arrow_back_ios_new_rounded,
+              onPressed: working ? null : () => _returnToSignIn(context, auth),
+            ),
+            title: s.authCreateAccountButton,
+            centerTitle: true,
+            trailing: const SizedBox(width: SnaparaSpace.minTarget),
+          ),
+        ),
+        const SnaparaDivider(),
+      ],
     ),
-    const SizedBox(height: SnaparaSpace.md),
-    SnaparaField(
-      label: s.authEmailAddressLabel,
-      externalLabel: true,
-      hintText: s.authEmailPlaceholder,
-      controller: _email,
-      keyboardType: TextInputType.emailAddress,
-      autofillHints: const [AutofillHints.email],
-      action: TextInputAction.next,
-      validator: (input) => _emailPattern.hasMatch(input?.trim() ?? '')
-          ? null
-          : s.authEmailRequired,
-    ),
-    const SizedBox(height: SnaparaSpace.md),
-    SnaparaField(
-      label: s.authPassword,
-      externalLabel: true,
-      hintText: '••••••••••••',
-      controller: _password,
-      autofillHints: const [AutofillHints.newPassword],
-      action: TextInputAction.next,
-      obscure: _hidePassword,
-      validator: (input) {
-        final value = input ?? '';
-        if (value.isEmpty) return s.authPasswordRequired;
-        if (value.length < 6) return s.authWeakPassword;
-        return null;
-      },
-      suffix: SnaparaIconButton(
-        label: _hidePassword ? s.showcaseShowPassword : s.showcaseHidePassword,
-        icon: _hidePassword
-            ? Icons.visibility_outlined
-            : Icons.visibility_off_outlined,
-        onPressed: () => setState(() => _hidePassword = !_hidePassword),
-      ),
-    ),
-    const SizedBox(height: SnaparaSpace.md),
-    SnaparaField(
-      label: s.authConfirmPasswordLabel,
-      externalLabel: true,
-      hintText: '••••••••••••',
-      controller: _confirmPassword,
-      autofillHints: const [AutofillHints.newPassword],
-      action: TextInputAction.done,
-      obscure: _hideConfirmPassword,
-      validator: (input) {
-        final value = input ?? '';
-        if (value.isEmpty) return s.authPasswordRequired;
-        if (value != _password.text) return s.authPasswordsDoNotMatch;
-        return null;
-      },
-      onSubmitted: (_) => _submit(),
-      suffix: SnaparaIconButton(
-        label: _hideConfirmPassword
-            ? s.showcaseShowPassword
-            : s.showcaseHidePassword,
-        icon: _hideConfirmPassword
-            ? Icons.visibility_outlined
-            : Icons.visibility_off_outlined,
-        onPressed: () =>
-            setState(() => _hideConfirmPassword = !_hideConfirmPassword),
-      ),
-    ),
-    const SizedBox(height: SnaparaSpace.sm),
-    FormField<bool>(
-      initialValue: _acceptedTerms,
-      validator: (accepted) => accepted == true ? null : s.authTermsRequired,
-      builder: (field) => Column(
+    content: Form(
+      key: _form,
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Checkbox(
-                value: _acceptedTerms,
-                materialTapTargetSize: MaterialTapTargetSize.padded,
-                activeColor: context.palette.primary,
-                checkColor: context.palette.onPrimary,
-                side: BorderSide(color: context.accentInk, width: 1.5),
-                onChanged: working
-                    ? null
-                    : (value) {
-                        final next = value ?? false;
-                        setState(() => _acceptedTerms = next);
-                        field.didChange(next);
-                      },
+          const SizedBox(height: SnaparaSpace.lg),
+          Center(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: context.palette.surfaceContainerLow,
+                borderRadius: SnaparaShape.surface,
+                border: Border.all(
+                  color: context.palette.outlineVariant.withValues(alpha: 0.65),
+                ),
               ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: SnaparaSpace.xs,
+              child: const SizedBox.square(
+                dimension: 56,
+                child: Center(child: SnaparaBrandMark(size: 34)),
+              ),
+            ),
+          ),
+          const SizedBox(height: SnaparaSpace.xl),
+          _AuthCardContainer(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SnaparaField(
+                  label: s.authEmail,
+                  externalLabel: true,
+                  hintText: s.authEmailShortPlaceholder,
+                  fillColor: context.palette.surfaceContainerLowest,
+                  controller: _email,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
+                  action: TextInputAction.next,
+                  validator: (input) =>
+                      _emailPattern.hasMatch(input?.trim() ?? '')
+                      ? null
+                      : s.authEmailRequired,
+                ),
+                const SizedBox(height: SnaparaSpace.md),
+                SnaparaField(
+                  label: s.authPassword,
+                  externalLabel: true,
+                  hintText: '••••••••••••',
+                  fillColor: context.palette.surfaceContainerLowest,
+                  controller: _password,
+                  autofillHints: const [AutofillHints.newPassword],
+                  action: TextInputAction.next,
+                  obscure: _hidePassword,
+                  validator: (input) {
+                    final value = input ?? '';
+                    if (value.isEmpty) return s.authPasswordRequired;
+                    if (value.length < 6) return s.authWeakPassword;
+                    return null;
+                  },
+                  suffix: SnaparaIconButton(
+                    label: _hidePassword
+                        ? s.showcaseShowPassword
+                        : s.showcaseHidePassword,
+                    icon: _hidePassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    onPressed: () =>
+                        setState(() => _hidePassword = !_hidePassword),
                   ),
-                  child: Text.rich(
-                    TextSpan(
-                      style: context.secondaryText,
-                      children: [
-                        TextSpan(text: s.authAgreePrefix),
-                        TextSpan(
-                          text: s.authTermsOfService,
-                          style: context.secondaryText.copyWith(
-                            color: context.accentInk,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          recognizer: _termsTap,
-                        ),
-                        TextSpan(text: s.authAgreeAnd),
-                        TextSpan(
-                          text: s.authPrivacyPolicy,
-                          style: context.secondaryText.copyWith(
-                            color: context.accentInk,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          recognizer: _privacyTap,
-                        ),
-                      ],
+                ),
+                const SizedBox(height: SnaparaSpace.md),
+                SnaparaField(
+                  label: s.authConfirmPasswordLabel,
+                  externalLabel: true,
+                  hintText: '••••••••••••',
+                  fillColor: context.palette.surfaceContainerLowest,
+                  controller: _confirmPassword,
+                  autofillHints: const [AutofillHints.newPassword],
+                  action: TextInputAction.done,
+                  obscure: _hideConfirmPassword,
+                  validator: (input) {
+                    final value = input ?? '';
+                    if (value.isEmpty) return s.authPasswordRequired;
+                    if (value != _password.text) return s.authPasswordsDoNotMatch;
+                    return null;
+                  },
+                  onSubmitted: (_) => _submit(),
+                  suffix: SnaparaIconButton(
+                    label: _hideConfirmPassword
+                        ? s.showcaseShowPassword
+                        : s.showcaseHidePassword,
+                    icon: _hideConfirmPassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    onPressed: () => setState(
+                      () => _hideConfirmPassword = !_hideConfirmPassword,
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          if (field.hasError)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(
-                start: SnaparaSpace.minTarget,
-                top: SnaparaSpace.xs,
-              ),
-              child: Text(
-                field.errorText!,
-                style: context.secondaryText.copyWith(
-                  color: context.palette.error,
-                  fontSize: 12.5,
+                if (working) ...[
+                  const SizedBox(height: SnaparaSpace.md),
+                  LinearProgressIndicator(semanticsLabel: s.authChecking),
+                ],
+                if (notice != null) ...[
+                  const SizedBox(height: SnaparaSpace.md),
+                  Semantics(
+                    liveRegion: true,
+                    child: _AuthSecurityCallout(notice),
+                  ),
+                ],
+                const SizedBox(height: SnaparaSpace.lg),
+                SnaparaAction(
+                  label: s.authCreateAccountButton,
+                  onPressed: working ? null : _submit,
                 ),
-              ),
+                const SizedBox(height: SnaparaSpace.sm),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: SnaparaSpace.xs,
+                  runSpacing: SnaparaSpace.xs,
+                  children: [
+                    Text(s.authHaveAccountPrompt, style: context.secondaryText),
+                    _AuthInlineLinkButton(
+                      label: s.authSignInButton,
+                      color: context.accentInk,
+                      onTap: working ? null : () => _returnToSignIn(context, auth),
+                    ),
+                  ],
+                ),
+              ],
             ),
+          ),
+          const SizedBox(height: SnaparaSpace.lg),
+          Center(
+            child: SnaparaStatus(
+              s.authSplashPrivacyFooter,
+              icon: Icons.lock_outline_rounded,
+            ),
+          ),
         ],
       ),
     ),
-  ];
+  );
 }
 
 class ResetPasswordPage extends StatefulWidget {
@@ -995,7 +859,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                         ? null
                         : () => _returnToSignIn(context, auth),
                   ),
-                  title: s.authPasswordRecoveryTitle,
+                  title: s.authForgotPasswordTitle,
                   centerTitle: true,
                   trailing: const SizedBox(width: SnaparaSpace.minTarget),
                 ),
@@ -1009,7 +873,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: SnaparaSpace.lg),
-                const _AuthBrandHeader(stacked: true, markSize: 54),
+                const _AuthBrandLockup(markSize: 32),
                 const SizedBox(height: SnaparaSpace.xl),
                 SnaparaHeading(
                   s.authResetHeading,
@@ -1023,58 +887,55 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                   style: context.secondaryText,
                 ),
                 const SizedBox(height: SnaparaSpace.xl),
-                SnaparaField(
-                  label: s.authEmailAddressLabel,
-                  externalLabel: true,
-                  hintText: s.authEmailPlaceholder,
-                  controller: _email,
-                  keyboardType: TextInputType.emailAddress,
-                  autofillHints: const [AutofillHints.email],
-                  action: TextInputAction.done,
-                  validator: (input) => RegExp(
-                    r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
-                  ).hasMatch(input?.trim() ?? '')
-                      ? null
-                      : s.authEmailRequired,
-                  onSubmitted: (_) => _submit(),
-                ),
-                const SizedBox(height: SnaparaSpace.lg),
-                if (working) ...[
-                  LinearProgressIndicator(semanticsLabel: s.authChecking),
-                  const SizedBox(height: SnaparaSpace.md),
-                ],
-                if (notice != null) ...[
-                  Semantics(
-                    liveRegion: true,
-                    child: SnaparaSurface(
-                      child: Text(notice, style: context.readingText),
-                    ),
+                _AuthCardContainer(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SnaparaField(
+                        label: s.authEmailAddressLabel,
+                        externalLabel: true,
+                        hintText: s.authEmailPlaceholder,
+                        fillColor: context.palette.surfaceContainerLowest,
+                        controller: _email,
+                        keyboardType: TextInputType.emailAddress,
+                        autofillHints: const [AutofillHints.email],
+                        action: TextInputAction.done,
+                        validator: (input) => RegExp(
+                          r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
+                        ).hasMatch(input?.trim() ?? '')
+                            ? null
+                            : s.authEmailRequired,
+                        onSubmitted: (_) => _submit(),
+                      ),
+                      if (working) ...[
+                        const SizedBox(height: SnaparaSpace.md),
+                        LinearProgressIndicator(semanticsLabel: s.authChecking),
+                      ],
+                      if (notice != null) ...[
+                        const SizedBox(height: SnaparaSpace.md),
+                        Semantics(
+                          liveRegion: true,
+                          child: _AuthSecurityCallout(notice),
+                        ),
+                      ],
+                      const SizedBox(height: SnaparaSpace.lg),
+                      SnaparaAction(
+                        label: s.authSendResetLink,
+                        onPressed: working ? null : _submit,
+                      ),
+                      const SizedBox(height: SnaparaSpace.md),
+                      _AuthSecurityCallout(s.authResetSecurityNote),
+                    ],
                   ),
-                  const SizedBox(height: SnaparaSpace.md),
-                ],
-                SnaparaAction(
-                  label: s.authSendResetLink,
-                  onPressed: working ? null : _submit,
                 ),
                 const SizedBox(height: SnaparaSpace.lg),
-                _AuthEncryptionCard(s.authResetSecurityNote),
-                const SizedBox(height: SnaparaSpace.xxl),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: SnaparaSpace.xs,
-                  runSpacing: SnaparaSpace.xs,
-                  children: [
-                    Text(s.authBackToPrefix, style: context.secondaryText),
-                    _AuthInlineLinkButton(
-                      label: s.authSignInButton,
-                      color: context.palette.onSurface,
-                      underlined: true,
-                      onTap: working
-                          ? null
-                          : () => _returnToSignIn(context, auth),
-                    ),
-                  ],
+                Center(
+                  child: _AuthInlineLinkButton(
+                    label: s.authBackToSignInLink,
+                    color: context.accentInk,
+                    underlined: true,
+                    onTap: working ? null : () => _returnToSignIn(context, auth),
+                  ),
                 ),
               ],
             ),

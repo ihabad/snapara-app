@@ -546,5 +546,9 @@
   "encryptedBackupBody": "Faça uma cópia de segurança de todo o cofre no dispositivo, protegida por palavra-passe e chave de recuperação.",
   "originalZipTitle": "Exportar ZIP original",
   "originalZipBody": "Exporte todas as fotos originais sem criptografia diretamente para um ficheiro ZIP local.",
-  "zipPlaintextExclusionBadge": "Exportação sem criptografia · Exclui Eliminados recentemente"
+  "zipPlaintextExclusionBadge": "Exportação sem criptografia · Exclui Eliminados recentemente",
+  "authSplashLocalFirstCaption": "Privacidade local primeiro",
+  "authEmailShortPlaceholder": "Introduza o seu e-mail",
+  "authForgotPasswordTitle": "Esqueceu-se da palavra-passe",
+  "authBackToSignInLink": "Voltar a Iniciar sessão"
 }

@@ -546,5 +546,9 @@
   "encryptedBackupBody": "Sao lưu toàn bộ kho dữ liệu an toàn vào bộ nhớ máy, bảo vệ bằng mật khẩu và khóa khôi phục.",
   "originalZipTitle": "Xuất tệp ZIP gốc",
   "originalZipBody": "Xuất toàn bộ ảnh gốc không mã hóa trực tiếp ra tệp ZIP trên máy.",
-  "zipPlaintextExclusionBadge": "Xuất không mã hóa · Loại trừ Đã xóa gần đây"
+  "zipPlaintextExclusionBadge": "Xuất không mã hóa · Loại trừ Đã xóa gần đây",
+  "authSplashLocalFirstCaption": "Quyền riêng tư ưu tiên trên máy",
+  "authEmailShortPlaceholder": "Nhập email của bạn",
+  "authForgotPasswordTitle": "Quên mật khẩu",
+  "authBackToSignInLink": "Quay lại Đăng nhập"
 }

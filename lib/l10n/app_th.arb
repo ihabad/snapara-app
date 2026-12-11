@@ -546,5 +546,9 @@
   "encryptedBackupBody": "สำรองตู้นิรภัยทั้งหมดลงในอุปกรณ์ของคุณอย่างปลอดภัย ป้องกันด้วยรหัสผ่านและรหัสกู้คืน",
   "originalZipTitle": "ส่งออกไฟล์ ZIP ต้นฉบับ",
   "originalZipBody": "ส่งออกภาพต้นฉบับทั้งหมดแบบไม่เข้ารหัสไปยังไฟล์ ZIP ในเครื่อง",
-  "zipPlaintextExclusionBadge": "ส่งออกไม่เข้ารหัส · ไม่รวมรายการที่เพิ่งลบ"
+  "zipPlaintextExclusionBadge": "ส่งออกไม่เข้ารหัส · ไม่รวมรายการที่เพิ่งลบ",
+  "authSplashLocalFirstCaption": "ความเป็นส่วนตัวบนอุปกรณ์ก่อนเสมอ",
+  "authEmailShortPlaceholder": "กรอกอีเมลของคุณ",
+  "authForgotPasswordTitle": "ลืมรหัสผ่าน",
+  "authBackToSignInLink": "กลับไปลงชื่อเข้าใช้"
 }

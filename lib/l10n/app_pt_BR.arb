@@ -546,5 +546,9 @@
   "encryptedBackupBody": "Faça backup completo do seu cofre no dispositivo com segurança, protegido por senha e chave de recuperação.",
   "originalZipTitle": "Exportar ZIP original",
   "originalZipBody": "Exporte todas as mídias originais sem criptografia diretamente para um arquivo ZIP local.",
-  "zipPlaintextExclusionBadge": "Exportação sem criptografia · Exclui Excluídos recentemente"
+  "zipPlaintextExclusionBadge": "Exportação sem criptografia · Exclui Excluídos recentemente",
+  "authSplashLocalFirstCaption": "Privacidade local primeiro",
+  "authEmailShortPlaceholder": "Digite seu e-mail",
+  "authForgotPasswordTitle": "Esqueceu a senha",
+  "authBackToSignInLink": "Voltar para Entrar"
 }
