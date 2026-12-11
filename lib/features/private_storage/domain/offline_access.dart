@@ -28,6 +28,17 @@ enum OfflineAccessDecision {
 final class OfflineGrant {
   const OfflineGrant._(this.identity, this.verifiedAt);
 
+  /// Restores a grant that was loaded from an integrity-protected native store.
+  factory OfflineGrant.restored({
+    required StorageIdentity identity,
+    required OfflineClockSample verifiedAt,
+  }) {
+    if (!OfflineAccessPolicy._isUsable(verifiedAt)) {
+      throw ArgumentError('Invalid offline verification clock sample.');
+    }
+    return OfflineGrant._(identity, verifiedAt);
+  }
+
   final StorageIdentity identity;
   final OfflineClockSample verifiedAt;
 }
@@ -63,9 +74,33 @@ abstract final class OfflineAccessPolicy {
     required OfflineClockSample? now,
     required DevicePresence presence,
   }) {
+    final grantDecision = evaluateGrantEligibility(
+      account: account,
+      grant: grant,
+      now: now,
+    );
+    if (grantDecision != OfflineAccessDecision.allowed) {
+      if (grantDecision == OfflineAccessDecision.missingGrant ||
+          grantDecision == OfflineAccessDecision.wrongAccount) {
+        return grantDecision;
+      }
+      if (!presence.permits(account)) return OfflineAccessDecision.deviceLocked;
+      return grantDecision;
+    }
+    if (!presence.permits(account)) return OfflineAccessDecision.deviceLocked;
+    return OfflineAccessDecision.allowed;
+  }
+
+  /// Evaluates grant authenticity and 7-day monotonic expiry independently of
+  /// foreground biometric lease state so UI can prompt biometric unlock rather
+  /// than demanding online re-authentication when only presence is missing.
+  static OfflineAccessDecision evaluateGrantEligibility({
+    required StorageIdentity account,
+    required OfflineGrant? grant,
+    required OfflineClockSample? now,
+  }) {
     if (grant == null) return OfflineAccessDecision.missingGrant;
     if (account != grant.identity) return OfflineAccessDecision.wrongAccount;
-    if (!presence.permits(account)) return OfflineAccessDecision.deviceLocked;
     if (now == null ||
         !_isUsable(now) ||
         now.bootSession != grant.verifiedAt.bootSession) {
@@ -131,6 +166,12 @@ final class OfflineGrantSession {
       previous: _grant,
       sampledAtVerification: clock,
     );
+  }
+
+  void restoreVerifiedGrant(OfflineGrant grant) {
+    if (_account != grant.identity) return;
+    _attempt = null;
+    _grant = grant;
   }
 
   void revoke() {

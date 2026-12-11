@@ -139,7 +139,7 @@ void main() {
 
     expect(find.text('Private vault locked'), findsOneWidget);
     workspace.shouldThrowLocked = false;
-    await tester.tap(find.text('Try again'));
+    await tester.tap(find.text('Unlock private vault'));
     await tester.pumpAndSettle();
     expect(find.text('No active journey yet'), findsOneWidget);
   });

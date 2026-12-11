@@ -1,0 +1,471 @@
+package com.example.snapara_app.storage
+
+import android.app.Activity
+import android.app.Application
+import android.app.KeyguardManager
+import android.content.Context
+import android.database.sqlite.SQLiteException
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.WindowManager
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.StandardMethodCodec
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicReference
+
+internal class VaultPlugin(
+    private val context: Context,
+    private val activityProvider: () -> FragmentActivity?,
+) : MethodChannel.MethodCallHandler {
+    private val main = Handler(Looper.getMainLooper())
+    private val owner = Any()
+    private val host = VaultHost.shared(context.applicationContext)
+    private var channel: MethodChannel? = null
+
+    fun attach(messenger: BinaryMessenger) {
+        host.registerActivityProvider(owner, activityProvider)
+        channel?.setMethodCallHandler(null)
+        val queue = messenger.makeBackgroundTaskQueue()
+        channel = MethodChannel(messenger, CHANNEL_NAME, StandardMethodCodec.INSTANCE, queue).also {
+            it.setMethodCallHandler(this)
+        }
+    }
+
+    fun detach() {
+        channel?.setMethodCallHandler(null)
+        channel = null
+        host.detachLater(owner)
+    }
+
+    override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        if (call.method == "authenticateUser") {
+            val account = call.argument<String>("account")
+            val title = call.argument<String>("title")?.takeIf { it.isNotBlank() }
+                ?: "Unlock Snapara private vault"
+            val subtitle = call.argument<String>("subtitle")?.takeIf { it.isNotBlank() }
+                ?: "Confirm device presence to open your encrypted records"
+            if (account == null) {
+                main.post { result.error("locked", null, null) }
+                return
+            }
+            main.post { host.authenticateUser(owner, account, title, subtitle, result) }
+            return
+        }
+
+        val epoch = host.foregroundToken()
+        try {
+            val value = host.call(owner, call, epoch)
+            main.post { result.success(value) }
+        } catch (fault: StorageFault) {
+            main.post { result.error(fault.code, null, null) }
+        } catch (_: SQLiteException) {
+            main.post { result.error("recovery", null, null) }
+        } catch (_: IOException) {
+            main.post { result.error("recovery", null, null) }
+        }
+    }
+
+    companion object {
+        const val CHANNEL_NAME = "app.snapara/private_vault"
+    }
+}
+
+internal class VaultHost private constructor(
+    private val context: Context,
+) {
+    private data class Session(
+        val owner: Any,
+        val lease: String,
+        val epoch: Any,
+        val identity: ProductionIdentity,
+        val vault: PrivateVault,
+    )
+
+    private data class CompletedAuth(
+        val owner: Any,
+        val account: String,
+        val completedAtElapsedMs: Long,
+    )
+
+    private data class VerifiedAuth(
+        val owner: Any,
+        val account: String,
+        val epoch: Any,
+    )
+
+    private val root = File(context.noBackupFilesDir, "snapara-vault")
+    private val grantsDir = File(root, "offline-grants")
+    private val foreground = AtomicReference<Any?>(null)
+    private val lifecycleCleanup: ExecutorService = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+    private val providers = mutableMapOf<Any, () -> FragmentActivity?>()
+
+    private var active: Session? = null
+    private var completedAuth: CompletedAuth? = null
+    private var verifiedForEpoch: VerifiedAuth? = null
+    private var biometricActive = false
+    private var registered = false
+
+    companion object {
+        @Volatile
+        private var instance: VaultHost? = null
+
+        fun shared(context: Context): VaultHost {
+            instance?.let { return it }
+            return synchronized(this) {
+                instance ?: VaultHost(context.applicationContext).also { host ->
+                    host.registerCallbacks(context.applicationContext)
+                    instance = host
+                }
+            }
+        }
+    }
+
+    private fun registerCallbacks(appContext: Context) {
+        if (registered) return
+        val app = appContext as? Application ?: return
+        registered = true
+        app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityResumed(activity: Activity) {
+                if (activity is FragmentActivity) resume(activity)
+            }
+
+            override fun onActivityPaused(activity: Activity) {
+                if (activity is FragmentActivity) pause(activity)
+            }
+
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
+            override fun onActivityStarted(activity: Activity) {}
+            override fun onActivityStopped(activity: Activity) {
+                if (activity is FragmentActivity && !biometricActive) {
+                    clearPresenceTokens()
+                }
+            }
+
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+            override fun onActivityDestroyed(activity: Activity) {}
+        })
+    }
+
+    @Synchronized
+    fun registerActivityProvider(owner: Any, provider: () -> FragmentActivity?) {
+        providers[owner] = provider
+        if (provider()?.hasWindowFocus() == true && foreground.get() == null) {
+            foreground.set(Any())
+        }
+    }
+
+    fun foregroundToken(): Any? = foreground.get()
+    fun isCurrent(epoch: Any?): Boolean = epoch != null && foreground.get() === epoch
+
+    @Synchronized
+    private fun resume(activity: FragmentActivity) {
+        val nextEpoch = Any()
+        foreground.set(nextEpoch)
+        val recent = completedAuth
+        if (recent != null && SystemClock.elapsedRealtime() - recent.completedAtElapsedMs <= 15_000L) {
+            verifiedForEpoch = VerifiedAuth(recent.owner, recent.account, nextEpoch)
+        } else {
+            verifiedForEpoch = null
+        }
+        completedAuth = null
+        biometricActive = false
+        updateSecureWindowFlag(activity, active != null)
+    }
+
+    @Synchronized
+    private fun pause(activity: FragmentActivity) {
+        foreground.set(null)
+        verifiedForEpoch = null
+        cleanup { closeStale() }
+        updateSecureWindowFlag(activity, false)
+    }
+
+    @Synchronized
+    private fun clearPresenceTokens() {
+        completedAuth = null
+        verifiedForEpoch = null
+    }
+
+    fun detachLater(owner: Any) {
+        synchronized(this) {
+            providers.remove(owner)
+            if (verifiedForEpoch?.owner === owner) verifiedForEpoch = null
+            if (completedAuth?.owner === owner) completedAuth = null
+        }
+        cleanup { closeOwned(owner) }
+    }
+
+    private fun cleanup(closeSession: () -> Unit) {
+        lifecycleCleanup.execute {
+            try {
+                synchronized(this) { closeSession() }
+            } catch (_: SQLiteException) {
+                android.util.Log.w("SnaparaVault", "Vault catalog handle close failed after revocation")
+            } catch (_: IOException) {
+                android.util.Log.w("SnaparaVault", "Vault handle close failed after revocation")
+            }
+        }
+    }
+
+    private fun updateSecureWindowFlag(activity: Activity?, secure: Boolean) {
+        if (activity == null) return
+        main.post {
+            if (secure) {
+                activity.window.setFlags(
+                    WindowManager.LayoutParams.FLAG_SECURE,
+                    WindowManager.LayoutParams.FLAG_SECURE,
+                )
+            } else {
+                activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            }
+        }
+    }
+
+    private fun closeStale() {
+        active?.let { if (!isCurrent(it.epoch)) close() }
+    }
+
+    private fun closeOwned(owner: Any) {
+        if (active?.owner === owner) close()
+    }
+
+    private fun close() {
+        val prior = active
+        active = null
+        prior?.let { updateSecureWindowFlag(providers[it.owner]?.invoke(), false) }
+        prior?.vault?.close()
+    }
+
+    fun authenticateUser(
+        owner: Any,
+        account: String,
+        title: String,
+        subtitle: String,
+        result: MethodChannel.Result,
+    ) {
+        val identity = try {
+            ProductionIdentity(account)
+        } catch (fault: StorageFault) {
+            result.error(fault.code, null, null)
+            return
+        }
+        val activity = synchronized(this) { providers[owner]?.invoke() }
+        if (activity == null || activity.isFinishing || activity.isDestroyed) {
+            result.error("unavailable", null, null)
+            return
+        }
+
+        val keyguard = context.getSystemService(KeyguardManager::class.java)
+        if (keyguard?.isDeviceSecure != true) {
+            result.error("credentialRequired", null, null)
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val status = BiometricManager.from(activity).canAuthenticate(
+                BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                    BiometricManager.Authenticators.DEVICE_CREDENTIAL,
+            )
+            if (status != BiometricManager.BIOMETRIC_SUCCESS) {
+                result.error("credentialRequired", null, null)
+                return
+            }
+        }
+
+        var replied = false
+        fun finishOnce(action: () -> Unit) {
+            if (replied) return
+            replied = true
+            synchronized(this) { biometricActive = false }
+            action()
+        }
+
+        synchronized(this) { biometricActive = true }
+        val executor = ContextCompat.getMainExecutor(activity)
+        val prompt = BiometricPrompt(
+            activity,
+            executor,
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(authResult: BiometricPrompt.AuthenticationResult) {
+                    synchronized(this@VaultHost) {
+                        val currentEpoch = foreground.get()
+                        if (currentEpoch != null) {
+                            verifiedForEpoch = VerifiedAuth(owner, identity.account, currentEpoch)
+                            completedAuth = null
+                        } else {
+                            completedAuth = CompletedAuth(
+                                owner,
+                                identity.account,
+                                SystemClock.elapsedRealtime(),
+                            )
+                        }
+                    }
+                    finishOnce { result.success(true) }
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    synchronized(this@VaultHost) {
+                        completedAuth = null
+                        verifiedForEpoch = null
+                    }
+                    val canceled = errorCode == BiometricPrompt.ERROR_USER_CANCELED ||
+                        errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON ||
+                        errorCode == BiometricPrompt.ERROR_CANCELED
+                    finishOnce {
+                        if (canceled) result.success(false) else result.error("locked", null, null)
+                    }
+                }
+
+                override fun onAuthenticationFailed() {
+                    // System prompt keeps waiting until user succeeds or cancels.
+                }
+            },
+        )
+
+        val builder = BiometricPrompt.PromptInfo.Builder()
+            .setTitle(title)
+            .setSubtitle(subtitle)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            builder.setAllowedAuthenticators(
+                BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                    BiometricManager.Authenticators.DEVICE_CREDENTIAL,
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            builder.setDeviceCredentialAllowed(true)
+        }
+        try {
+            prompt.authenticate(builder.build())
+        } catch (_: Exception) {
+            synchronized(this) { biometricActive = false }
+            finishOnce { result.error("unavailable", null, null) }
+        }
+    }
+
+    @Synchronized
+    fun call(owner: Any, call: MethodCall, epoch: Any?): Any? {
+        fun <T> arg(name: String): T = call.argument<T>(name) ?: fail("locked")
+
+        when (call.method) {
+            "close" -> {
+                closeOwned(owner)
+                verifiedForEpoch = null
+                completedAuth = null
+                return null
+            }
+            "clearOfflineGrant" -> {
+                val account = arg<String>("account")
+                val identity = ProductionIdentity(account)
+                PartitionKeys.clearOfflineGrant(grantsDir, identity.partition)
+                if (active?.identity == identity) close()
+                verifiedForEpoch = null
+                completedAuth = null
+                return null
+            }
+            "readDevicePrivacyFacts" -> {
+                val facts = DevicePrivacyFacts.read(context).toMutableMap()
+                val canAuth = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    BiometricManager.from(context).canAuthenticate(
+                        BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                            BiometricManager.Authenticators.DEVICE_CREDENTIAL,
+                    ) == BiometricManager.BIOMETRIC_SUCCESS
+                } else {
+                    facts["credentialConfigured"] == true
+                }
+                facts["biometricOrCredentialAvailable"] = canAuth
+                return facts
+            }
+        }
+
+        closeStale()
+        if (epoch == null || !isCurrent(epoch)) fail("locked")
+
+        return when (call.method) {
+            "saveOfflineGrant" -> {
+                val identity = ProductionIdentity(arg("account"))
+                val bootSession = arg<Number>("bootSession").toInt()
+                val elapsedMs = arg<Number>("elapsedMs").toLong()
+                val wallMs = arg<Number>("wallMs").toLong()
+                val payload = "${identity.account}\n$bootSession\n$elapsedMs\n$wallMs"
+                PartitionKeys.sealOfflineGrant(grantsDir, identity.partition, payload)
+                null
+            }
+            "readOfflineGrant" -> {
+                val identity = ProductionIdentity(arg("account"))
+                val payload = PartitionKeys.verifyOfflineGrant(grantsDir, identity.partition)
+                    ?: return null
+                val lines = payload.split('\n')
+                if (lines.size != 4 || lines[0] != identity.account) return null
+                val bootSession = lines[1].toIntOrNull() ?: return null
+                val elapsedMs = lines[2].toLongOrNull() ?: return null
+                val wallMs = lines[3].toLongOrNull() ?: return null
+                mapOf(
+                    "bootSession" to bootSession,
+                    "elapsedMs" to elapsedMs,
+                    "wallMs" to wallMs,
+                )
+            }
+            "open" -> {
+                val identity = ProductionIdentity(arg("account"))
+                val verified = verifiedForEpoch
+                if (verified == null || verified.owner !== owner ||
+                    verified.account != identity.account || verified.epoch !== epoch
+                ) {
+                    fail("locked")
+                }
+                close()
+                if (!root.isDirectory && !root.mkdirs()) fail("recovery")
+                val lease = newOpaqueId()
+                val vault = PrivateVault.open(root, identity)
+                active = Session(owner, lease, epoch, identity, vault)
+                updateSecureWindowFlag(providers[owner]?.invoke(), true)
+                lease
+            }
+            else -> {
+                val session = active ?: fail("locked")
+                if (session.owner !== owner || call.argument<String>("lease") != session.lease) {
+                    fail("locked")
+                }
+                try {
+                    when (call.method) {
+                        "loadWorkspaceOverview" -> session.vault.workspaceOverview().response()
+                        "saveOriginal" -> {
+                            val bytes = arg<ByteArray>("bytes")
+                            try { session.vault.save(bytes, null).response() } finally { bytes.fill(0) }
+                        }
+                        "saveOriginalFile" -> {
+                            val path = arg<String>("path")
+                            session.vault.saveOriginalFile(File(path)).response()
+                        }
+                        "saveThumbnail" -> {
+                            val bytes = arg<ByteArray>("bytes")
+                            try { session.vault.save(bytes, arg("parent")).response() } finally { bytes.fill(0) }
+                        }
+                        "readMedia" -> session.vault.read(arg("id"))
+                        "readOriginalToFile" -> {
+                            val dest = File(arg<String>("destinationPath"))
+                            session.vault.readOriginalToFile(arg("id"), dest)
+                            true
+                        }
+                        else -> fail("unavailable")
+                    }
+                } catch (error: Exception) {
+                    if (error !is StorageFault || error.code in setOf("integrity", "recovery")) close()
+                    throw error
+                }
+            }
+        }
+    }
+}

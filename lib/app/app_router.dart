@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show Listenable;
+import 'package:flutter/foundation.dart' show Listenable, VoidCallback;
 import 'package:go_router/go_router.dart';
 
 import '../features/authentication/presentation/account_boundary_controller.dart';
@@ -16,6 +16,9 @@ GoRouter createAppRouter({
   required AccountBoundaryController accountBoundary,
   required PreferencesController preferences,
   required WorkspaceController workspace,
+  Listenable? extraRefresh,
+  bool Function()? allowsOfflineAccess,
+  VoidCallback? onVerifyOnline,
   bool emulatorPreview = false,
 }) {
   if (emulatorPreview) {
@@ -49,14 +52,19 @@ GoRouter createAppRouter({
 
   return GoRouter(
     initialLocation: '/welcome',
-    refreshListenable: Listenable.merge([authentication, accountBoundary]),
+    refreshListenable: extraRefresh == null
+        ? Listenable.merge([authentication, accountBoundary])
+        : Listenable.merge([authentication, accountBoundary, extraRefresh]),
     redirect: (context, state) {
       final location = state.matchedLocation;
       if (authentication.stage == AuthenticationStage.signedOut) {
         return publicRoutes.contains(location) ? null : '/welcome';
       }
-      if (authentication.stage != AuthenticationStage.verified ||
-          !accountBoundary.allowsProductAccess) {
+      final hasVerifiedSession =
+          authentication.stage == AuthenticationStage.verified ||
+          (authentication.stage == AuthenticationStage.unavailable &&
+              (allowsOfflineAccess?.call() ?? false));
+      if (!hasVerifiedSession || !accountBoundary.allowsProductAccess) {
         return location == verifyRoute ? null : verifyRoute;
       }
       if (location == '/' ||
@@ -96,8 +104,11 @@ GoRouter createAppRouter({
       for (final tab in SnaparaTab.values)
         GoRoute(
           path: tab.path,
-          builder: (context, state) =>
-              WorkspaceShellPage(currentTab: tab, workspace: workspace),
+          builder: (context, state) => WorkspaceShellPage(
+            currentTab: tab,
+            workspace: workspace,
+            onVerifyOnline: onVerifyOnline,
+          ),
         ),
       GoRoute(
         path: '/profile',

@@ -1,6 +1,12 @@
 import 'dart:typed_data';
 
-enum StorageEnvironment { syntheticTest, syntheticPreview }
+enum StorageEnvironment {
+  syntheticTest,
+  syntheticPreview,
+  production;
+
+  bool get isSynthetic => this != StorageEnvironment.production;
+}
 
 typedef StorageIdentity = ({StorageEnvironment environment, String account});
 

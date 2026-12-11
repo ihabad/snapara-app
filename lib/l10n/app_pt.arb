@@ -267,5 +267,11 @@
   "lifestyleEmptyBody": "Nutrição, sono, atividades e hábitos opcionais ficam criptografados neste dispositivo.",
   "reportsEmptyTitle": "Nenhum filme ou relatório ainda",
   "reportsEmptyBody": "AutoMovie, LifeMovie e relatórios em PDF serão renderizados localmente a partir das suas jornadas salvas.",
-  "accountSectionTitle": "Conta e plano"
+  "accountSectionTitle": "Conta e plano",
+  "workspaceVaultUnlock": "Desbloquear cofre privado",
+  "workspaceOfflineExpiredTitle": "Acesso offline de 7 dias expirado",
+  "workspaceOfflineExpiredBody": "Verifique sua conta online para renovar o acesso ao cofre criptografado local por até 7 dias.",
+  "workspaceVerifyOnline": "Verificar online",
+  "vaultUnlockPromptTitle": "Desbloquear cofre privado Snapara",
+  "vaultUnlockPromptSubtitle": "Confirme o bloqueio do dispositivo ou a biometria para ver seus registros"
 }

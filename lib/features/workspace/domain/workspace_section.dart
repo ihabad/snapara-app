@@ -9,7 +9,7 @@ enum SnaparaTab {
   final String path;
 }
 
-enum WorkspaceStage { empty, loading, ready, vaultLocked, error }
+enum WorkspaceStage { empty, loading, ready, vaultLocked, offlineExpired, error }
 
 final class WorkspaceOverview {
   const WorkspaceOverview({

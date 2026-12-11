@@ -1,10 +1,7 @@
 package com.example.snapara_app.storage
 
-import android.app.KeyguardManager
 import android.content.Context
 import android.graphics.Bitmap
-import android.os.SystemClock
-import android.provider.Settings
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -13,16 +10,7 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 internal object PrivacyPolicyProbe {
-    fun deviceFacts(context: Context): Map<String, Any> {
-        val keyguard = context.getSystemService(KeyguardManager::class.java)
-        return mapOf(
-            "credentialConfigured" to (keyguard?.isDeviceSecure == true),
-            "deviceLocked" to (keyguard?.isDeviceLocked != false),
-            "bootSession" to Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1),
-            "elapsedMs" to SystemClock.elapsedRealtime(),
-            "wallMs" to System.currentTimeMillis(),
-        )
-    }
+    fun deviceFacts(context: Context): Map<String, Any> = DevicePrivacyFacts.read(context)
 
     fun validateOriginalZip(root: File): Map<String, Any> {
         val identity = ProbeIdentity("syntheticTest", "fixture-zip-${newOpaqueId()}")

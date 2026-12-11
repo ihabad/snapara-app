@@ -14,15 +14,21 @@ class WorkspaceShellPage extends StatelessWidget {
   const WorkspaceShellPage({
     required this.currentTab,
     required this.workspace,
+    this.onVerifyOnline,
     super.key,
   });
 
   final SnaparaTab currentTab;
   final WorkspaceController workspace;
+  final VoidCallback? onVerifyOnline;
 
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
+    workspace.updateUnlockPrompt(
+      title: s.vaultUnlockPromptTitle,
+      subtitle: s.vaultUnlockPromptSubtitle,
+    );
     final tabTitle = switch (currentTab) {
       SnaparaTab.today => s.showcaseTodayTitle,
       SnaparaTab.progress => s.showcaseProgress,
@@ -61,8 +67,19 @@ class WorkspaceShellPage extends StatelessWidget {
                   title: s.workspaceVaultLockedTitle,
                   message: s.workspaceVaultLockedBody,
                   action: SnaparaAction(
-                    label: s.labRetry,
-                    onPressed: workspace.retry,
+                    label: s.workspaceVaultUnlock,
+                    icon: Icons.lock_open_rounded,
+                    onPressed: workspace.unlockVault,
+                  ),
+                ),
+                WorkspaceStage.offlineExpired => SnaparaState(
+                  kind: SnaparaStateKind.error,
+                  title: s.workspaceOfflineExpiredTitle,
+                  message: s.workspaceOfflineExpiredBody,
+                  action: SnaparaAction(
+                    label: s.workspaceVerifyOnline,
+                    icon: Icons.refresh_rounded,
+                    onPressed: onVerifyOnline ?? workspace.retry,
                   ),
                 ),
                 WorkspaceStage.error => SnaparaState(

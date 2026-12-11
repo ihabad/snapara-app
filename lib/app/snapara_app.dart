@@ -7,9 +7,12 @@ import '../features/authentication/data/authentication_repository.dart';
 import '../features/authentication/domain/account_boundary.dart';
 import '../features/authentication/presentation/account_boundary_controller.dart';
 import '../features/authentication/presentation/authentication_controller.dart';
+import '../features/private_storage/data/android_private_vault.dart';
+import '../features/private_storage/presentation/private_vault_session_controller.dart';
 import '../features/settings/data/preferences_repository.dart';
 import '../features/settings/presentation/preferences_controller.dart';
 import '../features/workspace/data/workspace_repository.dart';
+import '../features/workspace/domain/workspace_section.dart';
 import '../features/workspace/presentation/workspace_controller.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'app_router.dart';
@@ -19,7 +22,9 @@ class MyApp extends StatefulWidget {
     required this.authentication,
     this.accountBoundary = const PendingRemoteAccountBoundaryRepository(),
     this.preferences,
-    this.workspace = const PendingLocalVaultWorkspaceRepository(),
+    this.workspace,
+    this.vaultGateway,
+    this.observeAppLifecycle = true,
     this.emulatorPreview = false,
     super.key,
   });
@@ -27,7 +32,9 @@ class MyApp extends StatefulWidget {
   final AuthenticationRepository authentication;
   final AccountBoundaryRepository accountBoundary;
   final PreferencesRepository? preferences;
-  final WorkspaceRepository workspace;
+  final WorkspaceRepository? workspace;
+  final PrivateVaultGateway? vaultGateway;
+  final bool observeAppLifecycle;
   final bool emulatorPreview;
 
   @override
@@ -40,14 +47,40 @@ class _MyAppState extends State<MyApp> {
     widget.accountBoundary,
   );
   late final _preferences = PreferencesController(
-    widget.preferences ?? LocalMemoryPreferencesRepository(),
+    widget.preferences ?? AndroidPreferencesRepository(),
   );
-  late final _workspace = WorkspaceController(widget.workspace);
+  late final PrivateVaultSessionController? _vaultSession =
+      widget.vaultGateway == null
+      ? null
+      : PrivateVaultSessionController(
+          widget.vaultGateway!,
+          observeAppLifecycle: widget.observeAppLifecycle,
+        );
+  late final _workspace = WorkspaceController(
+    widget.workspace ??
+        (_vaultSession != null
+            ? VaultWorkspaceRepository(
+                session: _vaultSession,
+                isOnlineVerified: () =>
+                    _authentication.stage == AuthenticationStage.verified,
+              )
+            : const PendingLocalVaultWorkspaceRepository()),
+  );
+  final ValueNotifier<int> _offlineAccessRevision = ValueNotifier<int>(0);
+  String? _lastKnownUid;
+  String? _offlineAuthorizedUid;
+  int _offlineCheckGeneration = 0;
+
   late final _router = createAppRouter(
     authentication: _authentication,
     accountBoundary: _accountBoundary,
     preferences: _preferences,
     workspace: _workspace,
+    extraRefresh: _offlineAccessRevision,
+    allowsOfflineAccess: () =>
+        _offlineAuthorizedUid != null &&
+        _offlineAuthorizedUid == _authentication.cachedUid,
+    onVerifyOnline: _verifyOnlineAndRetry,
     emulatorPreview: widget.emulatorPreview,
   );
 
@@ -56,29 +89,111 @@ class _MyAppState extends State<MyApp> {
     super.initState();
     _authentication.addListener(_syncAccountState);
     _accountBoundary.addListener(_syncWorkspaceState);
+    _vaultSession?.addListener(_onVaultSessionChanged);
     _syncAccountState();
   }
 
   void _syncAccountState() {
     if (widget.emulatorPreview) return;
-    final uid = _authentication.uid;
-    unawaited(_accountBoundary.syncForUser(uid));
+    final stage = _authentication.stage;
+    if (stage == AuthenticationStage.verified) {
+      final uid = _authentication.uid;
+      _offlineCheckGeneration++;
+      if (_offlineAuthorizedUid != null) {
+        _offlineAuthorizedUid = null;
+        _offlineAccessRevision.value++;
+      }
+      _lastKnownUid = uid;
+      if (_vaultSession != null) {
+        unawaited(_vaultSession.syncAccount(uid, onlineVerified: true));
+      }
+      unawaited(_accountBoundary.syncForUser(uid));
+      return;
+    }
+
+    if (stage == AuthenticationStage.signedOut ||
+        stage == AuthenticationStage.unverified) {
+      _offlineCheckGeneration++;
+      if (_offlineAuthorizedUid != null) {
+        _offlineAuthorizedUid = null;
+        _offlineAccessRevision.value++;
+      }
+      final revokeUid = _lastKnownUid;
+      _lastKnownUid = null;
+      if (_vaultSession != null && revokeUid != null) {
+        unawaited(_vaultSession.revokeAndClearAccount(revokeUid));
+      }
+      unawaited(_accountBoundary.syncForUser(null));
+      return;
+    }
+
+    if (stage == AuthenticationStage.unavailable) {
+      final cachedUid = _authentication.cachedUid;
+      if (cachedUid != null && _vaultSession != null) {
+        _lastKnownUid = cachedUid;
+        unawaited(_evaluateOfflineAccess(cachedUid));
+      } else {
+        _offlineCheckGeneration++;
+        if (_offlineAuthorizedUid != null) {
+          _offlineAuthorizedUid = null;
+          _offlineAccessRevision.value++;
+        }
+        unawaited(_accountBoundary.syncForUser(null));
+      }
+    }
+  }
+
+  Future<void> _evaluateOfflineAccess(String uid) async {
+    final session = _vaultSession;
+    if (session == null) return;
+    final generation = ++_offlineCheckGeneration;
+    final allowed = await session.hasValidOfflineGrant(uid);
+    if (!mounted || generation != _offlineCheckGeneration) return;
+    final nextOfflineUid = allowed ? uid : null;
+    if (_offlineAuthorizedUid != nextOfflineUid) {
+      _offlineAuthorizedUid = nextOfflineUid;
+      _offlineAccessRevision.value++;
+    }
+    await _accountBoundary.syncForUser(nextOfflineUid);
   }
 
   void _syncWorkspaceState() {
     if (widget.emulatorPreview) return;
-    final uid = _accountBoundary.allowsProductAccess
-        ? _authentication.uid
+    final effectiveUid = _accountBoundary.allowsProductAccess
+        ? (_authentication.uid ?? _offlineAuthorizedUid)
         : null;
-    unawaited(_workspace.loadForUser(uid));
+    unawaited(_workspace.loadForUser(effectiveUid));
+  }
+
+  void _onVaultSessionChanged() {
+    final session = _vaultSession;
+    if (session == null || widget.emulatorPreview) return;
+    if (!session.isVaultOpen && _workspace.stage == WorkspaceStage.ready) {
+      _workspace.lockFromLifecycle();
+      return;
+    }
+    if (session.hasPresenceLease &&
+        _workspace.stage == WorkspaceStage.vaultLocked &&
+        !session.userCanceledLastPrompt) {
+      _syncWorkspaceState();
+    }
+  }
+
+  void _verifyOnlineAndRetry() {
+    unawaited(_authentication.refresh());
+    unawaited(_accountBoundary.retry());
+    unawaited(_workspace.retry());
   }
 
   @override
   void dispose() {
     _authentication.removeListener(_syncAccountState);
     _accountBoundary.removeListener(_syncWorkspaceState);
+    _vaultSession?.removeListener(_onVaultSessionChanged);
     _router.dispose();
+    _offlineAccessRevision.dispose();
     _workspace.dispose();
+    _vaultSession?.dispose();
     _preferences.dispose();
     _accountBoundary.dispose();
     _authentication.dispose();

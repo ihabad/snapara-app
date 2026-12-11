@@ -112,15 +112,14 @@ if (localFirebase) {
     }
 }
 
-if (localStorage) {
-    dependencies {
-        add("localImplementation", "net.zetetic:sqlcipher-android:4.21.0")
-        add("localImplementation", "androidx.sqlite:sqlite:2.7.0")
-        add("localImplementation", "com.goterl:lazysodium-android:5.2.0") {
-            exclude(group = "net.java.dev.jna", module = "jna")
-        }
-        add("localImplementation", "net.java.dev.jna:jna:5.19.1@aar")
+dependencies {
+    implementation("androidx.biometric:biometric:1.1.0")
+    implementation("net.zetetic:sqlcipher-android:4.21.0")
+    implementation("androidx.sqlite:sqlite:2.7.0")
+    implementation("com.goterl:lazysodium-android:5.2.0") {
+        exclude(group = "net.java.dev.jna", module = "jna")
     }
+    implementation("net.java.dev.jna:jna:5.19.1@aar")
 }
 
 kotlin {

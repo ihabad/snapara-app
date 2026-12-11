@@ -1,28 +1,55 @@
 package com.example.snapara_app.storage
 
+import android.os.StatFs
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
-import android.os.StatFs
 import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.io.RandomAccessFile
-import java.util.UUID
 import net.zetetic.database.sqlcipher.SQLiteDatabase
 
-internal data class ProbeIdentity(val environment: String, val account: String) {
+internal sealed interface VaultIdentity {
+    val environment: String
+    val account: String
+    val partition: String
+    val isSynthetic: Boolean
+    val maxOriginalBytes: Int
+}
+
+internal data class ProbeIdentity(
+    override val environment: String,
+    override val account: String,
+) : VaultIdentity {
     init {
         if (environment !in setOf("syntheticTest", "syntheticPreview") ||
             !account.matches(Regex("fixture-[a-z0-9-]{1,64}"))) fail("locked")
     }
 
-    val partition: String = sha256("$environment\u0000$account".toByteArray(Charsets.UTF_8)).hex()
+    override val partition: String = sha256("$environment\u0000$account".toByteArray(Charsets.UTF_8)).hex()
+    override val isSynthetic: Boolean = true
+    override val maxOriginalBytes: Int = EncryptedMedia.originalLimit
 }
 
-internal fun newOpaqueId(): String = UUID.randomUUID().toString().replace("-", "")
+internal data class ProductionIdentity(
+    override val account: String,
+) : VaultIdentity {
+    init {
+        if (account.startsWith("fixture-") || !account.matches(Regex("[A-Za-z0-9_-]{6,128}"))) {
+            fail("locked")
+        }
+    }
+
+    override val environment: String = "production"
+    override val partition: String = sha256("$environment\u0000$account".toByteArray(Charsets.UTF_8)).hex()
+    override val isSynthetic: Boolean = false
+    override val maxOriginalBytes: Int = EncryptedMedia.productionOriginalLimit
+}
 
 internal class PrivateVault private constructor(
     private val dir: File,
-    private val identity: ProbeIdentity,
+    private val identity: VaultIdentity,
     private val keys: PartitionKeys,
     private val db: SQLiteDatabase,
     private val partitionLock: RandomAccessFile,
@@ -36,7 +63,7 @@ internal class PrivateVault private constructor(
 
         fun open(
             root: File,
-            identity: ProbeIdentity,
+            identity: VaultIdentity,
             availableBytes: (File) -> Long = { StatFs(it.path).availableBytes },
         ): PrivateVault {
             val dir = File(root, identity.partition)
@@ -47,14 +74,23 @@ internal class PrivateVault private constructor(
             try {
                 val file = File(dir, "catalog.db")
                 if (!create && !file.isFile) fail("recovery")
-                val keys = PartitionKeys.open(dir, identity.partition, create)
+                val keys = PartitionKeys.open(dir, identity.partition, create, synthetic = identity.isSynthetic)
                 try {
                     val db = MediaCatalog.connect(file, keys.database, create)
                     try {
-                        MediaCatalog.prepare(db, create)
+                        val backupFile = File(dir, "catalog.pre-v4.bak")
+                        MediaCatalog.prepare(
+                            db = db,
+                            create = create,
+                            beforeUpgradeBackup = { fromVersion ->
+                                writeEncryptedCatalogSnapshot(dir, file, File(dir, "catalog.pre-v$fromVersion.bak"))
+                            },
+                        )
                         val vault = PrivateVault(dir, identity, keys, db, lock, availableBytes)
                         vault.reconcile()
+                        cleanupOldSnapshots(dir)
                         if (create) syncDirectory(dir)
+                        backupFile.delete()
                         return vault
                     } catch (error: Throwable) {
                         db.close()
@@ -67,6 +103,32 @@ internal class PrivateVault private constructor(
             } catch (error: Throwable) {
                 releasePartition(dir, lock)
                 throw error
+            }
+        }
+
+        private fun writeEncryptedCatalogSnapshot(dir: File, source: File, destination: File) {
+            if (!source.isFile) return
+            val tmp = File(dir, "${destination.name}.tmp")
+            tmp.delete()
+            FileInputStream(source).use { input ->
+                FileOutputStream(tmp).use { output ->
+                    val buffer = ByteArray(65536)
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        output.write(buffer, 0, n)
+                    }
+                    output.fd.sync()
+                }
+            }
+            Os.rename(tmp.path, destination.path)
+            syncDirectory(dir)
+        }
+
+        private fun cleanupOldSnapshots(dir: File) {
+            for (v in 1 until MediaCatalog.version) {
+                File(dir, "catalog.pre-v$v.bak").delete()
+                File(dir, "catalog.pre-v$v.bak.tmp").delete()
             }
         }
 
@@ -105,25 +167,21 @@ internal class PrivateVault private constructor(
     private fun aad(record: MediaRecord) =
         "snapara-media-v1:${identity.partition}:${record.id}:${record.parent.orEmpty()}".toByteArray(Charsets.UTF_8)
 
-    fun save(bytes: ByteArray, parent: String? = null, afterWrite: (() -> Unit)? = null,
-             afterPublish: (() -> Unit)? = null, afterReservation: (() -> Unit)? = null,
-             capture: CaptureDetails? = null): MediaRecord {
-        val limit = if (parent == null) EncryptedMedia.originalLimit else EncryptedMedia.thumbnailLimit
+    fun save(
+        bytes: ByteArray,
+        parent: String? = null,
+        afterWrite: (() -> Unit)? = null,
+        afterPublish: (() -> Unit)? = null,
+        afterReservation: (() -> Unit)? = null,
+        capture: CaptureDetails? = null,
+    ): MediaRecord {
+        val limit = if (parent == null) identity.maxOriginalBytes else EncryptedMedia.thumbnailLimit
         if (bytes.size !in 1..limit) fail("limit")
         if (parent != null && ready(parent).parent != null) fail("missing")
-        // Allow space for authenticated framing and small catalog/journal writes.
         if (availableBytes(dir) < bytes.size.toLong() + 1024 * 1024) fail("lowSpace")
-        if (MediaCatalog.pending(db).size >= 32) fail("recovery")
+        if (MediaCatalog.pending(db, identity.maxOriginalBytes).size >= 32) fail("recovery")
         val record = MediaRecord(newOpaqueId(), bytes.size, sha256(bytes).hex(), parent, true)
-        if (capture == null) {
-            MediaCatalog.insert(db, record)
-        } else {
-            check(parent == null)
-            MediaCatalog.transaction(db) {
-                MediaCatalog.insert(db, record)
-                MediaCatalog.insertCapture(db, record.id, capture)
-            }
-        }
+        reserve(record, capture)
         afterReservation?.invoke()
         EncryptedMedia.write(stage(record), bytes, key(record), aad(record))
         syncDirectory(journals)
@@ -135,9 +193,50 @@ internal class PrivateVault private constructor(
         return record.copy(pending = false)
     }
 
-    fun findCapture(details: CaptureDetails, digest: String) = MediaCatalog.findCapture(db, details, digest)
-    fun captureById(id: String) = MediaCatalog.captureById(db, id)
-    fun listCaptures(journey: String?, offset: Int) = MediaCatalog.listCaptures(db, journey, offset)
+    fun saveOriginalFile(
+        source: File,
+        capture: CaptureDetails? = null,
+    ): MediaRecord {
+        if (!source.isFile) fail("invalidMedia")
+        val measured = source.inputStream().use {
+            EncryptedMedia.measureStream(it, identity.maxOriginalBytes)
+        }
+        if (availableBytes(dir) < measured.size.toLong() + 1024 * 1024) fail("lowSpace")
+        if (MediaCatalog.pending(db, identity.maxOriginalBytes).size >= 32) fail("recovery")
+        val record = MediaRecord(newOpaqueId(), measured.size, measured.digest, null, true)
+        reserve(record, capture)
+        source.inputStream().use { input ->
+            EncryptedMedia.writeStream(stage(record), input, measured.size, key(record), aad(record))
+        }
+        syncDirectory(journals)
+        verify(record, stage(record))
+        publish(record)
+        MediaCatalog.markReady(db, record.id)
+        return record.copy(pending = false)
+    }
+
+    private fun reserve(record: MediaRecord, capture: CaptureDetails?) {
+        if (capture == null) {
+            MediaCatalog.insert(db, record)
+        } else {
+            check(record.parent == null)
+            MediaCatalog.transaction(db) {
+                MediaCatalog.insert(db, record)
+                MediaCatalog.insertCapture(db, record.id, capture)
+            }
+        }
+    }
+
+    fun workspaceOverview(): WorkspaceOverviewCounts = MediaCatalog.workspaceOverview(db)
+
+    fun findCapture(details: CaptureDetails, digest: String) =
+        MediaCatalog.findCapture(db, details, digest, identity.maxOriginalBytes)
+
+    fun captureById(id: String) =
+        MediaCatalog.captureById(db, id, identity.maxOriginalBytes)
+
+    fun listCaptures(journey: String?, offset: Int) =
+        MediaCatalog.listCaptures(db, journey, offset, identity.isSynthetic, identity.maxOriginalBytes)
 
     fun read(id: String): ByteArray {
         val record = ready(id)
@@ -150,6 +249,12 @@ internal class PrivateVault private constructor(
         return EncryptedMedia.read(published(record), record, keys.original, aad(record), true)!!
     }
 
+    fun readOriginalToFile(id: String, destination: File) {
+        val record = ready(id)
+        if (record.parent != null) fail("missing")
+        EncryptedMedia.readToFile(published(record), record, keys.original, aad(record), destination)
+    }
+
     internal fun verifyWithWrongMediaKey(record: MediaRecord) {
         val wrongKey = key(record).copyOf().also { it[0] = (it[0].toInt() xor 1).toByte() }
         try {
@@ -159,14 +264,14 @@ internal class PrivateVault private constructor(
         }
     }
 
-    internal fun pending() = MediaCatalog.pending(db)
+    internal fun pending() = MediaCatalog.pending(db, identity.maxOriginalBytes)
     internal fun interruptStage(record: MediaRecord) {
         stage(record).outputStream().use { it.write(0) }
     }
 
     private fun ready(id: String): MediaRecord {
         if (!opaqueId.matches(id)) fail("missing")
-        return MediaCatalog.get(db, id)?.takeUnless { it.pending } ?: fail("missing")
+        return MediaCatalog.get(db, id, identity.maxOriginalBytes)?.takeUnless { it.pending } ?: fail("missing")
     }
 
     private fun publish(record: MediaRecord) {
@@ -194,7 +299,7 @@ internal class PrivateVault private constructor(
     }
 
     private fun reconcile() {
-        for (record in MediaCatalog.pending(db)) {
+        for (record in MediaCatalog.pending(db, identity.maxOriginalBytes)) {
             val target = published(record)
             val temporary = stage(record)
             val hasTemporary = hasObject(temporary)

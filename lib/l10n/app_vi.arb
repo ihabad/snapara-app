@@ -267,5 +267,11 @@
   "lifestyleEmptyBody": "Các ghi chép dinh dưỡng, giấc ngủ, vận động và thói quen tùy chọn luôn được mã hóa trên thiết bị này.",
   "reportsEmptyTitle": "Chưa có video hoặc báo cáo",
   "reportsEmptyBody": "AutoMovie, LifeMovie và báo cáo PDF được kết xuất cục bộ trên thiết bị từ các hành trình đã lưu.",
-  "accountSectionTitle": "Tài khoản & gói"
+  "accountSectionTitle": "Tài khoản & gói",
+  "workspaceVaultUnlock": "Mở khóa két riêng tư",
+  "workspaceOfflineExpiredTitle": "Quyền truy cập ngoại tuyến 7 ngày đã hết hạn",
+  "workspaceOfflineExpiredBody": "Xác minh tài khoản trực tuyến để gia hạn quyền truy cập két mã hóa cục bộ tối đa 7 ngày.",
+  "workspaceVerifyOnline": "Xác minh trực tuyến",
+  "vaultUnlockPromptTitle": "Mở khóa két riêng tư Snapara",
+  "vaultUnlockPromptSubtitle": "Xác minh khóa thiết bị hoặc sinh trắc học để xem dữ liệu riêng tư"
 }

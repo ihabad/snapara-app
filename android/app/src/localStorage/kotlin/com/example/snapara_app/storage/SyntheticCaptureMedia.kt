@@ -14,26 +14,6 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 
-internal data class CaptureDetails(
-    val journey: String,
-    val takenAt: Long,
-    val pose: String,
-    val orientation: Int,
-    val capturedAtSuggestion: String?,
-) {
-    init {
-        if (!Regex("fixture-[a-z0-9-]{1,40}").matches(journey) ||
-            takenAt !in 1L..4102444800000L ||
-            pose !in setOf("front", "left", "right", "back") ||
-            orientation !in 1..8 ||
-            (capturedAtSuggestion != null && !exifDate.matches(capturedAtSuggestion))) fail("invalidMedia")
-    }
-
-    companion object {
-        val exifDate = Regex("[0-9]{4}:[0-9]{2}:[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}")
-    }
-}
-
 internal object SyntheticCaptureMedia {
     private const val edge = 240
     const val archiveEdge = 512
@@ -111,6 +91,7 @@ internal object SyntheticCaptureMedia {
 
     fun persist(vault: PrivateVault, bytes: ByteArray, journey: String, takenAt: Long,
                 pose: String, maxEdge: Int = archiveEdge): Map<String, Any?> {
+        if (!CaptureDetails.syntheticJourneyRegex.matches(journey)) fail("invalidMedia")
         val exif = ExifInterface(ByteArrayInputStream(bytes))
         val orientation = exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, 1).takeIf { it in 1..8 } ?: 1
         val suggestion = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)

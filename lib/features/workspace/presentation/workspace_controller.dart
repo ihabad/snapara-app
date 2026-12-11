@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../private_storage/domain/private_storage.dart';
+import '../../private_storage/presentation/private_vault_session_controller.dart';
 import '../data/workspace_repository.dart';
 import '../domain/workspace_section.dart';
 
@@ -17,7 +18,14 @@ final class WorkspaceController extends ChangeNotifier {
   WorkspaceStage get stage => _stage;
   WorkspaceOverview? get overview => _overview;
 
-  Future<void> loadForUser(String? uid) async {
+  void updateUnlockPrompt({required String title, required String subtitle}) {
+    final repo = _repository;
+    if (repo is VaultWorkspaceRepository) {
+      repo.setUnlockPrompt(title: title, subtitle: subtitle);
+    }
+  }
+
+  Future<void> loadForUser(String? uid, {bool interactiveUnlock = false}) async {
     if (_disposed) return;
     if (uid == null) {
       _uid = null;
@@ -27,7 +35,8 @@ final class WorkspaceController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    if (uid == _uid &&
+    if (!interactiveUnlock &&
+        uid == _uid &&
         (_stage == WorkspaceStage.loading || _stage == WorkspaceStage.ready)) {
       return;
     }
@@ -38,10 +47,17 @@ final class WorkspaceController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final result = await _repository.loadOverview(uid);
+      final result =
+          interactiveUnlock && _repository is VaultWorkspaceRepository
+          ? await _repository.unlockOverview(uid)
+          : await _repository.loadOverview(uid);
       if (_disposed || generation != _generation || _uid != uid) return;
       _overview = result;
       _stage = WorkspaceStage.ready;
+    } on OfflineAccessExpiredException {
+      if (_disposed || generation != _generation || _uid != uid) return;
+      _overview = null;
+      _stage = WorkspaceStage.offlineExpired;
     } on StorageException catch (error) {
       if (_disposed || generation != _generation || _uid != uid) return;
       _overview = null;
@@ -56,11 +72,22 @@ final class WorkspaceController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> retry() async {
+  void lockFromLifecycle() {
+    if (_disposed || _uid == null) return;
+    if (_stage == WorkspaceStage.vaultLocked && _overview == null) return;
+    _generation++;
+    _overview = null;
+    _stage = WorkspaceStage.vaultLocked;
+    notifyListeners();
+  }
+
+  Future<void> retry() => unlockVault();
+
+  Future<void> unlockVault() async {
     final uid = _uid;
     if (uid == null) return;
     _stage = WorkspaceStage.empty;
-    await loadForUser(uid);
+    await loadForUser(uid, interactiveUnlock: true);
   }
 
   @override

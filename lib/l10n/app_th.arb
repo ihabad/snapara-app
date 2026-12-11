@@ -267,5 +267,11 @@
   "lifestyleEmptyBody": "บันทึกโภชนาการ การนอน กิจกรรม และนิสัยเพิ่มเติมจะเข้ารหัสไว้บนอุปกรณ์นี้",
   "reportsEmptyTitle": "ยังไม่มีวิดีโอหรือรายงาน",
   "reportsEmptyBody": "AutoMovie, LifeMovie และรายงาน PDF จะสร้างขึ้นในอุปกรณ์จากเส้นทางที่บันทึกไว้",
-  "accountSectionTitle": "บัญชีและแผน"
+  "accountSectionTitle": "บัญชีและแผน",
+  "workspaceVaultUnlock": "ปลดล็อกห้องนิรภัยส่วนตัว",
+  "workspaceOfflineExpiredTitle": "สิทธิ์ใช้งานออฟไลน์ 7 วันหมดอายุแล้ว",
+  "workspaceOfflineExpiredBody": "ยืนยันบัญชีแบบออนไลน์เพื่อต่ออายุการเข้าถึงห้องนิรภัยที่เข้ารหัสบนอุปกรณ์ได้สูงสุด 7 วัน",
+  "workspaceVerifyOnline": "ยืนยันออนไลน์",
+  "vaultUnlockPromptTitle": "ปลดล็อกห้องนิรภัยส่วนตัวของ Snapara",
+  "vaultUnlockPromptSubtitle": "ยืนยันรหัสล็อกอุปกรณ์หรือไบโอเมตริกซ์เพื่อดูข้อมูลส่วนตัว"
 }

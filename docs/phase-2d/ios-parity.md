@@ -2,7 +2,12 @@
 
 ## Current evidence
 
-The Windows host has Flutter and Android emulators. It has no `xcodebuild`, `swift` or `swiftc` on PATH, iOS simulator or attached iPhone. The existing Runner targets iOS 15 and carries its Flutter engine setup. Runner has no private-vault entry point, SQLCipher linkage, libsodium linkage, Keychain bridge or vault path. The separate [Swift package](../../ios/PrivateStorageFoundation/Package.swift) is source only. It has no dependency graph connection to Runner and has not been compiled or tested here.
+The Windows host has Flutter and Android emulators. It has no `xcodebuild`, `swift` or `swiftc` on PATH, iOS simulator or attached iPhone. The existing Runner targets iOS 15 and carries its Flutter engine setup. Runner has no private-vault entry point, SQLCipher linkage, libsodium linkage, Keychain bridge, `LAContext` biometric/passcode bridge, preferences channel, or vault path. The separate [Swift package](../../ios/PrivateStorageFoundation/Package.swift) is source only. It has no dependency graph connection to Runner and has not been compiled or tested here.
+
+### Step 3 Slice 3A parity gap · 2026-12-11
+
+- On Android, Slice 3A promoted the encrypted vault (`sqlcipher-android`, `lazysodium-android`, Keystore key wrapping & HMAC-sealed 7-day offline grants), schema `v4`, `BiometricPrompt` presence enforcement, dynamic `FLAG_SECURE`, and `SharedPreferences` local settings bridge into production `main`.
+- On iOS, equivalent `Runner` production channels (`app.snapara/private_vault`, `app.snapara/preferences`), `LAContext` device-owner authentication, iOS Keychain HMAC sealing, and SQLCipher `v4` / `libsodium` XCFramework linkage remain **unimplemented and unverified** until an authorized macOS/Xcode workstation is available.
 
 | ADR boundary | Foundation and next verification |
 | --- | --- |

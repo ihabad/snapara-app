@@ -46,6 +46,11 @@ final class AuthenticationController extends ChangeNotifier {
   AuthFailureReason? get failureReason => _failureReason;
   bool get working => _working;
   String? get uid => _stage == AuthenticationStage.verified ? _uid : null;
+  String? get cachedUid =>
+      _stage == AuthenticationStage.verified ||
+          _stage == AuthenticationStage.unavailable
+      ? _uid
+      : null;
   String? get email => _repository.currentEmail;
 
   Future<void> _checkSession() async {

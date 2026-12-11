@@ -267,5 +267,11 @@
   "lifestyleEmptyBody": "Catatan nutrisi, tidur, aktivitas, dan kebiasaan opsional tetap terenkripsi di perangkat ini.",
   "reportsEmptyTitle": "Belum ada video atau laporan",
   "reportsEmptyBody": "AutoMovie, LifeMovie, dan laporan PDF dibuat secara lokal dari perjalanan tersimpan Anda.",
-  "accountSectionTitle": "Akun & paket"
+  "accountSectionTitle": "Akun & paket",
+  "workspaceVaultUnlock": "Buka brankas pribadi",
+  "workspaceOfflineExpiredTitle": "Akses offline 7 hari kedaluwarsa",
+  "workspaceOfflineExpiredBody": "Verifikasi akun Anda secara online untuk memperbarui akses brankas terenkripsi hingga 7 hari.",
+  "workspaceVerifyOnline": "Verifikasi online",
+  "vaultUnlockPromptTitle": "Buka brankas pribadi Snapara",
+  "vaultUnlockPromptSubtitle": "Verifikasi kunci perangkat atau biometrik untuk melihat catatan pribadi"
 }

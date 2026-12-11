@@ -267,5 +267,11 @@
   "lifestyleEmptyBody": "Los registros opcionales de nutrición, sueño, actividad y hábitos permanecen cifrados en este dispositivo.",
   "reportsEmptyTitle": "Aún no hay vídeos ni informes",
   "reportsEmptyBody": "AutoMovie, LifeMovie y los informes en PDF se generan localmente a partir de tus procesos guardados.",
-  "accountSectionTitle": "Cuenta y plan"
+  "accountSectionTitle": "Cuenta y plan",
+  "workspaceVaultUnlock": "Desbloquear bóveda privada",
+  "workspaceOfflineExpiredTitle": "Acceso sin conexión de 7 días vencido",
+  "workspaceOfflineExpiredBody": "Verifica tu cuenta en línea para renovar el acceso cifrado local hasta por 7 días.",
+  "workspaceVerifyOnline": "Verificar en línea",
+  "vaultUnlockPromptTitle": "Desbloquear bóveda privada de Snapara",
+  "vaultUnlockPromptSubtitle": "Confirma el bloqueo o la biometría del dispositivo para ver tus registros"
 }

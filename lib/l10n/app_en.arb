@@ -1006,5 +1006,17 @@
   "reportsEmptyBody": "AutoMovie, LifeMovie, and PDF reports render locally on-device from your saved journeys.",
   "@reportsEmptyBody": { "description": "Empty state body on Reports tab." },
   "accountSectionTitle": "Account & plan",
-  "@accountSectionTitle": { "description": "Profile section header for account and subscription plan." }
+  "@accountSectionTitle": { "description": "Profile section header for account and subscription plan." },
+  "workspaceVaultUnlock": "Unlock private vault",
+  "@workspaceVaultUnlock": { "description": "Action label to trigger biometric or device credential vault unlock." },
+  "workspaceOfflineExpiredTitle": "7-day offline access expired",
+  "@workspaceOfflineExpiredTitle": { "description": "Title when monotonic offline lease expired or requires online re-verification." },
+  "workspaceOfflineExpiredBody": "Verify your account online to renew local encrypted vault access for up to 7 days.",
+  "@workspaceOfflineExpiredBody": { "description": "Explanation when offline lease expired or device restarted." },
+  "workspaceVerifyOnline": "Verify online",
+  "@workspaceVerifyOnline": { "description": "Action label to re-verify account online." },
+  "vaultUnlockPromptTitle": "Unlock Snapara private vault",
+  "@vaultUnlockPromptTitle": { "description": "OS biometric prompt title when unlocking the local vault." },
+  "vaultUnlockPromptSubtitle": "Verify your device lock or biometrics to view private records",
+  "@vaultUnlockPromptSubtitle": { "description": "OS biometric prompt subtitle when unlocking the local vault." }
 }
