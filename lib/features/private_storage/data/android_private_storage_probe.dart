@@ -74,6 +74,31 @@ final class AndroidPrivateStorageProbe implements PrivateStorage {
         'offset': offset,
       });
 
+  Future<String> stagePickedPhoto(String token) =>
+      _access<String>('stagePickedCapture', {'token': token});
+
+  Future<Uint8List> readStagedPhoto(String id) =>
+      _access<Uint8List>('readStagedCapture', {'id': id});
+
+  Future<Map<Object?, Object?>> saveStagedPhoto({
+    required String id,
+    required String journey,
+    required DateTime takenAt,
+    required String pose,
+  }) => _access<Map<Object?, Object?>>('saveStagedCapture', {
+    'id': id,
+    'journey': journey,
+    'takenAt': takenAt.millisecondsSinceEpoch,
+    'pose': pose,
+  });
+
+  Future<void> discardStagedPhoto(String id) async {
+    await _access<Object?>('discardStagedCapture', {'id': id});
+  }
+
+  Future<Uint8List> readArchiveThumbnail(String original) =>
+      _access<Uint8List>('readArchiveThumbnail', {'id': original});
+
   Future<T> _access<T>(String method, Map<String, Object> values) async {
     final lease = _lease;
     if (lease == null) throw const StorageException(StorageFailure.locked);

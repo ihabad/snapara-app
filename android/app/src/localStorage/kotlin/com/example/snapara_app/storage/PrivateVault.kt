@@ -136,6 +136,7 @@ internal class PrivateVault private constructor(
     }
 
     fun findCapture(details: CaptureDetails, digest: String) = MediaCatalog.findCapture(db, details, digest)
+    fun captureById(id: String) = MediaCatalog.captureById(db, id)
     fun listCaptures(journey: String?, offset: Int) = MediaCatalog.listCaptures(db, journey, offset)
 
     fun read(id: String): ByteArray {

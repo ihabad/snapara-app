@@ -210,3 +210,7 @@ The correction keeps the launch selector in the isolated development route. Came
 | 38 and new10 | Thumbnail selection, measurable batch progress, distinct per-photo outcomes and remaining-item retry. |
 | 41, 44 and new15 | Date-grouped encrypted photo grids, large-text list layout, date/pose search and selection, full original viewing. |
 | 138 and 139 | Distinct request, temporary denial, permanent denial, unavailable and interruption states in the synthetic lab. |
+
+## Phase 2F native emulator review
+
+The founder approved the Phase 2E.1 synthetic visual foundation, checkpointed as `fda6a61`. Phase 2F uses the same local composition and adds Camera2 preview, Android authorization and the system picker under the emulator fixture gate. 512 px archive derivatives, contextual navigation chevrons and import receipts carry forward the V5 design. The Android framing overlay remains manual. The platform, security and real-media acceptance gates are recorded with the evidence. [Phase 2F checkpoint](../phase-2f/README.md)

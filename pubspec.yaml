@@ -78,6 +78,8 @@ flutter:
       flavors: [local]
     - path: assets/showcase/fixture-2.jpg
       flavors: [local]
+    - path: assets/showcase/fixture-target.png
+      flavors: [local]
 
   # To add assets to your application, add an assets section, like this:
   # assets:

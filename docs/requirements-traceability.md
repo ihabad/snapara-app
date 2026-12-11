@@ -67,3 +67,5 @@ See the [enterprise engineering register](governance/REQUIREMENTS_TRACEABILITY.m
 [Phase 2E evidence](phase-2e/README.md)
 
 Phase 2E.1 extends CAM-01 with distinct permission, countdown cancellation and save recovery states. MED-01 covers per-item import outcomes, cancellation and retry, paged fixture-journey aggregation, date/pose grouping and full-frame viewing inside the synthetic account lease. [Corrected Android checkpoint](phase-2e.1/README.md)
+
+Phase 2F adds emulator-native Camera2 and Android permission behavior to CAM-01 and a system picker and oriented 512 px derivatives to MED-01. Capture and picker tickets stay in a synthetic foreground vault scope. CAM-02 retains manual guidance on Android. Physical hardware, HEIF/HEIC admission and live pose evidence are tracked at their own gates. [Phase 2F verification](phase-2f/README.md)

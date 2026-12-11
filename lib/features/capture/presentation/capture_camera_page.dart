@@ -21,27 +21,66 @@ class _CameraPageState extends State<_CameraPage> with WidgetsBindingObserver {
     widget.library,
     widget.journey,
   );
+  StreamSubscription<void>? _cameraEvents;
+  bool _visitingSettings = false;
+  bool _askingPermission = false;
+
+  DeviceCaptureDriver? get _device {
+    final driver = widget.driver;
+    return driver is DeviceCaptureDriver ? driver : null;
+  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _cameraEvents = _device?.interruptions.listen((_) => _camera.interrupt());
     unawaited(_camera.initialize());
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _visitingSettings) {
+      _visitingSettings = false;
+      unawaited(_camera.initialize());
+      return;
+    }
     if (state == AppLifecycleState.hidden ||
         state == AppLifecycleState.paused) {
-      _camera.interrupt();
+      if (!_askingPermission && !_visitingSettings) _camera.interrupt();
     }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    unawaited(_cameraEvents?.cancel());
     _camera.dispose();
     super.dispose();
+  }
+
+  Future<void> _startCamera(CaptureStage stage) async {
+    _askingPermission =
+        stage == CaptureStage.permission || stage == CaptureStage.denied;
+    try {
+      await _camera.initialize(requestAccess: _askingPermission);
+    } finally {
+      _askingPermission = false;
+    }
+  }
+
+  Future<void> _openSettings() async {
+    final device = _device;
+    if (device == null) {
+      context.backToLab();
+      return;
+    }
+    _visitingSettings = true;
+    try {
+      await device.openSettings();
+    } catch (_) {
+      _visitingSettings = false;
+    }
   }
 
   Future<void> _save() async {
@@ -115,10 +154,21 @@ class _CameraPageState extends State<_CameraPage> with WidgetsBindingObserver {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _Viewfinder(
-            photo: _camera.preview,
+            photo: _device == null
+                ? _camera.preview
+                : const UnavailablePick(-1),
+            texture: _device?.texture,
             height: math.max(190, height - (context.expandedText ? 192 : 174)),
             guides: _camera.guides,
             ghost: _camera.ghost,
+            ghostReference: _device != null && _camera.ghost > 0
+                ? _GhostReference(
+                    key: ValueKey(_camera.pose),
+                    library: widget.library,
+                    journey: widget.journey,
+                    pose: _camera.pose,
+                  )
+                : null,
             countdown: counting ? _camera.seconds : null,
           ),
           const SizedBox(height: SnaparaSpace.sm),
@@ -274,7 +324,7 @@ class _CameraPageState extends State<_CameraPage> with WidgetsBindingObserver {
       CaptureStage.permission => (
         Icons.camera_alt_outlined,
         s.labPermission,
-        s.labPermissionBody,
+        _device == null ? s.labPermissionBody : s.nativePermissionBody,
       ),
       CaptureStage.denied => (
         Icons.no_photography_outlined,
@@ -284,7 +334,7 @@ class _CameraPageState extends State<_CameraPage> with WidgetsBindingObserver {
       CaptureStage.blocked => (
         Icons.lock_outline_rounded,
         s.labBlocked,
-        s.labBlockedBody,
+        _device == null ? s.labBlockedBody : s.nativeSettingsBody,
       ),
       CaptureStage.unavailable => (
         Icons.videocam_off_outlined,
@@ -311,8 +361,8 @@ class _CameraPageState extends State<_CameraPage> with WidgetsBindingObserver {
       action: switch (stage) {
         CaptureStage.loading => null,
         CaptureStage.blocked => SnaparaAction(
-          label: s.showcaseBack,
-          onPressed: context.backToLab,
+          label: _device == null ? s.showcaseBack : s.nativeOpenSettings,
+          onPressed: _openSettings,
           kind: SnaparaActionStyle.secondary,
         ),
         _ => SnaparaAction(
@@ -321,11 +371,7 @@ class _CameraPageState extends State<_CameraPage> with WidgetsBindingObserver {
                   stage == CaptureStage.interrupted
               ? s.labOpen
               : s.labRetry,
-          onPressed: () => _camera.initialize(
-            requestAccess:
-                stage == CaptureStage.permission ||
-                stage == CaptureStage.denied,
-          ),
+          onPressed: () => _startCamera(stage),
         ),
       },
       secondary: stage == CaptureStage.unavailable
@@ -427,21 +473,37 @@ class _Viewfinder extends StatelessWidget {
     this.guides = false,
     this.ghost = 0,
     this.countdown,
+    this.texture,
+    this.ghostReference,
   });
 
-  final SamplePhoto photo;
+  final CaptureInput photo;
   final double height;
   final bool guides;
   final double ghost;
   final int? countdown;
+  final CaptureTexture? texture;
+  final Widget? ghostReference;
+
+  Size get _dimensions {
+    final live = texture;
+    if (live != null) {
+      final unrotated = Size(live.width.toDouble(), live.height.toDouble());
+      return live.quarterTurns.isOdd ? unrotated.flipped : unrotated;
+    }
+    final source = photo;
+    return source is NativePhoto
+        ? Size(source.width.toDouble(), source.height.toDouble())
+        : const Size(768, 1024);
+  }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, limits) {
-      // Both bundled frames are 768 × 1024. Fit the grid inside the image rectangle.
+      // Use the displayed image dimensions so guides stay inside both live and still frames.
       final size = applyBoxFit(
         BoxFit.contain,
-        const Size(768, 1024),
+        _dimensions,
         Size(limits.maxWidth, height),
       ).destination;
       return SizedBox(
@@ -455,19 +517,29 @@ class _Viewfinder extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Image.asset(
-                    photo.asset,
-                    fit: BoxFit.contain,
-                    semanticLabel: context.words.showcaseSamplePhoto,
-                  ),
+                  if (texture case final live?)
+                    Semantics(
+                      label: context.words.showcaseCamera,
+                      child: Transform.flip(
+                        flipX: live.mirror,
+                        child: RotatedBox(
+                          quarterTurns: live.quarterTurns,
+                          child: Texture(textureId: live.id),
+                        ),
+                      ),
+                    )
+                  else
+                    _CaptureInputImage(photo: photo, fit: BoxFit.contain),
                   if (ghost > 0)
                     Opacity(
                       opacity: ghost,
-                      child: Image.asset(
-                        SamplePhoto.first.asset,
-                        fit: BoxFit.contain,
-                        excludeFromSemantics: true,
-                      ),
+                      child:
+                          ghostReference ??
+                          Image.asset(
+                            SamplePhoto.first.asset,
+                            fit: BoxFit.contain,
+                            excludeFromSemantics: true,
+                          ),
                     ),
                   if (guides)
                     const IgnorePointer(
@@ -477,7 +549,8 @@ class _Viewfinder extends StatelessWidget {
                       ),
                     ),
                   if (countdown != null)
-                    Center(
+                    Align(
+                      alignment: AlignmentDirectional.topEnd,
                       child: Semantics(
                         liveRegion: true,
                         child: DecoratedBox(
@@ -489,14 +562,14 @@ class _Viewfinder extends StatelessWidget {
                           ),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 24,
-                              vertical: 8,
+                              horizontal: 14,
+                              vertical: 4,
                             ),
                             child: Text(
                               MaterialLocalizations.of(context)
                                   .formatDecimal(countdown!),
                               style: context.pageTitle.copyWith(
-                                fontSize: context.expandedText ? 62 : 88,
+                                fontSize: context.expandedText ? 38 : 54,
                               ),
                             ),
                           ),
@@ -510,6 +583,46 @@ class _Viewfinder extends StatelessWidget {
         ),
       );
     },
+  );
+}
+
+class _GhostReference extends StatefulWidget {
+  const _GhostReference({
+    required this.library,
+    required this.journey,
+    required this.pose,
+    super.key,
+  });
+
+  final CaptureLibrary library;
+  final String journey;
+  final CapturePose pose;
+
+  @override
+  State<_GhostReference> createState() => _GhostReferenceState();
+}
+
+class _GhostReferenceState extends State<_GhostReference> {
+  late final _reference = _find();
+
+  Future<CapturedPhoto?> _find() async {
+    final page = await widget.library.list(widget.journey);
+    return page.where((photo) => photo.pose == widget.pose).firstOrNull;
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<CapturedPhoto?>(
+    future: _reference,
+    builder: (context, snapshot) => snapshot.hasData
+        ? ExcludeSemantics(
+            child: _VaultImage(
+              id: snapshot.data!.thumbnail,
+              library: widget.library,
+              archiveOriginal: snapshot.data!.id,
+              ghost: true,
+            ),
+          )
+        : const SizedBox.shrink(),
   );
 }
 

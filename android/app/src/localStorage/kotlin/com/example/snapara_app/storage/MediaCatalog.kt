@@ -105,6 +105,11 @@ internal object MediaCatalog {
             if (it.moveToFirst()) capture(it) else null
         }
 
+    fun captureById(db: SQLiteDatabase, id: String): CaptureEntry? =
+        db.rawQuery("$captureSelect AND c.original=? LIMIT 1", arrayOf(id)).use {
+            if (it.moveToFirst()) capture(it) else null
+        }
+
     fun listCaptures(db: SQLiteDatabase, journey: String?, offset: Int): List<CaptureEntry> {
         if ((journey != null && !Regex("fixture-[a-z0-9-]{1,40}").matches(journey)) ||
             offset !in 0..100_000) fail("invalidMedia")

@@ -80,7 +80,8 @@ void main() {
         }
       }
 
-      Finder photo(SamplePhoto photo) => find.byKey(ValueKey(photo));
+      Finder photo(SamplePhoto photo) =>
+          find.byKey(ValueKey<CaptureInput>(photo));
       Finder paintedThumbnails() => find.descendant(
         of: find.byWidgetPredicate(
           (widget) =>
@@ -200,6 +201,8 @@ void main() {
       await tester.enterText(find.byType(TextField).first, '2026-12-01');
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await until(find.text('Tuesday, December 1, 2026'));
+      await until(paintedThumbnails());
+      await snap('26-library-search');
 
       await mount(
         SampleCamera(initial: CameraAccess.denied),

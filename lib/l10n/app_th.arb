@@ -221,5 +221,12 @@
   "labNoMatchesBody": "ลองใช้วันที่หรือท่าถ่ายภาพอื่น",
   "labReadingOriginal": "กำลังเปิดภาพต้นฉบับ",
   "labPreparingCapture": "กำลังเตรียมภาพ",
-  "labLibraryPaused": "คลังภาพหยุดชั่วคราว"
+  "labLibraryPaused": "คลังภาพหยุดชั่วคราว",
+  "nativePermissionBody": "อนุญาตให้ใช้กล้องเพื่อจัดกรอบภาพในตัวอย่างบนอีมูเลเตอร์นี้",
+  "nativeSettingsBody": "เปิดสิทธิ์กล้องในการตั้งค่า แล้วกลับไปที่ Snapara",
+  "nativeOpenSettings": "เปิดการตั้งค่า",
+  "nativePickerHint": "เลือกภาพทดสอบที่อนุมัติจากอีมูเลเตอร์นี้ ภาพต้นฉบับที่เลือกจะอยู่ในคลังที่เข้ารหัส",
+  "nativeViewLibrary": "ดูคลังภาพ",
+  "nativeImportStopped": "หยุดการนำเข้าแล้ว",
+  "nativeSavedNotice": "ภาพที่บันทึกแล้วอยู่ในคลังภาพ"
 }

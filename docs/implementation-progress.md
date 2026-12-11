@@ -75,3 +75,5 @@ On 2026-12-09, physical Android verification remained blocked after the USB conn
 The reviewed privacy checkpoint was committed locally at `49cea1ab31a15e27c8c35e89cd48a3eb9b0386f3`. [Phase 2E](phase-2e/README.md) records the synthetic-only Smart Camera lab, encrypted media path, native compatibility work, rendered evidence and remaining product gates.
 
 The founder provisionally accepted Phase 2E engineering within the documented synthetic Android scope. [Phase 2E.1](phase-2e.1/README.md) records the visual corrections, account-scoped archive pagination, per-photo import outcomes and the paired Android evidence for founder review.
+
+The founder approved Phase 2E.1, recorded at local commit `fda6a61`. Phase 2F is ready for founder review within the synthetic Android emulator scope. Camera2 and system picker intake passed, the final standalone APK launched, and the report indexes 39 Android screenshots and the regression logs. Physical device validation, HEIF/HEIC runtime evidence, Android pose inference, iOS runtime and private-data admission remain open. [Phase 2F evidence](phase-2f/README.md)

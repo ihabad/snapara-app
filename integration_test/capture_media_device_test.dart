@@ -73,6 +73,16 @@ void main() {
       expect(frame.image.height, lessThanOrEqualTo(240));
       frame.image.dispose();
       codec.dispose();
+      final archiveBytes = await library.archiveThumbnail(last.id);
+      final archiveCodec = await instantiateImageCodec(archiveBytes);
+      final archiveFrame = await archiveCodec.getNextFrame();
+      expect([
+        archiveFrame.image.width,
+        archiveFrame.image.height,
+      ], contains(512));
+      archiveFrame.image.dispose();
+      archiveCodec.dispose();
+      expect(await library.read(last.id), orderedEquals(sample));
       final duplicate = await library.saveSample((
         photo: SamplePhoto.first,
         journey: 'fixture-bench-7',

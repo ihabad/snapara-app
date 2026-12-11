@@ -900,5 +900,33 @@
   "labLibraryPaused": "Photo library paused",
   "@labLibraryPaused": {
     "description": "Protected archive checkpoint after leaving the app."
+  },
+  "nativePermissionBody": "Allow camera access to frame a photo in this isolated emulator preview.",
+  "@nativePermissionBody": {
+    "description": "Isolated native camera and media status."
+  },
+  "nativeSettingsBody": "Enable camera access in Settings, then return to Snapara.",
+  "@nativeSettingsBody": {
+    "description": "Isolated native camera and media status."
+  },
+  "nativeOpenSettings": "Open Settings",
+  "@nativeOpenSettings": {
+    "description": "Isolated native camera and media status."
+  },
+  "nativePickerHint": "Choose the approved test photos from this emulator. Selected originals stay in its encrypted library.",
+  "@nativePickerHint": {
+    "description": "Isolated native camera and media status."
+  },
+  "nativeViewLibrary": "View library",
+  "@nativeViewLibrary": {
+    "description": "Isolated native camera and media status."
+  },
+  "nativeImportStopped": "Import stopped",
+  "@nativeImportStopped": {
+    "description": "Isolated native camera and media status."
+  },
+  "nativeSavedNotice": "Your saved photos are in the library.",
+  "@nativeSavedNotice": {
+    "description": "Isolated native camera and media status."
   }
 }

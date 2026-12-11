@@ -6,7 +6,11 @@ enum CameraFacing { front, rear }
 
 enum CameraAccess { permission, denied, blocked, unavailable, ready }
 
-enum SamplePhoto {
+sealed class CaptureInput {
+  const CaptureInput();
+}
+
+enum SamplePhoto implements CaptureInput {
   first(1, 'assets/showcase/fixture-1.jpg'),
   second(2, 'assets/showcase/fixture-2.jpg');
 
@@ -15,13 +19,50 @@ enum SamplePhoto {
   final String asset;
 }
 
+final class NativePhoto extends CaptureInput {
+  const NativePhoto({
+    required this.ticket,
+    required this.preview,
+    required this.width,
+    required this.height,
+    this.sha256,
+  });
+
+  final String ticket;
+  final Uint8List preview;
+  final int width;
+  final int height;
+  final String? sha256;
+}
+
+/// A picker item that could not be admitted into the synthetic fixture scope.
+final class UnavailablePick extends CaptureInput {
+  const UnavailablePick(this.index);
+
+  final int index;
+}
+
+typedef CaptureTexture = ({
+  int id,
+  int width,
+  int height,
+  int quarterTurns,
+  bool mirror,
+});
+
 abstract interface class CaptureDriver {
   Future<CameraAccess> initialize(
     CameraFacing facing, {
     required bool requestAccess,
   });
-  Future<SamplePhoto> capture(CameraFacing facing);
+  Future<CaptureInput> capture(CameraFacing facing);
   Future<void> close();
+}
+
+abstract interface class DeviceCaptureDriver implements CaptureDriver {
+  CaptureTexture? get texture;
+  Stream<void> get interruptions;
+  Future<void> openSettings();
 }
 
 /// The debug driver has no permission or device camera APIs.
@@ -55,7 +96,7 @@ final class SampleCamera implements CaptureDriver {
 }
 
 typedef CaptureRequest = ({
-  SamplePhoto photo,
+  CaptureInput photo,
   String journey,
   CapturePose pose,
   DateTime takenAt,
@@ -90,4 +131,10 @@ abstract interface class CaptureLibrary {
   Future<List<CapturedPhoto>> list(String? journey, {int offset = 0});
   Future<Uint8List> read(String id);
   Future<void> close();
+}
+
+abstract interface class NativeMediaLibrary implements CaptureLibrary {
+  Future<List<CaptureInput>> pickPhotos();
+  Future<void> discard(NativePhoto photo);
+  Future<Uint8List> archiveThumbnail(String original);
 }

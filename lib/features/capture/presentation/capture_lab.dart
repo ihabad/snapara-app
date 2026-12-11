@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -53,6 +53,7 @@ class CaptureLabApp extends StatefulWidget {
     this.locale,
     this.journey = 'fixture-phase2e',
     this.initialScene = CaptureLabScene.camera,
+    this.nativePicker = false,
     super.key,
   });
 
@@ -61,6 +62,7 @@ class CaptureLabApp extends StatefulWidget {
   final Locale? locale;
   final String journey;
   final CaptureLabScene initialScene;
+  final bool nativePicker;
 
   @override
   State<CaptureLabApp> createState() => _CaptureLabAppState();
@@ -93,6 +95,7 @@ class _CaptureLabAppState extends State<CaptureLabApp>
                 pose: state.extra is CapturePose
                     ? state.extra! as CapturePose
                     : CapturePose.front,
+                nativePicker: widget.nativePicker,
               ),
               CaptureLabScene.library => _ArchivePage(library: widget.library),
             },
@@ -245,7 +248,16 @@ class _CapturePage extends StatelessWidget {
                   ? (trailing == null
                         ? null
                         : const SizedBox(width: SnaparaSpace.minTarget))
-                  : BackButton(onPressed: onBack),
+                  : IconButton(
+                      tooltip: MaterialLocalizations.of(context)
+                          .backButtonTooltip,
+                      icon: Icon(
+                        Directionality.of(context) == TextDirection.rtl
+                            ? Icons.chevron_right_rounded
+                            : Icons.chevron_left_rounded,
+                      ),
+                      onPressed: onBack,
+                    ),
               trailing:
                   trailing ??
                   (onBack == null
@@ -351,6 +363,7 @@ class _PhotoTile extends StatelessWidget {
     required this.onTap,
     this.detail,
     this.selected,
+    this.statusIcon,
     super.key,
   });
 
@@ -358,6 +371,7 @@ class _PhotoTile extends StatelessWidget {
   final String label;
   final String? detail;
   final bool? selected;
+  final IconData? statusIcon;
   final VoidCallback? onTap;
 
   @override
@@ -411,6 +425,23 @@ class _PhotoTile extends StatelessWidget {
                         ),
                       ),
                     ),
+                  if (statusIcon != null)
+                    PositionedDirectional(
+                      start: 8,
+                      bottom: 8,
+                      child: ExcludeSemantics(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: context.palette.surfaceContainer,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(5),
+                            child: Icon(statusIcon, size: 17),
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -422,4 +453,48 @@ class _PhotoTile extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _CaptureInputImage extends StatefulWidget {
+  const _CaptureInputImage({required this.photo, required this.fit});
+  final CaptureInput photo;
+  final BoxFit fit;
+
+  @override
+  State<_CaptureInputImage> createState() => _CaptureInputImageState();
+}
+
+class _CaptureInputImageState extends State<_CaptureInputImage> {
+  @override
+  void didUpdateWidget(covariant _CaptureInputImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.photo != widget.photo) _evict(oldWidget.photo);
+  }
+
+  void _evict(CaptureInput input) {
+    if (input is NativePhoto) unawaited(MemoryImage(input.preview).evict());
+  }
+
+  @override
+  void dispose() {
+    _evict(widget.photo);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => switch (widget.photo) {
+    SamplePhoto photo => Image.asset(
+      photo.asset,
+      fit: widget.fit,
+      semanticLabel: context.words.showcaseSamplePhoto,
+    ),
+    NativePhoto photo => Image.memory(
+      photo.preview,
+      fit: widget.fit,
+      semanticLabel: context.words.showcaseSamplePhoto,
+    ),
+    UnavailablePick() => const Center(
+      child: Icon(Icons.image_not_supported_outlined),
+    ),
+  };
 }

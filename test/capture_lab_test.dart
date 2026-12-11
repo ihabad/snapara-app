@@ -255,7 +255,7 @@ void main() {
     testWidgets(
       'capture permission and viewfinder fit ${locale.languageCode} and 200% text',
       (tester) async {
-        tester.view.physicalSize = const Size(320, 620);
+        tester.view.physicalSize = const Size(320, 568);
         tester.view.devicePixelRatio = 1;
         tester.platformDispatcher.textScaleFactorTestValue = 2;
         addTearDown(tester.view.resetPhysicalSize);
@@ -297,7 +297,7 @@ void main() {
   testWidgets('200% import uses vertically stacked accessible photo tiles', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(320, 620);
+    tester.view.physicalSize = const Size(320, 568);
     tester.view.devicePixelRatio = 1;
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.view.resetPhysicalSize);
@@ -315,8 +315,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final first = find.byKey(const ValueKey(SamplePhoto.first));
-    final second = find.byKey(const ValueKey(SamplePhoto.second));
+    final first = find.byKey(const ValueKey<CaptureInput>(SamplePhoto.first));
+    final second = find.byKey(const ValueKey<CaptureInput>(SamplePhoto.second));
     expect(tester.getTopLeft(first).dx, tester.getTopLeft(second).dx);
     expect(
       tester.getBottomLeft(first).dy,

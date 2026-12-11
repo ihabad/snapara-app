@@ -56,7 +56,7 @@ final class CaptureSession extends ChangeNotifier {
 
   Future<void> initialize({bool requestAccess = false}) async {
     final generation = ++_generation;
-    pending = null;
+    _discardPending();
     _show(CaptureStage.loading);
     try {
       final access = await _driver.initialize(
@@ -134,7 +134,7 @@ final class CaptureSession extends ChangeNotifier {
   void retake() {
     if (stage == CaptureStage.saving) return;
     ++_generation;
-    pending = null;
+    _discardPending();
     saved = null;
     _show(CaptureStage.preview);
   }
@@ -165,7 +165,7 @@ final class CaptureSession extends ChangeNotifier {
   void interrupt() {
     if (stage == CaptureStage.interrupted) return;
     ++_generation;
-    pending = null;
+    _discardPending();
     saved = null;
     _show(CaptureStage.interrupted);
     unawaited(_driver.close().onError((_, _) {}));
@@ -175,8 +175,18 @@ final class CaptureSession extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     ++_generation;
+    _discardPending();
     unawaited(_driver.close().onError((_, _) {}));
     super.dispose();
+  }
+
+  void _discardPending() {
+    final library = _library;
+    final photo = pending?.photo;
+    pending = null;
+    if (library is NativeMediaLibrary && photo is NativePhoto) {
+      unawaited(library.discard(photo).onError((_, _) {}));
+    }
   }
 }
 
@@ -189,8 +199,8 @@ final class CaptureBatch extends ChangeNotifier {
   bool running = false;
   bool cancelled = false;
   bool _disposed = false;
-  final _results = <SamplePhoto, ImportStatus>{};
-  final _requests = <SamplePhoto, CaptureRequest>{};
+  final _results = <CaptureInput, ImportStatus>{};
+  final _requests = <CaptureInput, CaptureRequest>{};
   int get finished => _results.values
       .where(
         (state) =>
@@ -204,7 +214,13 @@ final class CaptureBatch extends ChangeNotifier {
   int get imported => _count(ImportStatus.imported);
   int get skipped => _count(ImportStatus.skipped);
   int get total => _results.length;
-  ImportStatus? resultFor(SamplePhoto photo) => _results[photo];
+  bool get retryable => _results.entries.any(
+    (entry) =>
+        entry.key is! UnavailablePick &&
+        (entry.value == ImportStatus.failed ||
+            entry.value == ImportStatus.skipped),
+  );
+  ImportStatus? resultFor(CaptureInput photo) => _results[photo];
 
   int _count(ImportStatus status) =>
       _results.values.where((value) => value == status).length;
@@ -229,8 +245,9 @@ final class CaptureBatch extends ChangeNotifier {
     final retryable = _results.entries
         .where(
           (entry) =>
-              entry.value == ImportStatus.failed ||
-              entry.value == ImportStatus.skipped,
+              entry.key is! UnavailablePick &&
+              (entry.value == ImportStatus.failed ||
+                  entry.value == ImportStatus.skipped),
         )
         .map((entry) => entry.key)
         .toList();
@@ -241,7 +258,7 @@ final class CaptureBatch extends ChangeNotifier {
     await _run(retryable);
   }
 
-  Future<void> _run(Iterable<SamplePhoto> batch) async {
+  Future<void> _run(Iterable<CaptureInput> batch) async {
     running = true;
     cancelled = false;
     notifyListeners();

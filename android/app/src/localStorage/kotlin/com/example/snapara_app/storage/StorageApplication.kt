@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteException
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.net.Uri
 import android.system.ErrnoException
 import android.view.WindowManager
 import com.example.snapara_app.LocalEngineRegistration
@@ -51,13 +52,14 @@ class StorageApplication : Application(), LocalEngineRegistration, Application.A
     override fun onActivityDestroyed(activity: Activity) = Unit
 
     override fun configureLocalEngine(engine: FlutterEngine) {
-        engine.plugins.add(StoragePlugin(host))
+        val owner = Any()
+        engine.plugins.add(StoragePlugin(host, owner))
+        if (NativeMediaPolicy.enabled(this)) engine.plugins.add(NativeMediaPlugin(host, owner))
     }
 }
 
-private class StoragePlugin(private val host: StorageHost) : FlutterPlugin {
+private class StoragePlugin(private val host: StorageHost, private val owner: Any) : FlutterPlugin {
     private var channel: MethodChannel? = null
-    private val owner = Any()
     private val main = Handler(Looper.getMainLooper())
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
@@ -102,8 +104,18 @@ private class StoragePlugin(private val host: StorageHost) : FlutterPlugin {
     }
 }
 
-private class StorageHost(private val root: File, private val context: Context) {
-    private data class Session(val owner: Any, val lease: String, val epoch: Any, val vault: PrivateVault)
+internal class StorageHost(private val root: File, private val context: Context) {
+    private data class Session(val owner: Any, val lease: String, val epoch: Any,
+                               val identity: ProbeIdentity, val vault: PrivateVault)
+    private data class Pick(val owner: Any, val identity: ProbeIdentity, val uri: Uri)
+    private val picked = mutableMapOf<String, Pick>()
+    private val pending = mutableMapOf<String, ByteArray>()
+    private val approvedPickerDigests by lazy {
+        listOf("fixture-1.jpg", "fixture-2.jpg", "fixture-target.png").map { asset ->
+            val bytes = context.assets.open("flutter_assets/assets/showcase/$asset").use(::readBoundedPhoto)
+            try { sha256(bytes).hex() } finally { bytes.fill(0) }
+        }.toSet()
+    }
     private val foreground = AtomicReference<Any?>(null)
     private val lifecycleCleanup = Executors.newSingleThreadExecutor()
     private var active: Session? = null
@@ -121,7 +133,10 @@ private class StorageHost(private val root: File, private val context: Context) 
     }
 
     fun detachLater(owner: Any) {
-        cleanup { closeOwned(owner) }
+        cleanup {
+            picked.entries.removeAll { it.value.owner === owner }
+            closeOwned(owner)
+        }
     }
 
     private fun cleanup(closeSession: () -> Unit) {
@@ -148,7 +163,39 @@ private class StorageHost(private val root: File, private val context: Context) 
     private fun close() {
         val prior = active
         active = null
+        pending.values.forEach { it.fill(0) }
+        pending.clear()
         prior?.vault?.close()
+    }
+
+    @Synchronized
+    fun pickIdentity(owner: Any, epoch: Any?): ProbeIdentity {
+        if (!NativeMediaPolicy.enabled(context) || !isCurrent(epoch)) fail("locked")
+        return active?.takeIf { it.owner === owner && it.epoch === epoch }?.identity ?: fail("locked")
+    }
+
+    @Synchronized
+    fun registerPicked(owner: Any, identity: ProbeIdentity, uris: List<Uri>): List<String> {
+        if (!NativeMediaPolicy.enabled(context)) fail("locked")
+        picked.entries.removeAll { it.value.owner === owner }
+        return uris.asSequence().distinct().filter { it.scheme == "content" }.take(8)
+            .map { uri -> newOpaqueId().also { picked[it] = Pick(owner, identity, uri) } }.toList()
+    }
+
+    @Synchronized
+    fun stageCamera(owner: Any, epoch: Any?, bytes: ByteArray): String {
+        try {
+            pickIdentity(owner, epoch)
+            return stage(bytes)
+        } catch (error: Exception) {
+            bytes.fill(0)
+            throw error
+        }
+    }
+
+    private fun stage(bytes: ByteArray): String {
+        if (bytes.size !in 1..EncryptedMedia.originalLimit || pending.size >= 8) fail("limit")
+        return newOpaqueId().also { pending[it] = bytes }
     }
 
     @Synchronized
@@ -165,7 +212,8 @@ private class StorageHost(private val root: File, private val context: Context) 
                 close()
                 val identity = ProbeIdentity(arg("environment"), arg("account"))
                 val lease = newOpaqueId()
-                active = Session(owner, lease, epoch, PrivateVault.open(root, identity))
+                picked.entries.removeAll { it.value.owner === owner && it.value.identity != identity }
+                active = Session(owner, lease, epoch, identity, PrivateVault.open(root, identity))
                 lease
             }
             "runSyntheticFaults" -> {
@@ -200,6 +248,7 @@ private class StorageHost(private val root: File, private val context: Context) 
                         "saveOriginal" -> save(session.vault, arg("bytes"), null)
                         "saveThumbnail" -> save(session.vault, arg("bytes"), arg("parent"))
                         "readMedia" -> session.vault.read(arg("id"))
+                        "readArchiveThumbnail" -> SyntheticCaptureMedia.archiveThumbnail(session.vault, arg("id"))
                         "importSyntheticCapture" -> SyntheticCaptureMedia.importFixture(
                             context, session.vault, arg("slot"), arg("journey"), arg<Number>("takenAt").toLong(), arg("pose"),
                         )
@@ -208,6 +257,36 @@ private class StorageHost(private val root: File, private val context: Context) 
                             if (journey != null && journey !is String) fail("invalidMedia")
                             session.vault.listCaptures(journey as String?, arg("offset")).map { it.response() }
                         }
+                        "stagePickedCapture" -> {
+                            if (!NativeMediaPolicy.enabled(context)) fail("locked")
+                            val token = arg<String>("token")
+                            val choice = picked[token]?.takeIf {
+                                it.owner === owner && it.identity == session.identity
+                            } ?: fail("missing")
+                            val bytes = context.contentResolver.openInputStream(choice.uri)
+                                ?.use(::readBoundedPhoto) ?: fail("invalidMedia")
+                            try {
+                                if (sha256(bytes).hex() !in approvedPickerDigests) fail("invalidMedia")
+                                stage(bytes).also { picked.remove(token) }
+                            } catch (error: Exception) {
+                                bytes.fill(0)
+                                throw error
+                            }
+                        }
+                        "readStagedCapture" -> {
+                            val bytes = pending[arg<String>("id")] ?: fail("missing")
+                            SyntheticCaptureMedia.thumbnail(bytes, SyntheticCaptureMedia.orientation(bytes),
+                                SyntheticCaptureMedia.archiveEdge)
+                        }
+                        "saveStagedCapture" -> {
+                            val id = arg<String>("id")
+                            val bytes = pending[id] ?: fail("missing")
+                            val receipt = SyntheticCaptureMedia.persist(session.vault, bytes, arg("journey"),
+                                arg<Number>("takenAt").toLong(), arg("pose"))
+                            pending.remove(id)?.fill(0)
+                            receipt
+                        }
+                        "discardStagedCapture" -> { pending.remove(arg<String>("id"))?.fill(0); null }
                         else -> fail("unavailable")
                     }
                 } catch (error: Exception) {

@@ -366,7 +366,11 @@ class _ArchivePageState extends State<_ArchivePage>
     final date = photo.takenAt.toLocal();
     return _PhotoTile(
       key: ValueKey(photo.id),
-      image: _VaultImage(id: photo.thumbnail, library: widget.library),
+      image: _VaultImage(
+        id: photo.thumbnail,
+        library: widget.library,
+        archiveOriginal: photo.id,
+      ),
       label: context.poseLabels[photo.pose]!,
       detail: TimeOfDay.fromDateTime(date).format(context),
       selected: _selecting ? _selected.contains(photo.id) : null,
@@ -426,11 +430,15 @@ class _VaultImage extends StatefulWidget {
     required this.id,
     required this.library,
     this.original = false,
+    this.archiveOriginal,
+    this.ghost = false,
   });
 
   final String? id;
   final CaptureLibrary library;
   final bool original;
+  final String? archiveOriginal;
+  final bool ghost;
 
   @override
   State<_VaultImage> createState() => _VaultImageState();
@@ -451,7 +459,9 @@ class _VaultImageState extends State<_VaultImage> with WidgetsBindingObserver {
   @override
   void didUpdateWidget(covariant _VaultImage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.id != widget.id || oldWidget.library != widget.library) {
+    if (oldWidget.id != widget.id ||
+        oldWidget.archiveOriginal != widget.archiveOriginal ||
+        oldWidget.library != widget.library) {
       _clear();
       unawaited(_load());
     }
@@ -474,17 +484,23 @@ class _VaultImageState extends State<_VaultImage> with WidgetsBindingObserver {
 
   Future<void> _load() async {
     final id = widget.id;
-    if (id == null) return;
+    final archiveId = widget.archiveOriginal;
+    final library = widget.library;
+    if (id == null && (archiveId == null || library is! NativeMediaLibrary)) {
+      return;
+    }
     final generation = ++_generation;
     setState(() => _loading = true);
     try {
-      final bytes = await widget.library.read(id);
+      final bytes = archiveId != null && library is NativeMediaLibrary
+          ? await library.archiveThumbnail(archiveId)
+          : await library.read(id!);
       if (!mounted || generation != _generation) return;
       final encoded = MemoryImage(bytes);
       setState(
         () => _image = widget.original
             ? encoded
-            : ResizeImage(encoded, width: 240),
+            : ResizeImage(encoded, width: 512),
       );
     } catch (_) {
       // This state displays an unavailable tile or an explicit retry in detail.
@@ -507,7 +523,7 @@ class _VaultImageState extends State<_VaultImage> with WidgetsBindingObserver {
     if (_image case final image?) {
       return Image(
         image: image,
-        fit: widget.original ? BoxFit.contain : BoxFit.cover,
+        fit: widget.original || widget.ghost ? BoxFit.contain : BoxFit.cover,
         semanticLabel: widget.original
             ? context.words.showcaseOriginalFile
             : null,
@@ -527,6 +543,18 @@ class _VaultImageState extends State<_VaultImage> with WidgetsBindingObserver {
               ),
       );
     }
-    return const Center(child: Icon(Icons.image_outlined));
+    if (widget.ghost) return const SizedBox.shrink();
+    return Center(
+      child: _loading
+          ? Semantics(
+              label: context.words.labLibraryLoading,
+              child: const Icon(Icons.image_outlined),
+            )
+          : IconButton(
+              tooltip: context.words.showcasePhotoUnavailable,
+              onPressed: _load,
+              icon: const Icon(Icons.broken_image_outlined),
+            ),
+    );
   }
 }

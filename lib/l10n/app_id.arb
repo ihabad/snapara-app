@@ -221,5 +221,12 @@
   "labNoMatchesBody": "Coba tanggal atau pose lain.",
   "labReadingOriginal": "Membuka foto asli",
   "labPreparingCapture": "Menyiapkan foto",
-  "labLibraryPaused": "Galeri foto dijeda"
+  "labLibraryPaused": "Galeri foto dijeda",
+  "nativePermissionBody": "Izinkan akses kamera untuk membingkai foto di pratinjau emulator ini.",
+  "nativeSettingsBody": "Aktifkan akses kamera di Pengaturan, lalu kembali ke Snapara.",
+  "nativeOpenSettings": "Buka Pengaturan",
+  "nativePickerHint": "Pilih foto uji yang disetujui dari emulator ini. Foto asli tetap di galeri terenkripsi.",
+  "nativeViewLibrary": "Lihat galeri",
+  "nativeImportStopped": "Impor dihentikan",
+  "nativeSavedNotice": "Foto yang tersimpan ada di galeri."
 }

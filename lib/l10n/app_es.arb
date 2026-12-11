@@ -221,5 +221,12 @@
   "labNoMatchesBody": "Prueba con otra fecha o pose.",
   "labReadingOriginal": "Abriendo el original",
   "labPreparingCapture": "Preparando la foto",
-  "labLibraryPaused": "Fototeca en pausa"
+  "labLibraryPaused": "Fototeca en pausa",
+  "nativePermissionBody": "Permite el acceso a la cámara para encuadrar una foto en esta vista del emulador.",
+  "nativeSettingsBody": "Activa el acceso a la cámara en Ajustes y vuelve a Snapara.",
+  "nativeOpenSettings": "Abrir Ajustes",
+  "nativePickerHint": "Elige las fotos de prueba autorizadas del emulador. Los originales seleccionados se guardan en su fototeca cifrada.",
+  "nativeViewLibrary": "Ver fototeca",
+  "nativeImportStopped": "Importación detenida",
+  "nativeSavedNotice": "Las fotos guardadas están en la fototeca."
 }

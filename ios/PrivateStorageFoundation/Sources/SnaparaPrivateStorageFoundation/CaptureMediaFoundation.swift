@@ -26,12 +26,15 @@ enum CaptureThumbnailError: Error {
 /// A separate derivative. The source Data is immutable and the API neither
 /// opens the photo library nor persists bytes.
 struct CaptureThumbnail {
+    private static let supported = [UTType.jpeg.identifier, UTType.png.identifier, UTType.heic.identifier]
+
     static func jpeg(from original: Data) throws -> Data {
         guard !original.isEmpty, original.count <= 2 * 1024 * 1024,
               let source = CGImageSourceCreateWithData(original as CFData, [
                 kCGImageSourceShouldCache: false
               ] as CFDictionary),
-              CGImageSourceGetType(source) as String? == UTType.jpeg.identifier,
+              let type = CGImageSourceGetType(source) as String?,
+              supported.contains(type),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let width = (properties[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue,
               let height = (properties[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue,
@@ -40,7 +43,7 @@ struct CaptureThumbnail {
               let derivative = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
                 kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: 240
+                kCGImageSourceThumbnailMaxPixelSize: 512
               ] as CFDictionary) else {
             throw CaptureThumbnailError.invalidInput
         }

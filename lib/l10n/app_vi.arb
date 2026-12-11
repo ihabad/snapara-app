@@ -221,5 +221,12 @@
   "labNoMatchesBody": "Thử ngày hoặc tư thế khác.",
   "labReadingOriginal": "Đang mở ảnh gốc",
   "labPreparingCapture": "Đang chuẩn bị ảnh",
-  "labLibraryPaused": "Thư viện ảnh đã tạm dừng"
+  "labLibraryPaused": "Thư viện ảnh đã tạm dừng",
+  "nativePermissionBody": "Cho phép dùng máy ảnh để căn khung trong bản xem trước trên trình mô phỏng.",
+  "nativeSettingsBody": "Bật quyền máy ảnh trong Cài đặt, rồi quay lại Snapara.",
+  "nativeOpenSettings": "Mở Cài đặt",
+  "nativePickerHint": "Chọn ảnh thử nghiệm đã được duyệt từ trình mô phỏng này. Ảnh gốc được lưu trong thư viện mã hóa.",
+  "nativeViewLibrary": "Xem thư viện",
+  "nativeImportStopped": "Đã dừng nhập",
+  "nativeSavedNotice": "Các ảnh đã lưu nằm trong thư viện."
 }

@@ -8,8 +8,10 @@ plugins {
 val localFirebase = providers.environmentVariable("SNAPARA_LOCAL_FIREBASE").orNull == "true"
 val localStorage = providers.environmentVariable("SNAPARA_LOCAL_STORAGE").orNull == "true"
 val isolatedFixture = providers.environmentVariable("SNAPARA_ISOLATED_STORAGE_FIXTURE").orNull == "true"
+val nativeMedia = providers.environmentVariable("SNAPARA_NATIVE_MEDIA").orNull == "true"
 require(!localStorage || localFirebase) { "The storage probe requires the local Android flavor." }
 require(!isolatedFixture || localStorage) { "The isolated fixture requires the local storage probe." }
+require(!nativeMedia || (localStorage && !isolatedFixture)) { "Native media requires the emulator storage flavor." }
 
 if (!isolatedFixture) {
     apply(plugin = "com.google.gms.google-services")
@@ -60,6 +62,9 @@ android {
     }
     if (isolatedFixture) {
         sourceSets.maybeCreate("localDebug").manifest.srcFile("src/isolatedStorageFixture/AndroidManifest.xml")
+    }
+    if (nativeMedia) {
+        sourceSets.maybeCreate("localDebug").manifest.srcFile("src/nativeMedia/AndroidManifest.xml")
     }
 
     buildTypes {

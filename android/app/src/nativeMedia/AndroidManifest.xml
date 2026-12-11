@@ -1,0 +1,8 @@
+
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <application>
+        <meta-data android:name="app.snapara.emulator_native_media" android:value="true" />
+    </application>
+</manifest>
