@@ -8,9 +8,11 @@ import '../../../core/widgets/snapara_media.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../journeys/presentation/journey_controller.dart';
 import '../../workspace/presentation/localized_domain_labels.dart';
+import '../domain/capture_media.dart';
 import '../presentation/production_capture_controller.dart';
+import 'production_camera_page.dart';
 
-class CaptureTabView extends StatelessWidget {
+class CaptureTabView extends StatefulWidget {
   const CaptureTabView({
     required this.journeys,
     required this.capture,
@@ -21,54 +23,132 @@ class CaptureTabView extends StatelessWidget {
   final ProductionCaptureController capture;
 
   @override
+  State<CaptureTabView> createState() => _CaptureTabViewState();
+}
+
+class _CaptureTabViewState extends State<CaptureTabView> {
+  CapturePose _pose = CapturePose.front;
+  int _timerSeconds = 0;
+
+  @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context).toLanguageTag();
 
     return ListenableBuilder(
-      listenable: Listenable.merge([journeys, capture]),
+      listenable: Listenable.merge([widget.journeys, widget.capture]),
       builder: (context, _) {
-        final activeJourney = journeys.activeJourney;
+        final activeJourney = widget.journeys.activeJourney;
         if (activeJourney == null) {
-          return SnaparaState(
-            kind: SnaparaStateKind.empty,
-            title: s.startFirstJourneyTitle,
-            message: s.startFirstJourneyBody,
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SnaparaHeading(s.showcaseCamera, page: true),
+              const SizedBox(height: SnaparaSpace.lg),
+              SnaparaState(
+                kind: SnaparaStateKind.empty,
+                title: s.startFirstJourneyTitle,
+                message: s.startFirstJourneyBody,
+              ),
+            ],
           );
         }
 
-        final recent = capture.captures.take(4).toList(growable: false);
-        final trashCount = capture.trashed.length;
+        final recent = widget.capture.captures.take(4).toList(growable: false);
+        final trashCount = widget.capture.trashed.length;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SnaparaSurface(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(activeJourney.title, style: context.sectionTitle),
-                  const SizedBox(height: SnaparaSpace.xs),
-                  Text(s.captureReadyBody, style: context.secondaryText),
-                  const SizedBox(height: SnaparaSpace.lg),
-                  Wrap(
-                    spacing: SnaparaSpace.sm,
-                    runSpacing: SnaparaSpace.sm,
-                    children: [
-                      SnaparaAction(
-                        label: s.labOpen,
-                        icon: Icons.camera_alt_outlined,
-                        onPressed: () => context.push('/capture/camera'),
-                      ),
-                      SnaparaAction(
-                        label: s.labMagic,
-                        icon: Icons.photo_library_outlined,
-                        kind: SnaparaActionStyle.secondary,
-                        onPressed: () => context.push('/capture/import'),
-                      ),
-                    ],
+            Wrap(
+              spacing: SnaparaSpace.sm,
+              runSpacing: SnaparaSpace.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              alignment: WrapAlignment.spaceBetween,
+              children: [
+                SnaparaHeading(s.showcaseCapture, page: true),
+                Wrap(
+                  spacing: SnaparaSpace.xs,
+                  runSpacing: SnaparaSpace.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    const CaptureEncryptedPill(),
+                    CaptureArchivePill(
+                      onTap: () => context.push('/capture/archive'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: SnaparaSpace.md),
+            CapturePoseSegmentedBar(
+              selected: _pose,
+              onSelected: (next) => setState(() => _pose = next),
+            ),
+            const SizedBox(height: SnaparaSpace.md),
+            CaptureTimerSegmentedBar(
+              seconds: _timerSeconds,
+              onSelected: (sec) => setState(() => _timerSeconds = sec),
+            ),
+            const SizedBox(height: SnaparaSpace.md),
+            Wrap(
+              alignment: WrapAlignment.spaceEvenly,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: SnaparaSpace.sm,
+              runSpacing: SnaparaSpace.sm,
+              children: [
+                SnaparaAction(
+                  label: s.labMagic,
+                  icon: Icons.photo_library_outlined,
+                  kind: SnaparaActionStyle.secondary,
+                  outlined: true,
+                  onPressed: () => context.push('/capture/import'),
+                ),
+                SnaparaAction(
+                  label: s.labOpen,
+                  icon: Icons.camera_alt_outlined,
+                  onPressed: () => context.push(
+                    '/capture/camera?pose=${_pose.name}&timer=$_timerSeconds',
                   ),
-                ],
+                ),
+              ],
+            ),
+            const SizedBox(height: SnaparaSpace.md),
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 220),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: context.palette.surfaceContainerLowest,
+                    borderRadius: SnaparaShape.surface,
+                    border: Border.all(
+                      color: context.palette.outlineVariant.withValues(
+                        alpha: 0.65,
+                      ),
+                    ),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: SnaparaShape.surface,
+                    child: AspectRatio(
+                      aspectRatio: 3 / 4,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          CustomPaint(
+                            painter: CaptureFramingGuidePainter(
+                              context.palette.onSurface,
+                            ),
+                          ),
+                          const PositionedDirectional(
+                            top: 10,
+                            end: 10,
+                            child: CaptureEncryptedPill(onDarkFrame: true),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: SnaparaSpace.xl),
@@ -98,7 +178,7 @@ class CaptureTabView extends StatelessWidget {
                               aspectRatio: .75,
                               child: VaultPhotoThumbnail(
                                 capture: photo,
-                                controller: capture,
+                                controller: widget.capture,
                                 semanticLabel:
                                     '${DomainLabels.capturePose(s, photo.pose)}, ${DateFormat.MMMd(locale).format(photo.takenAt.toLocal())}',
                               ),

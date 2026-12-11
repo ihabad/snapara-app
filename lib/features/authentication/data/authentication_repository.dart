@@ -6,7 +6,7 @@ abstract interface class AuthenticationRepository {
 
   Future<bool> checkEmailVerification(String uid);
   Future<void> signIn(String email, String password);
-  Future<void> register(String email, String password);
+  Future<void> register(String email, String password, {String? displayName});
   Future<void> signInWithGoogle() =>
       Future.error(const AuthFailure(AuthFailureReason.providerUnavailable));
   Future<void> signInWithApple() =>

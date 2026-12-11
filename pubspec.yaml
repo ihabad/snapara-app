@@ -68,12 +68,9 @@ flutter:
   # the material Icons class.
   uses-material-design: true
   assets:
-    - path: assets/brand/snapara-symbol-white.png
-      flavors: [local]
-    - path: assets/showcase/providers/apple-white.png
-      flavors: [local]
-    - path: assets/showcase/providers/google-g.png
-      flavors: [local]
+    - assets/brand/snapara-symbol-white.png
+    - assets/showcase/providers/apple-white.png
+    - assets/showcase/providers/google-g.png
     - path: assets/showcase/fixture-1.jpg
       flavors: [local]
     - path: assets/showcase/fixture-2.jpg

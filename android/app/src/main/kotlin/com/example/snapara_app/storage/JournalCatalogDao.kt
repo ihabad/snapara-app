@@ -2,9 +2,11 @@ package com.example.snapara_app.storage
 
 import android.database.Cursor
 import net.zetetic.database.sqlcipher.SQLiteDatabase
+import org.json.JSONArray
+import org.json.JSONObject
 
 internal object JournalCatalogDao {
-    private val goalTypes = setOf("fitness", "wellness", "recovery", "custom")
+    private val goalTypes = setOf("strength", "endurance", "wellness", "fitness", "recovery", "custom")
     private val mealSlots = setOf("breakfast", "lunch", "dinner", "snack", "other")
     private val activityTypes = setOf("walk", "run", "strength", "mobility", "cycling", "other")
     private val standardMetrics = setOf(
@@ -1003,5 +1005,539 @@ internal object JournalCatalogDao {
             deletedFiles.addAll(collectAndDeleteMediaTree(db, id))
         }
         return deletedFiles
+    }
+
+    // -------------------------------------------------------------------------
+    // Studio Projects, Profile Settings, Range Queries & Snapshots (Slice 3D)
+    // -------------------------------------------------------------------------
+
+    private val projectKinds = setOf("automovie", "lifemovie", "report", "share_card")
+    private val projectStatuses = setOf("draft", "rendering", "ready", "interrupted")
+
+    fun listStudioProjects(db: SQLiteDatabase, journeyId: String): List<Map<String, Any?>> {
+        val cleanJourney = requireJourneyExists(db, journeyId)
+        return db.rawQuery(
+            "SELECT id,journey_id,kind,title,config_json,status,created_at,updated_at " +
+                "FROM saved_studio_projects WHERE journey_id=? ORDER BY updated_at DESC",
+            arrayOf(cleanJourney),
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        mapOf(
+                            "id" to cursor.getString(0),
+                            "journeyId" to cursor.getString(1),
+                            "kind" to cursor.getString(2),
+                            "title" to cursor.getString(3),
+                            "configJson" to cursor.getString(4),
+                            "status" to cursor.getString(5),
+                            "createdAt" to cursor.getLong(6),
+                            "updatedAt" to cursor.getLong(7),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun upsertStudioProject(
+        db: SQLiteDatabase,
+        id: String?,
+        journeyId: String,
+        kind: String,
+        title: String,
+        configJson: String,
+        status: String,
+    ): Map<String, Any?> {
+        val cleanJourney = requireJourneyExists(db, journeyId)
+        if (kind !in projectKinds || status !in projectStatuses) fail("invalidMedia")
+        val cleanTitle = cleanText(title, 80)
+        if (configJson.isBlank() || configJson.length > 32_768) fail("invalidMedia")
+        val projectId = id?.let(::requireOpaque) ?: newOpaqueId()
+        val now = System.currentTimeMillis()
+        MediaCatalog.transaction(db) {
+            val existingCreatedAt = db.rawQuery(
+                "SELECT created_at FROM saved_studio_projects WHERE id=? LIMIT 1",
+                arrayOf(projectId),
+            ).use { if (it.moveToFirst()) it.getLong(0) else null }
+            val createdAt = existingCreatedAt ?: now
+            db.execSQL(
+                "INSERT OR REPLACE INTO saved_studio_projects(id,journey_id,kind,title,config_json,status,created_at,updated_at) " +
+                    "VALUES(?,?,?,?,?,?,?,?)",
+                arrayOf<Any?>(projectId, cleanJourney, kind, cleanTitle, configJson, status, createdAt, now),
+            )
+        }
+        return listStudioProjects(db, cleanJourney).first { it["id"] == projectId }
+    }
+
+    fun deleteStudioProject(db: SQLiteDatabase, id: String) {
+        val cleanId = requireOpaque(id)
+        db.execSQL("DELETE FROM saved_studio_projects WHERE id=?", arrayOf(cleanId))
+    }
+
+    fun readVaultProfileSettings(db: SQLiteDatabase): Map<String, Any?> {
+        return db.rawQuery(
+            "SELECT height_mm, show_bmi, updated_at FROM vault_profile_settings WHERE id=1 LIMIT 1",
+            null,
+        ).use { cursor ->
+            if (cursor.moveToFirst()) {
+                mapOf(
+                    "heightMillimeters" to if (cursor.isNull(0)) null else cursor.getInt(0),
+                    "showBmi" to (cursor.getInt(1) == 1),
+                    "updatedAt" to cursor.getLong(2),
+                )
+            } else {
+                mapOf(
+                    "heightMillimeters" to null,
+                    "showBmi" to false,
+                    "updatedAt" to 0L,
+                )
+            }
+        }
+    }
+
+    fun upsertVaultProfileSettings(
+        db: SQLiteDatabase,
+        heightMillimeters: Int?,
+        showBmi: Boolean,
+    ): Map<String, Any?> {
+        if (heightMillimeters != null && heightMillimeters !in 1000..2500) fail("invalidMedia")
+        val now = System.currentTimeMillis()
+        MediaCatalog.transaction(db) {
+            db.execSQL(
+                "INSERT OR REPLACE INTO vault_profile_settings(id,height_mm,show_bmi,updated_at) VALUES(1,?,?,?)",
+                arrayOf<Any?>(heightMillimeters, if (showBmi) 1 else 0, now),
+            )
+        }
+        return readVaultProfileSettings(db)
+    }
+
+    fun queryStudioRangeSummary(
+        db: SQLiteDatabase,
+        journeyId: String,
+        startMs: Long,
+        endMs: Long,
+        pose: String?,
+        includeWeight: Boolean,
+    ): Map<String, Any?> {
+        val cleanJourney = requireJourneyExists(db, journeyId)
+        val cleanStart = requireTimestamp(startMs)
+        val cleanEnd = requireTimestamp(endMs)
+        if (cleanEnd < cleanStart) fail("invalidMedia")
+        if (pose != null && pose !in setOf("front", "left", "right", "back")) fail("invalidMedia")
+
+        val journey = getJourney(db, cleanJourney) ?: fail("missing")
+        val poseSql = if (pose == null) "" else " AND c.pose=?"
+        val photoArgs = if (pose == null) {
+            arrayOf(cleanJourney, cleanStart.toString(), cleanEnd.toString())
+        } else {
+            arrayOf(cleanJourney, cleanStart.toString(), cleanEnd.toString(), pose)
+        }
+        val photos = db.rawQuery(
+            "SELECT m.id,m.size,m.digest,c.taken_at,c.pose,c.orientation," +
+                "(SELECT child.id FROM media child WHERE child.parent=m.id AND child.pending=0 ORDER BY child.id LIMIT 1) " +
+                "FROM capture_details c JOIN media m ON m.id=c.original " +
+                "WHERE m.pending=0 AND c.journey=? AND c.taken_at BETWEEN ? AND ?$poseSql " +
+                "AND NOT EXISTS (SELECT 1 FROM recently_deleted rd WHERE rd.media_id=m.id) " +
+                "ORDER BY c.taken_at ASC, m.id ASC",
+            photoArgs,
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        mapOf(
+                            "id" to cursor.getString(0),
+                            "byteCount" to cursor.getInt(1),
+                            "sha256" to cursor.getString(2),
+                            "journey" to cleanJourney,
+                            "takenAt" to cursor.getLong(3),
+                            "pose" to cursor.getString(4),
+                            "orientation" to cursor.getInt(5),
+                            "thumbnail" to if (cursor.isNull(6)) null else cursor.getString(6),
+                        ),
+                    )
+                }
+            }
+        }
+
+        val activeDays = db.rawQuery(
+            "SELECT COUNT(DISTINCT strftime('%Y-%m-%d', occurred_at / 1000, 'unixepoch')) " +
+                "FROM timeline_events WHERE journey_id=? AND occurred_at BETWEEN ? AND ? " +
+                "AND (media_id IS NULL OR NOT EXISTS (SELECT 1 FROM recently_deleted rd WHERE rd.media_id=media_id))",
+            arrayOf(cleanJourney, cleanStart.toString(), cleanEnd.toString()),
+        ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+
+        val weights = if (!includeWeight) {
+            emptyList()
+        } else {
+            listWeightRecords(db, cleanJourney, cleanStart, cleanEnd)
+        }
+        val measurements = listMeasurementRecords(db, cleanJourney, null, cleanStart, cleanEnd)
+        val nutritionCount = db.rawQuery(
+            "SELECT COUNT(*) FROM nutrition_entries WHERE journey_id=? AND logged_at BETWEEN ? AND ?",
+            arrayOf(cleanJourney, cleanStart.toString(), cleanEnd.toString()),
+        ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+        val sleepCount = db.rawQuery(
+            "SELECT COUNT(*) FROM sleep_entries WHERE journey_id=? AND sleep_date BETWEEN ? AND ?",
+            arrayOf(cleanJourney, cleanStart.toString(), cleanEnd.toString()),
+        ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+        val activityCount = db.rawQuery(
+            "SELECT COUNT(*) FROM activity_entries WHERE journey_id=? AND logged_at BETWEEN ? AND ?",
+            arrayOf(cleanJourney, cleanStart.toString(), cleanEnd.toString()),
+        ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+        val habitCompletedCount = db.rawQuery(
+            "SELECT COALESCE(SUM(hl.completed_count), 0) FROM habit_logs hl " +
+                "JOIN habit_definitions hd ON hd.id=hl.habit_id " +
+                "WHERE hd.journey_id=? AND hl.logged_date BETWEEN ? AND ?",
+            arrayOf(cleanJourney, cleanStart.toString(), cleanEnd.toString()),
+        ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+
+        val profile = readVaultProfileSettings(db)
+        return mapOf(
+            "journey" to journey,
+            "photos" to photos,
+            "activeDays" to activeDays,
+            "weights" to weights,
+            "measurements" to measurements,
+            "nutritionCount" to nutritionCount,
+            "sleepCount" to sleepCount,
+            "activityCount" to activityCount,
+            "habitCompletedCount" to habitCompletedCount,
+            "profileSettings" to profile,
+        )
+    }
+
+    fun listActiveExportOriginals(db: SQLiteDatabase, journeyId: String?): List<Map<String, Any?>> {
+        val scope = if (journeyId == null) "" else " AND c.journey=?"
+        val args = if (journeyId == null) emptyArray() else arrayOf(requireJourneyExists(db, journeyId))
+        return db.rawQuery(
+            "SELECT m.id,m.size,m.digest,c.journey,c.taken_at,c.pose " +
+                "FROM capture_details c JOIN media m ON m.id=c.original " +
+                "WHERE m.pending=0$scope " +
+                "AND NOT EXISTS (SELECT 1 FROM recently_deleted rd WHERE rd.media_id=m.id) " +
+                "ORDER BY c.taken_at ASC, m.id ASC",
+            args,
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        mapOf(
+                            "id" to cursor.getString(0),
+                            "byteCount" to cursor.getInt(1),
+                            "sha256" to cursor.getString(2),
+                            "journey" to cursor.getString(3),
+                            "takenAt" to cursor.getLong(4),
+                            "pose" to cursor.getString(5),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun exportCatalogSnapshotJson(db: SQLiteDatabase, excludeDeleted: Boolean = true): JSONObject {
+        val trashedIds = if (excludeDeleted) {
+            db.rawQuery("SELECT media_id FROM recently_deleted", null).use { c ->
+                buildSet { while (c.moveToNext()) add(c.getString(0)) }
+            }
+        } else {
+            emptySet()
+        }
+
+        fun rowsToJson(sql: String, args: Array<String> = emptyArray(), filter: ((Map<String, Any?>) -> Boolean)? = null): JSONArray {
+            val arr = JSONArray()
+            db.rawQuery(sql, args).use { cursor ->
+                while (cursor.moveToNext()) {
+                    val rowMap = mutableMapOf<String, Any?>()
+                    val obj = JSONObject()
+                    for (i in 0 until cursor.columnCount) {
+                        val name = cursor.getColumnName(i)
+                        val value: Any? = when (cursor.getType(i)) {
+                            Cursor.FIELD_TYPE_NULL -> null
+                            Cursor.FIELD_TYPE_INTEGER -> cursor.getLong(i)
+                            Cursor.FIELD_TYPE_FLOAT -> cursor.getDouble(i)
+                            Cursor.FIELD_TYPE_STRING -> cursor.getString(i)
+                            else -> null
+                        }
+                        rowMap[name] = value
+                        obj.put(name, value ?: JSONObject.NULL)
+                    }
+                    if (filter == null || filter(rowMap)) {
+                        arr.put(obj)
+                    }
+                }
+            }
+            return arr
+        }
+
+        val root = JSONObject()
+        root.put("schemaVersion", MediaCatalog.version)
+        root.put("media", rowsToJson("SELECT id,size,digest,parent,pending FROM media WHERE pending=0") { row ->
+            val id = row["id"] as? String
+            val parent = row["parent"] as? String
+            id !in trashedIds && parent !in trashedIds
+        })
+        root.put("capture_details", rowsToJson("SELECT original,journey,taken_at,pose,orientation,exif_date FROM capture_details") { row ->
+            (row["original"] as? String) !in trashedIds
+        })
+        root.put("photo_derivatives", rowsToJson("SELECT id,original_id,kind,width,height,created_at FROM photo_derivatives") { row ->
+            (row["original_id"] as? String) !in trashedIds && (row["id"] as? String) !in trashedIds
+        })
+        root.put("journeys", rowsToJson("SELECT id,title,goal_type,started_at,duration_days,created_at,updated_at,archived FROM journeys"))
+        root.put("timeline_events", rowsToJson("SELECT id,journey_id,event_type,occurred_at,media_id,reference_id,summary,created_at FROM timeline_events") { row ->
+            val mediaId = row["media_id"] as? String
+            mediaId == null || mediaId !in trashedIds
+        })
+        root.put("weight_records", rowsToJson("SELECT id,journey_id,recorded_at,weight_grams,note FROM weight_records"))
+        root.put("measurement_records", rowsToJson("SELECT id,journey_id,recorded_at,metric,value_millimeters,note FROM measurement_records"))
+        root.put("nutrition_entries", rowsToJson("SELECT id,journey_id,logged_at,meal_slot,calories,protein_tenths_g,note FROM nutrition_entries"))
+        root.put("sleep_entries", rowsToJson("SELECT id,journey_id,sleep_date,duration_minutes,quality,note FROM sleep_entries"))
+        root.put("activity_entries", rowsToJson("SELECT id,journey_id,logged_at,activity_type,duration_minutes,calories,note FROM activity_entries"))
+        root.put("habit_definitions", rowsToJson("SELECT id,journey_id,title,target_per_day,archived,created_at FROM habit_definitions"))
+        root.put("habit_logs", rowsToJson("SELECT id,habit_id,logged_date,completed_count,created_at FROM habit_logs"))
+        root.put("saved_studio_projects", rowsToJson("SELECT id,journey_id,kind,title,config_json,status,created_at,updated_at FROM saved_studio_projects"))
+        root.put("vault_profile_settings", rowsToJson("SELECT id,height_mm,show_bmi,updated_at FROM vault_profile_settings"))
+        return root
+    }
+
+    fun restoreCatalogSnapshotJson(db: SQLiteDatabase, root: JSONObject) {
+        fun optNullableLong(obj: JSONObject, key: String): Long? =
+            if (obj.isNull(key)) null else obj.getLong(key)
+
+        fun optNullableInt(obj: JSONObject, key: String): Int? =
+            if (obj.isNull(key)) null else obj.getInt(key)
+
+        fun optNullableString(obj: JSONObject, key: String): String? =
+            if (obj.isNull(key)) null else obj.getString(key)
+
+        val version = root.optInt("schemaVersion", 0)
+        if (version !in 1..MediaCatalog.version) fail("invalidMedia")
+
+        MediaCatalog.transaction(db) {
+            val journeys = root.optJSONArray("journeys") ?: JSONArray()
+            for (i in 0 until journeys.length()) {
+                val r = journeys.getJSONObject(i)
+                db.execSQL(
+                    "INSERT INTO journeys(id,title,goal_type,started_at,duration_days,created_at,updated_at,archived) VALUES(?,?,?,?,?,?,?,?)",
+                    arrayOf<Any?>(
+                        requireOpaque(r.getString("id")),
+                        r.getString("title"),
+                        r.getString("goal_type"),
+                        r.getLong("started_at"),
+                        optNullableInt(r, "duration_days"),
+                        r.getLong("created_at"),
+                        r.getLong("updated_at"),
+                        r.getInt("archived"),
+                    ),
+                )
+            }
+
+            val media = root.optJSONArray("media") ?: JSONArray()
+            for (i in 0 until media.length()) {
+                val r = media.getJSONObject(i)
+                db.execSQL(
+                    "INSERT INTO media(id,size,digest,parent,pending) VALUES(?,?,?,?,0)",
+                    arrayOf<Any?>(
+                        requireOpaque(r.getString("id")),
+                        r.getInt("size"),
+                        r.getString("digest"),
+                        optNullableString(r, "parent")?.let(::requireOpaque),
+                    ),
+                )
+            }
+
+            val captures = root.optJSONArray("capture_details") ?: JSONArray()
+            for (i in 0 until captures.length()) {
+                val r = captures.getJSONObject(i)
+                db.execSQL(
+                    "INSERT INTO capture_details(original,journey,taken_at,pose,orientation,exif_date) VALUES(?,?,?,?,?,?)",
+                    arrayOf<Any?>(
+                        requireOpaque(r.getString("original")),
+                        requireOpaque(r.getString("journey")),
+                        r.getLong("taken_at"),
+                        r.getString("pose"),
+                        r.getInt("orientation"),
+                        optNullableString(r, "exif_date"),
+                    ),
+                )
+            }
+
+            val derivatives = root.optJSONArray("photo_derivatives") ?: JSONArray()
+            for (i in 0 until derivatives.length()) {
+                val r = derivatives.getJSONObject(i)
+                db.execSQL(
+                    "INSERT INTO photo_derivatives(id,original_id,kind,width,height,created_at) VALUES(?,?,?,?,?,?)",
+                    arrayOf<Any?>(
+                        requireOpaque(r.getString("id")),
+                        requireOpaque(r.getString("original_id")),
+                        r.getString("kind"),
+                        r.getInt("width"),
+                        r.getInt("height"),
+                        r.getLong("created_at"),
+                    ),
+                )
+            }
+
+            val events = root.optJSONArray("timeline_events") ?: JSONArray()
+            for (i in 0 until events.length()) {
+                val r = events.getJSONObject(i)
+                db.execSQL(
+                    "INSERT INTO timeline_events(id,journey_id,event_type,occurred_at,media_id,reference_id,summary,created_at) VALUES(?,?,?,?,?,?,?,?)",
+                    arrayOf<Any?>(
+                        requireOpaque(r.getString("id")),
+                        requireOpaque(r.getString("journey_id")),
+                        r.getString("event_type"),
+                        r.getLong("occurred_at"),
+                        optNullableString(r, "media_id")?.let(::requireOpaque),
+                        optNullableString(r, "reference_id"),
+                        optNullableString(r, "summary"),
+                        r.getLong("created_at"),
+                    ),
+                )
+            }
+
+            val weights = root.optJSONArray("weight_records") ?: JSONArray()
+            for (i in 0 until weights.length()) {
+                val r = weights.getJSONObject(i)
+                db.execSQL(
+                    "INSERT INTO weight_records(id,journey_id,recorded_at,weight_grams,note) VALUES(?,?,?,?,?)",
+                    arrayOf<Any?>(
+                        requireOpaque(r.getString("id")),
+                        requireOpaque(r.getString("journey_id")),
+                        r.getLong("recorded_at"),
+                        r.getInt("weight_grams"),
+                        optNullableString(r, "note"),
+                    ),
+                )
+            }
+
+            val measurements = root.optJSONArray("measurement_records") ?: JSONArray()
+            for (i in 0 until measurements.length()) {
+                val r = measurements.getJSONObject(i)
+                db.execSQL(
+                    "INSERT INTO measurement_records(id,journey_id,recorded_at,metric,value_millimeters,note) VALUES(?,?,?,?,?,?)",
+                    arrayOf<Any?>(
+                        requireOpaque(r.getString("id")),
+                        requireOpaque(r.getString("journey_id")),
+                        r.getLong("recorded_at"),
+                        r.getString("metric"),
+                        r.getInt("value_millimeters"),
+                        optNullableString(r, "note"),
+                    ),
+                )
+            }
+
+            val nutrition = root.optJSONArray("nutrition_entries") ?: JSONArray()
+            for (i in 0 until nutrition.length()) {
+                val r = nutrition.getJSONObject(i)
+                db.execSQL(
+                    "INSERT INTO nutrition_entries(id,journey_id,logged_at,meal_slot,calories,protein_tenths_g,note) VALUES(?,?,?,?,?,?,?)",
+                    arrayOf<Any?>(
+                        requireOpaque(r.getString("id")),
+                        requireOpaque(r.getString("journey_id")),
+                        r.getLong("logged_at"),
+                        r.getString("meal_slot"),
+                        optNullableInt(r, "calories"),
+                        optNullableInt(r, "protein_tenths_g"),
+                        optNullableString(r, "note"),
+                    ),
+                )
+            }
+
+            val sleep = root.optJSONArray("sleep_entries") ?: JSONArray()
+            for (i in 0 until sleep.length()) {
+                val r = sleep.getJSONObject(i)
+                db.execSQL(
+                    "INSERT INTO sleep_entries(id,journey_id,sleep_date,duration_minutes,quality,note) VALUES(?,?,?,?,?,?)",
+                    arrayOf<Any?>(
+                        requireOpaque(r.getString("id")),
+                        requireOpaque(r.getString("journey_id")),
+                        r.getLong("sleep_date"),
+                        r.getInt("duration_minutes"),
+                        r.getInt("quality"),
+                        optNullableString(r, "note"),
+                    ),
+                )
+            }
+
+            val activity = root.optJSONArray("activity_entries") ?: JSONArray()
+            for (i in 0 until activity.length()) {
+                val r = activity.getJSONObject(i)
+                db.execSQL(
+                    "INSERT INTO activity_entries(id,journey_id,logged_at,activity_type,duration_minutes,calories,note) VALUES(?,?,?,?,?,?,?)",
+                    arrayOf<Any?>(
+                        requireOpaque(r.getString("id")),
+                        requireOpaque(r.getString("journey_id")),
+                        r.getLong("logged_at"),
+                        r.getString("activity_type"),
+                        r.getInt("duration_minutes"),
+                        optNullableInt(r, "calories"),
+                        optNullableString(r, "note"),
+                    ),
+                )
+            }
+
+            val habitDefs = root.optJSONArray("habit_definitions") ?: JSONArray()
+            for (i in 0 until habitDefs.length()) {
+                val r = habitDefs.getJSONObject(i)
+                db.execSQL(
+                    "INSERT INTO habit_definitions(id,journey_id,title,target_per_day,archived,created_at) VALUES(?,?,?,?,?,?)",
+                    arrayOf<Any?>(
+                        requireOpaque(r.getString("id")),
+                        requireOpaque(r.getString("journey_id")),
+                        r.getString("title"),
+                        r.getInt("target_per_day"),
+                        r.getInt("archived"),
+                        r.getLong("created_at"),
+                    ),
+                )
+            }
+
+            val habitLogs = root.optJSONArray("habit_logs") ?: JSONArray()
+            for (i in 0 until habitLogs.length()) {
+                val r = habitLogs.getJSONObject(i)
+                db.execSQL(
+                    "INSERT INTO habit_logs(id,habit_id,logged_date,completed_count,created_at) VALUES(?,?,?,?,?)",
+                    arrayOf<Any?>(
+                        requireOpaque(r.getString("id")),
+                        requireOpaque(r.getString("habit_id")),
+                        r.getLong("logged_date"),
+                        r.getInt("completed_count"),
+                        r.getLong("created_at"),
+                    ),
+                )
+            }
+
+            val projects = root.optJSONArray("saved_studio_projects") ?: JSONArray()
+            for (i in 0 until projects.length()) {
+                val r = projects.getJSONObject(i)
+                db.execSQL(
+                    "INSERT INTO saved_studio_projects(id,journey_id,kind,title,config_json,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)",
+                    arrayOf<Any?>(
+                        requireOpaque(r.getString("id")),
+                        requireOpaque(r.getString("journey_id")),
+                        r.getString("kind"),
+                        r.getString("title"),
+                        r.getString("config_json"),
+                        r.getString("status"),
+                        r.getLong("created_at"),
+                        r.getLong("updated_at"),
+                    ),
+                )
+            }
+
+            val profile = root.optJSONArray("vault_profile_settings") ?: JSONArray()
+            if (profile.length() > 0) {
+                val r = profile.getJSONObject(0)
+                db.execSQL(
+                    "INSERT OR REPLACE INTO vault_profile_settings(id,height_mm,show_bmi,updated_at) VALUES(1,?,?,?)",
+                    arrayOf<Any?>(
+                        optNullableInt(r, "height_mm"),
+                        r.getInt("show_bmi"),
+                        optNullableLong(r, "updated_at") ?: System.currentTimeMillis(),
+                    ),
+                )
+            }
+        }
     }
 }

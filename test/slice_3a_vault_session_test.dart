@@ -461,7 +461,11 @@ final class _FakeAuthRepo implements AuthenticationRepository {
       checks[uid]?.call() ?? Future.value(true);
 
   @override
-  Future<void> register(String email, String password) async {}
+  Future<void> register(
+    String email,
+    String password, {
+    String? displayName,
+  }) async {}
 
   @override
   Future<void> sendPasswordReset(String email) async {}

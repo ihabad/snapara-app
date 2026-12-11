@@ -23,6 +23,7 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 internal class VaultPlugin(
@@ -118,6 +119,7 @@ internal class VaultHost private constructor(
     private var verifiedForEpoch: VerifiedAuth? = null
     private var biometricActive = false
     private var registered = false
+    private var renderCancelFlag: AtomicBoolean? = null
 
     companion object {
         @Volatile
@@ -246,6 +248,9 @@ internal class VaultHost private constructor(
     private fun close() {
         val prior = active
         active = null
+        renderCancelFlag?.set(true)
+        VaultDocumentUris.clear()
+        StudioExportEngine.clearAllExports(context)
         prior?.let { updateSecureWindowFlag(providers[it.owner]?.invoke(), false) }
         prior?.vault?.close()
     }
@@ -636,6 +641,165 @@ internal class VaultHost private constructor(
                             val dest = File(arg<String>("destinationPath"))
                             session.vault.readOriginalToFile(arg("id"), dest)
                             true
+                        }
+                        "listStudioProjects" -> session.vault.listStudioProjects(arg("journeyId"))
+                        "upsertStudioProject" -> session.vault.upsertStudioProject(
+                            id = call.argument("id"),
+                            journeyId = arg("journeyId"),
+                            kind = arg("kind"),
+                            title = arg("title"),
+                            configJson = arg("configJson"),
+                            status = arg("status"),
+                        )
+                        "deleteStudioProject" -> {
+                            session.vault.deleteStudioProject(arg("id"))
+                            null
+                        }
+                        "readVaultProfileSettings" -> session.vault.readVaultProfileSettings()
+                        "upsertVaultProfileSettings" -> session.vault.upsertVaultProfileSettings(
+                            heightMillimeters = call.argument<Number>("heightMillimeters")?.toInt(),
+                            showBmi = call.argument<Boolean>("showBmi") == true,
+                        )
+                        "queryStudioRangeSummary" -> session.vault.queryStudioRangeSummary(
+                            journeyId = arg("journeyId"),
+                            startMs = arg<Number>("startMs").toLong(),
+                            endMs = arg<Number>("endMs").toLong(),
+                            pose = call.argument("pose"),
+                            includeWeight = call.argument<Boolean>("includeWeight") != false,
+                        )
+                        "storageDiagnostics" -> session.vault.computeStorageDiagnostics(
+                            vaultRoot = root,
+                            shareExportsDir = StudioExportEngine.shareExportsDir(context),
+                        )
+                        "clearExportCache" -> {
+                            StudioExportEngine.clearAllExports(context)
+                            null
+                        }
+                        "deleteExportTicket" -> {
+                            StudioExportEngine.deleteExportTicket(context, arg("ticket"))
+                            null
+                        }
+                        "cancelStudioRender" -> {
+                            renderCancelFlag?.set(true)
+                            null
+                        }
+                        "renderStudioMp4" -> {
+                            @Suppress("UNCHECKED_CAST")
+                            val frames = call.argument<List<Map<String, Any?>>>("frames") ?: fail("invalidMedia")
+                            @Suppress("UNCHECKED_CAST")
+                            val maskRect = (call.argument<List<Number>>("manualMaskRect"))?.map { it.toDouble() }
+                            val flag = AtomicBoolean(false)
+                            renderCancelFlag = flag
+                            try {
+                                StudioExportEngine.renderStudioMp4(
+                                    context = context,
+                                    vault = session.vault,
+                                    frameSpecs = frames,
+                                    title = arg("title"),
+                                    style = arg("style"),
+                                    aspectRatio = arg("aspectRatio"),
+                                    frameDurationMs = arg<Number>("frameDurationMs").toInt(),
+                                    watermark = call.argument<Boolean>("watermark") != false,
+                                    facePrivacyMode = call.argument<String>("facePrivacyMode") ?: "none",
+                                    manualMaskRect = maskRect,
+                                    cancelled = flag,
+                                )
+                            } finally {
+                                if (renderCancelFlag === flag) renderCancelFlag = null
+                            }
+                        }
+                        "generatePdfReport" -> {
+                            @Suppress("UNCHECKED_CAST")
+                            val lines = call.argument<List<String>>("detailLines") ?: emptyList()
+                            val maskRect = call.argument<List<Number>>("manualMaskRect")?.map { it.toDouble() }
+                            StudioExportEngine.generatePdfReport(
+                                context = context,
+                                vault = session.vault,
+                                title = arg("title"),
+                                rangeLabel = arg("rangeLabel"),
+                                statsSummary = arg("statsSummary"),
+                                disclaimer = arg("disclaimer"),
+                                beforePhotoId = call.argument("beforePhotoId"),
+                                afterPhotoId = call.argument("afterPhotoId"),
+                                beforeCaption = call.argument<String>("beforeCaption") ?: "",
+                                afterCaption = call.argument<String>("afterCaption") ?: "",
+                                detailLines = lines,
+                                watermark = call.argument<Boolean>("watermark") != false,
+                                facePrivacyMode = call.argument<String>("facePrivacyMode") ?: "none",
+                                manualMaskRect = maskRect,
+                            )
+                        }
+                        "generateShareCard" -> {
+                            val maskRect = call.argument<List<Number>>("manualMaskRect")?.map { it.toDouble() }
+                            StudioExportEngine.generateShareCardPng(
+                                context = context,
+                                vault = session.vault,
+                                title = arg("title"),
+                                beforePhotoId = arg("beforePhotoId"),
+                                afterPhotoId = arg("afterPhotoId"),
+                                beforeLabel = arg<String>("beforeLabel") ?: "",
+                                afterLabel = arg<String>("afterLabel") ?: "",
+                                summaryLine = call.argument("summaryLine"),
+                                watermark = call.argument<Boolean>("watermark") != false,
+                                facePrivacyMode = call.argument<String>("facePrivacyMode") ?: "none",
+                                manualMaskRect = maskRect,
+                            )
+                        }
+                        "createEncryptedBackup" -> {
+                            val uriToken = arg<String>("uriToken")
+                            val uri = VaultDocumentUris.consumeOutput(uriToken) ?: fail("missing")
+                            session.vault.createEncryptedBackup(
+                                context = context,
+                                password = arg("password"),
+                                enableRecoveryKey = call.argument<Boolean>("enableRecoveryKey") != false,
+                                outputUri = uri,
+                            )
+                        }
+                        "restoreEncryptedBackup" -> {
+                            val uriToken = arg<String>("uriToken")
+                            val uri = VaultDocumentUris.consumeInput(uriToken) ?: fail("missing")
+                            val secret = arg<String>("secret")
+                            val usingRecoveryKey = call.argument<Boolean>("usingRecoveryKey") == true
+                            val targetIdentity = session.identity
+                            val targetOwner = session.owner
+                            val priorEpoch = session.epoch
+                            close()
+                            val restored = VaultBackupEngine.restoreEncryptedBackup(
+                                context = context,
+                                vaultRoot = root,
+                                identity = targetIdentity,
+                                inputUri = uri,
+                                secret = secret,
+                                usingRecoveryKey = usingRecoveryKey,
+                            )
+                            val newLease = newOpaqueId()
+                            val reopened = PrivateVault.open(root, targetIdentity)
+                            active = Session(targetOwner, newLease, priorEpoch, targetIdentity, reopened)
+                            updateSecureWindowFlag(providers[targetOwner]?.invoke(), true)
+                            restored + ("lease" to newLease)
+                        }
+                        "exportOriginalPhotosZip" -> {
+                            val uriToken = arg<String>("uriToken")
+                            val uri = VaultDocumentUris.consumeOutput(uriToken) ?: fail("missing")
+                            session.vault.exportOriginalPhotosZip(
+                                context = context,
+                                journeyId = call.argument("journeyId"),
+                                outputUri = uri,
+                            )
+                        }
+                        "eraseLocalVault" -> {
+                            val targetIdentity = session.identity
+                            val partDir = File(root, targetIdentity.partition)
+                            val slot = PartitionKeys.readKeySlot(partDir)
+                            close()
+                            StudioExportEngine.clearAllExports(context)
+                            VaultDocumentUris.clear()
+                            partDir.deleteRecursively()
+                            PartitionKeys.clearOfflineGrant(grantsDir, targetIdentity.partition)
+                            PartitionKeys.deleteProductionKeys(targetIdentity.partition, slot)
+                            verifiedForEpoch = null
+                            completedAuth = null
+                            null
                         }
                         else -> fail("unavailable")
                     }

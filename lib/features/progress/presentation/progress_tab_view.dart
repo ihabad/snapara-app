@@ -7,6 +7,8 @@ import '../../../core/widgets/snapara_components.dart';
 import '../../../core/widgets/snapara_media.dart';
 import '../../../core/widgets/snapara_scaffold.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../capture/presentation/production_capture_controller.dart';
+import '../../capture/presentation/production_compare_page.dart';
 import '../../journeys/presentation/journey_controller.dart';
 import '../../settings/domain/app_preferences.dart';
 import '../../settings/presentation/preferences_controller.dart';
@@ -26,6 +28,7 @@ class ProgressTabView extends StatefulWidget {
     required this.progress,
     required this.preferences,
     required this.onSyncAll,
+    this.capture,
     super.key,
   });
 
@@ -34,6 +37,7 @@ class ProgressTabView extends StatefulWidget {
   final ProgressController progress;
   final PreferencesController preferences;
   final VoidCallback onSyncAll;
+  final ProductionCaptureController? capture;
 
   @override
   State<ProgressTabView> createState() => _ProgressTabViewState();
@@ -44,7 +48,8 @@ class _ProgressTabViewState extends State<ProgressTabView> {
 
   void _cycleWeightUnit() {
     const order = WeightUnit.values;
-    final next = order[(order.indexOf(widget.preferences.weightUnit) + 1) % order.length];
+    final next =
+        order[(order.indexOf(widget.preferences.weightUnit) + 1) % order.length];
     widget.preferences.setWeightUnit(next);
   }
 
@@ -61,7 +66,9 @@ class _ProgressTabViewState extends State<ProgressTabView> {
       builder: (sheetContext) => ListenableBuilder(
         listenable: Listenable.merge([widget.progress, widget.preferences]),
         builder: (innerContext, _) {
-          final items = widget.progress.allWeights.reversed.toList(growable: false);
+          final items = widget.progress.allWeights.reversed.toList(
+            growable: false,
+          );
           return SnaparaGroup(
             rows: [
               for (final rec in items)
@@ -105,33 +112,56 @@ class _ProgressTabViewState extends State<ProgressTabView> {
         widget.journeys,
         widget.progress,
         widget.preferences,
+        ?widget.capture,
       ]),
       builder: (context, _) {
         final activeJourney = widget.journeys.activeJourney;
         if (activeJourney == null) {
-          return SnaparaState(
-            kind: SnaparaStateKind.empty,
-            title: s.startFirstJourneyTitle,
-            message: s.startFirstJourneyBody,
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SnaparaHeading(s.showcaseProgress, page: true),
+              const SizedBox(height: SnaparaSpace.lg),
+              SnaparaState(
+                kind: SnaparaStateKind.empty,
+                title: s.startFirstJourneyTitle,
+                message: s.startFirstJourneyBody,
+              ),
+            ],
           );
         }
         if (widget.progress.loading &&
             widget.progress.allWeights.isEmpty &&
             widget.progress.allMeasurements.isEmpty) {
-          return SnaparaState(
-            kind: SnaparaStateKind.loading,
-            title: s.workspaceLoading,
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SnaparaHeading(s.showcaseProgress, page: true),
+              const SizedBox(height: SnaparaSpace.lg),
+              SnaparaState(
+                kind: SnaparaStateKind.loading,
+                title: s.workspaceLoading,
+              ),
+            ],
           );
         }
         if (widget.progress.error != null) {
-          return SnaparaState(
-            kind: SnaparaStateKind.error,
-            title: s.workspaceErrorTitle,
-            message: s.workspaceErrorBody,
-            action: SnaparaAction(
-              label: s.labRetry,
-              onPressed: () => widget.progress.load(journeyId: activeJourney.id),
-            ),
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SnaparaHeading(s.showcaseProgress, page: true),
+              const SizedBox(height: SnaparaSpace.lg),
+              SnaparaState(
+                kind: SnaparaStateKind.error,
+                title: s.workspaceErrorTitle,
+                message: s.workspaceErrorBody,
+                action: SnaparaAction(
+                  label: s.labRetry,
+                  onPressed: () =>
+                      widget.progress.load(journeyId: activeJourney.id),
+                ),
+              ),
+            ],
           );
         }
 
@@ -148,210 +178,326 @@ class _ProgressTabViewState extends State<ProgressTabView> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            ResponsiveSectionHeader(
+              title: SnaparaHeading(s.showcaseProgress, page: true),
+              action: _CompareHeaderPill(
+                label: s.showcaseCompare,
+                onTap: () => context.push('/capture/compare'),
+              ),
+            ),
+            const SizedBox(height: SnaparaSpace.lg),
             if (widget.preferences.hideWeightTracking) ...[
-              SnaparaSurface(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SnaparaHeading(s.weightSectionTitle),
-                    const SizedBox(height: SnaparaSpace.sm),
-                    Text(s.weightHiddenNotice, style: context.secondaryText),
-                  ],
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: context.palette.surfaceContainerLow,
+                  borderRadius: SnaparaShape.surface,
+                  border: Border.all(
+                    color: context.palette.outlineVariant.withValues(
+                      alpha: 0.65,
+                    ),
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(SnaparaSpace.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SnaparaHeading(s.weightSectionTitle),
+                      const SizedBox(height: SnaparaSpace.sm),
+                      Text(s.weightHiddenNotice, style: context.secondaryText),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(height: SnaparaSpace.xl),
+              const SizedBox(height: SnaparaSpace.lg),
             ] else ...[
-              Row(
-                children: [
-                  Expanded(child: SnaparaHeading(s.weightSectionTitle)),
-                  if (widget.progress.allWeights.isNotEmpty)
-                    SnaparaIconButton(
-                      label: s.weightHistoryButton,
-                      icon: Icons.list_alt_rounded,
-                      onPressed: () =>
-                          _openWeightHistorySheet(context, activeJourney.id),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: context.palette.surfaceContainerLow,
+                  borderRadius: SnaparaShape.surface,
+                  border: Border.all(
+                    color: context.palette.outlineVariant.withValues(
+                      alpha: 0.65,
                     ),
-                ],
-              ),
-              const SizedBox(height: SnaparaSpace.sm),
-              SnaparaSurface(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (selectedRecord != null && summary != null) ...[
-                      ResponsiveSectionHeader(
-                        title: Text(
-                          widget.progress.percentageMode
-                              ? '${((selectedRecord.weightGrams - summary.startGrams) / summary.startGrams * 100.0) >= 0 ? '+' : ''}${((selectedRecord.weightGrams - summary.startGrams) / summary.startGrams * 100.0).toStringAsFixed(1)}%'
-                              : UnitConverter.formatWeight(
-                                  selectedRecord.weightGrams,
-                                  weightUnit,
-                                  locale: locale,
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(SnaparaSpace.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      () {
+                        final weightTitle = Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: SnaparaHeading(s.progressWeightTrendTitle),
+                            ),
+                            if (widget.progress.allWeights.isNotEmpty)
+                              SnaparaIconButton(
+                                label: s.weightHistoryButton,
+                                icon: Icons.list_alt_rounded,
+                                onPressed: () => _openWeightHistorySheet(
+                                  context,
+                                  activeJourney.id,
                                 ),
-                          style: context.pageTitle.copyWith(
-                            fontFeatures: context.metadata.fontFeatures,
-                          ),
-                        ),
-                        action: SnaparaAction(
-                          label: DomainLabels.weightUnitName(weightUnit),
-                          kind: SnaparaActionStyle.secondary,
-                          onPressed: _cycleWeightUnit,
-                        ),
-                      ),
-                      const SizedBox(height: SnaparaSpace.md),
-                      WeightTrendChart(
-                        records: weights,
-                        movingAverageGrams: summary.movingAverageGrams,
-                        unit: weightUnit,
-                        percentageMode: widget.progress.percentageMode,
-                        selectedIndex: selectedIdx,
-                        onSelectIndex: (idx) => setState(() => _scrubIndex = idx),
-                      ),
+                              ),
+                          ],
+                        );
+                        final weightValue =
+                            (selectedRecord != null && summary != null)
+                            ? Column(
+                                crossAxisAlignment: context.expandedText
+                                    ? CrossAxisAlignment.start
+                                    : CrossAxisAlignment.end,
+                                children: [
+                                  Wrap(
+                                    spacing: SnaparaSpace.xs,
+                                    runSpacing: SnaparaSpace.xs,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      Text(
+                                        widget.progress.percentageMode
+                                            ? '${((selectedRecord.weightGrams - summary.startGrams) / summary.startGrams * 100.0) >= 0 ? '+' : ''}${((selectedRecord.weightGrams - summary.startGrams) / summary.startGrams * 100.0).toStringAsFixed(1)}%'
+                                            : UnitConverter.formatWeight(
+                                                selectedRecord.weightGrams,
+                                                weightUnit,
+                                                locale: locale,
+                                              ),
+                                        style: context.sectionTitle.copyWith(
+                                          fontWeight: FontWeight.w700,
+                                          fontFeatures:
+                                              context.metadata.fontFeatures,
+                                        ),
+                                      ),
+                                      _UnitPill(
+                                        label: DomainLabels.weightUnitName(
+                                          weightUnit,
+                                        ),
+                                        onTap: _cycleWeightUnit,
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    s.progressDeltaSinceStart(
+                                      UnitConverter.formatWeightDelta(
+                                        summary.deltaGrams,
+                                        weightUnit,
+                                        locale: locale,
+                                      ),
+                                    ),
+                                    style: context.metadata,
+                                  ),
+                                ],
+                              )
+                            : null;
+                        if (context.expandedText) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              weightTitle,
+                              if (weightValue != null) ...[
+                                const SizedBox(height: SnaparaSpace.xs),
+                                weightValue,
+                              ],
+                            ],
+                          );
+                        }
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(child: weightTitle),
+                            if (weightValue != null) ...[
+                              const SizedBox(width: SnaparaSpace.sm),
+                              weightValue,
+                            ],
+                          ],
+                        );
+                      }(),
                       const SizedBox(height: SnaparaSpace.md),
                       Wrap(
-                        spacing: SnaparaSpace.xs,
-                        runSpacing: SnaparaSpace.xs,
+                        spacing: SnaparaSpace.xs + 2,
+                        runSpacing: SnaparaSpace.xs + 2,
                         children: [
                           for (final range in ProgressRange.values)
-                            SnaparaAction(
+                            _RangePill(
                               label: range.label,
-                              kind: widget.progress.range == range
-                                  ? SnaparaActionStyle.primary
-                                  : SnaparaActionStyle.secondary,
-                              onPressed: () {
+                              selected: widget.progress.range == range,
+                              onTap: () {
                                 setState(() => _scrubIndex = null);
                                 widget.progress.setRange(range);
                               },
                             ),
-                          SnaparaAction(
+                          _RangePill(
                             label: s.weightPercentToggle,
-                            kind: widget.progress.percentageMode
-                                ? SnaparaActionStyle.primary
-                                : SnaparaActionStyle.secondary,
-                            onPressed: widget.progress.togglePercentageMode,
+                            selected: widget.progress.percentageMode,
+                            onTap: widget.progress.togglePercentageMode,
                           ),
                         ],
                       ),
-                      const SizedBox(height: SnaparaSpace.lg),
-                      Wrap(
-                        spacing: SnaparaSpace.lg,
-                        runSpacing: SnaparaSpace.sm,
-                        children: [
-                          _StatItem(
-                            label: s.summaryStartLabel,
-                            value: UnitConverter.formatWeight(
-                              summary.startGrams,
-                              weightUnit,
-                              locale: locale,
-                            ),
-                          ),
-                          _StatItem(
-                            label: s.summaryLatestLabel,
-                            value: UnitConverter.formatWeight(
-                              summary.latestGrams,
-                              weightUnit,
-                              locale: locale,
-                            ),
-                          ),
-                          _StatItem(
-                            label: s.summaryChangeLabel,
-                            value: UnitConverter.formatWeightDelta(
-                              summary.deltaGrams,
-                              weightUnit,
-                              locale: locale,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ] else
-                      Text(s.weightAddSecondHint, style: context.secondaryText),
-                    const SizedBox(height: SnaparaSpace.md),
-                    SnaparaAction(
-                      label: s.weightAddAction,
-                      icon: Icons.add_rounded,
-                      onPressed: () async {
-                        final changed = await showWeightEditorSheet(
-                          context,
-                          controller: widget.progress,
-                          journeyId: activeJourney.id,
+                      if (selectedRecord != null && summary != null) ...[
+                        const SizedBox(height: SnaparaSpace.md),
+                        WeightTrendChart(
+                          records: weights,
+                          movingAverageGrams: summary.movingAverageGrams,
                           unit: weightUnit,
-                          defaultDate: widget.today.selectedDate,
-                        );
-                        if (changed) {
-                          setState(() => _scrubIndex = null);
-                          widget.onSyncAll();
-                        }
-                      },
-                    ),
-                    const SizedBox(height: SnaparaSpace.md),
-                    SnaparaStatus(
-                      s.weightMedicalDisclaimer,
-                      icon: Icons.info_outline_rounded,
-                    ),
-                  ],
+                          percentageMode: widget.progress.percentageMode,
+                          selectedIndex: selectedIdx,
+                          onSelectIndex: (idx) =>
+                              setState(() => _scrubIndex = idx),
+                        ),
+                        const SizedBox(height: SnaparaSpace.md),
+                        Wrap(
+                          spacing: SnaparaSpace.lg,
+                          runSpacing: SnaparaSpace.sm,
+                          children: [
+                            _StatItem(
+                              label: s.summaryStartLabel,
+                              value: UnitConverter.formatWeight(
+                                summary.startGrams,
+                                weightUnit,
+                                locale: locale,
+                              ),
+                            ),
+                            _StatItem(
+                              label: s.summaryLatestLabel,
+                              value: UnitConverter.formatWeight(
+                                summary.latestGrams,
+                                weightUnit,
+                                locale: locale,
+                              ),
+                            ),
+                            _StatItem(
+                              label: s.summaryChangeLabel,
+                              value: UnitConverter.formatWeightDelta(
+                                summary.deltaGrams,
+                                weightUnit,
+                                locale: locale,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ] else ...[
+                        const SizedBox(height: SnaparaSpace.md),
+                        Text(
+                          s.weightAddSecondHint,
+                          style: context.secondaryText,
+                        ),
+                      ],
+                      const SizedBox(height: SnaparaSpace.md),
+                      SnaparaAction(
+                        label: s.weightAddAction,
+                        icon: Icons.add_rounded,
+                        onPressed: () async {
+                          final changed = await showWeightEditorSheet(
+                            context,
+                            controller: widget.progress,
+                            journeyId: activeJourney.id,
+                            unit: weightUnit,
+                            defaultDate: widget.today.selectedDate,
+                          );
+                          if (changed) {
+                            setState(() => _scrubIndex = null);
+                            widget.onSyncAll();
+                          }
+                        },
+                      ),
+                      const SizedBox(height: SnaparaSpace.md),
+                      Text(s.weightMedicalDisclaimer, style: context.metadata),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(height: SnaparaSpace.xl),
+              const SizedBox(height: SnaparaSpace.lg),
             ],
-
-            // Measurements section
-            ResponsiveSectionHeader(
-              title: SnaparaHeading(s.measurementsTitle),
-              action: SnaparaAction(
-                label: s.measurementAddAction,
-                icon: Icons.add_rounded,
-                kind: SnaparaActionStyle.plain,
-                onPressed: () async {
-                  final changed = await showMeasurementEditorSheet(
-                    context,
-                    controller: widget.progress,
-                    journeyId: activeJourney.id,
-                    unit: lengthUnit,
-                    defaultDate: widget.today.selectedDate,
-                  );
-                  if (changed) widget.onSyncAll();
-                },
+            if (widget.capture case final captureController?) ...[
+              InlinePoseCompareCard(
+                capture: captureController,
+                journeyStartDate: activeJourney.startedAt,
+                onOpenCompare: () => context.push('/capture/compare'),
+                onOpenCapture: () => context.go(SnaparaTab.capture.path),
+                onOpenImport: () => context.push('/capture/import'),
               ),
-            ),
-            const SizedBox(height: SnaparaSpace.sm),
-            if (byMetric.isEmpty)
-              SnaparaSurface(
-                child: Text(s.progressEmptyBody, style: context.secondaryText),
-              )
-            else
-              SnaparaGroup(
-                rows: [
-                  for (final entry in byMetric.entries)
-                    () {
-                      final first = entry.value.first;
-                      final latest = entry.value.last;
-                      final delta =
-                          latest.valueMillimeters - first.valueMillimeters;
-                      return SnaparaRow(
-                        icon: Icons.straighten_rounded,
-                        title:
-                            '${DomainLabels.measurementMetric(s, entry.key)}: '
-                            '${UnitConverter.formatLength(latest.valueMillimeters, lengthUnit, locale: locale)}',
-                        subtitle:
-                            '${s.summaryStartLabel}: ${UnitConverter.formatLength(first.valueMillimeters, lengthUnit, locale: locale)} · '
-                            '${s.summaryChangeLabel}: ${UnitConverter.formatLengthDelta(delta, lengthUnit, locale: locale)}',
-                        onTap: () async {
+              const SizedBox(height: SnaparaSpace.lg),
+            ],
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: context.palette.surfaceContainerLow,
+                borderRadius: SnaparaShape.surface,
+                border: Border.all(
+                  color: context.palette.outlineVariant.withValues(alpha: 0.65),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(SnaparaSpace.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ResponsiveSectionHeader(
+                      title: SnaparaHeading(s.measurementsTitle),
+                      action: SnaparaAction(
+                        label: s.measurementAddAction,
+                        icon: Icons.add_rounded,
+                        kind: SnaparaActionStyle.plain,
+                        onPressed: () async {
                           final changed = await showMeasurementEditorSheet(
                             context,
                             controller: widget.progress,
                             journeyId: activeJourney.id,
                             unit: lengthUnit,
                             defaultDate: widget.today.selectedDate,
-                            editing: latest,
                           );
                           if (changed) widget.onSyncAll();
                         },
-                      );
-                    }(),
-                ],
+                      ),
+                    ),
+                    const SizedBox(height: SnaparaSpace.sm),
+                    if (byMetric.isEmpty)
+                      Text(s.progressEmptyBody, style: context.secondaryText)
+                    else
+                      SnaparaGroup(
+                        surface: false,
+                        inset: 0,
+                        rows: [
+                          for (final entry in byMetric.entries)
+                            () {
+                              final first = entry.value.first;
+                              final latest = entry.value.last;
+                              final delta =
+                                  latest.valueMillimeters -
+                                  first.valueMillimeters;
+                              return SnaparaRow(
+                                inset: 0,
+                                icon: Icons.straighten_rounded,
+                                title:
+                                    '${DomainLabels.measurementMetric(s, entry.key)}: '
+                                    '${UnitConverter.formatLength(latest.valueMillimeters, lengthUnit, locale: locale)}',
+                                subtitle:
+                                    '${s.summaryStartLabel}: ${UnitConverter.formatLength(first.valueMillimeters, lengthUnit, locale: locale)} · '
+                                    '${s.summaryChangeLabel}: ${UnitConverter.formatLengthDelta(delta, lengthUnit, locale: locale)}',
+                                onTap: () async {
+                                  final changed =
+                                      await showMeasurementEditorSheet(
+                                        context,
+                                        controller: widget.progress,
+                                        journeyId: activeJourney.id,
+                                        unit: lengthUnit,
+                                        defaultDate: widget.today.selectedDate,
+                                        editing: latest,
+                                      );
+                                  if (changed) widget.onSyncAll();
+                                },
+                              );
+                            }(),
+                        ],
+                      ),
+                  ],
+                ),
               ),
-
-            const SizedBox(height: SnaparaSpace.xl),
+            ),
+            const SizedBox(height: SnaparaSpace.lg),
             SnaparaGroup(
               rows: [
                 SnaparaRow(
@@ -374,6 +520,169 @@ class _ProgressTabViewState extends State<ProgressTabView> {
           ],
         );
       },
+    );
+  }
+}
+
+class _CompareHeaderPill extends StatelessWidget {
+  const _CompareHeaderPill({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: Material(
+      color: context.palette.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: BorderSide(
+          color: context.palette.outlineVariant.withValues(alpha: 0.7),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        splashFactory: NoSplash.splashFactory,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: SnaparaSpace.minTarget,
+            minWidth: SnaparaSpace.minTarget,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: SnaparaSpace.md,
+              vertical: SnaparaSpace.xs,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  style: context.secondaryText.copyWith(
+                    color: context.palette.onSurface,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(width: 2),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: context.palette.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _UnitPill extends StatelessWidget {
+  const _UnitPill({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: Material(
+      color: context.palette.surfaceContainerHighest,
+      borderRadius: SnaparaShape.control,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        splashFactory: NoSplash.splashFactory,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: SnaparaSpace.minTarget,
+            minWidth: SnaparaSpace.minTarget,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: SnaparaSpace.sm + 2,
+              vertical: SnaparaSpace.xs,
+            ),
+            child: Center(
+              widthFactor: 1,
+              child: Text(
+                label,
+                style: context.metadata.copyWith(
+                  color: context.palette.onSurface,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _RangePill extends StatelessWidget {
+  const _RangePill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final background = selected
+        ? context.palette.primary
+        : context.palette.surfaceContainerLowest;
+    final foreground = selected
+        ? context.palette.onPrimary
+        : context.palette.onSurfaceVariant;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: background,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(
+            color: selected
+                ? context.palette.primary
+                : context.palette.outlineVariant.withValues(alpha: 0.7),
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          splashFactory: NoSplash.splashFactory,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: SnaparaSpace.minTarget,
+              minWidth: SnaparaSpace.minTarget,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: SnaparaSpace.md,
+                vertical: SnaparaSpace.xs,
+              ),
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  label,
+                  style: context.metadata.copyWith(
+                    color: foreground,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

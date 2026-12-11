@@ -179,8 +179,11 @@ final class _FakeAuthenticationRepository implements AuthenticationRepository {
       throw UnimplementedError();
 
   @override
-  Future<void> register(String email, String password) =>
-      throw UnimplementedError();
+  Future<void> register(
+    String email,
+    String password, {
+    String? displayName,
+  }) => throw UnimplementedError();
 
   @override
   Future<void> signInWithGoogle() =>

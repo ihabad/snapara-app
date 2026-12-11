@@ -37,8 +37,20 @@ internal class PartitionKeys(
 
         private fun keyStore() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 
-        private fun alias(partition: String, synthetic: Boolean) =
-            if (synthetic) "snapara.local.storage.v1.$partition" else "snapara.vault.v1.$partition"
+        private fun alias(partition: String, synthetic: Boolean, slot: String? = null): String {
+            val base = if (synthetic) "snapara.local.storage.v1.$partition" else "snapara.vault.v1.$partition"
+            return if (slot.isNullOrEmpty()) base else "$base.$slot"
+        }
+
+        internal fun readKeySlot(dir: File): String? {
+            val slotFile = File(dir, "key-slot")
+            if (!slotFile.isFile) return null
+            return slotFile.readText(Charsets.UTF_8).trim().takeIf { it.matches(Regex("[0-9a-f]{8}")) }
+        }
+
+        internal fun writeKeySlot(dir: File, slot: String) {
+            File(dir, "key-slot").writeText(slot, Charsets.UTF_8)
+        }
 
         private fun grantAlias(partition: String) = "snapara.offline.grant.v1.$partition"
 
@@ -47,8 +59,8 @@ internal class PartitionKeys(
         fun inspectSyntheticKey(partition: String): String = inspectKey(partition, synthetic = true)
 
         @Suppress("DEPRECATION")
-        fun inspectKey(partition: String, synthetic: Boolean): String {
-            val key = keyStore().getKey(alias(partition, synthetic), null) as? SecretKey ?: fail("recovery")
+        fun inspectKey(partition: String, synthetic: Boolean, slot: String? = null): String {
+            val key = keyStore().getKey(alias(partition, synthetic, slot), null) as? SecretKey ?: fail("recovery")
             check(key.encoded == null)
             val factory = SecretKeyFactory.getInstance(key.algorithm, "AndroidKeyStore")
             val info = factory.getKeySpec(key, KeyInfo::class.java) as KeyInfo
@@ -63,8 +75,15 @@ internal class PartitionKeys(
             }
         }
 
-        fun open(dir: File, partition: String, create: Boolean, synthetic: Boolean = true): PartitionKeys {
-            val alias = alias(partition, synthetic)
+        fun open(
+            dir: File,
+            partition: String,
+            create: Boolean,
+            synthetic: Boolean = true,
+            slotOverride: String? = null,
+        ): PartitionKeys {
+            val slot = slotOverride ?: readKeySlot(dir)
+            val alias = alias(partition, synthetic, slot)
             val wrappedFile = File(dir, "wrapped-keys")
             val wrapper = AtomicFile(wrappedFile)
             val store = keyStore()
@@ -195,6 +214,14 @@ internal class PartitionKeys(
         fun clearOfflineGrant(grantsDir: File, partition: String) {
             File(grantsDir, "$partition.grant").delete()
             File(grantsDir, "$partition.grant.bak").delete()
+            runCatching { keyStore().deleteEntry(grantAlias(partition)) }
+        }
+
+        fun deleteProductionKeys(partition: String, oldSlot: String? = null) {
+            runCatching { keyStore().deleteEntry(alias(partition, synthetic = false, slot = null)) }
+            if (oldSlot != null) {
+                runCatching { keyStore().deleteEntry(alias(partition, synthetic = false, slot = oldSlot)) }
+            }
             runCatching { keyStore().deleteEntry(grantAlias(partition)) }
         }
     }

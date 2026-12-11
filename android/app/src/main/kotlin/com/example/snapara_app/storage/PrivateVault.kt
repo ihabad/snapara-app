@@ -1,5 +1,7 @@
 package com.example.snapara_app.storage
 
+import android.content.Context
+import android.net.Uri
 import android.os.StatFs
 import android.system.ErrnoException
 import android.system.Os
@@ -314,6 +316,76 @@ internal class PrivateVault private constructor(
 
     fun listMeasurementRecords(journeyId: String, metric: String?, fromMs: Long?, toMs: Long?) =
         JournalCatalogDao.listMeasurementRecords(db, journeyId, metric, fromMs, toMs)
+
+    fun listStudioProjects(journeyId: String) =
+        JournalCatalogDao.listStudioProjects(db, journeyId)
+
+    fun upsertStudioProject(
+        id: String?,
+        journeyId: String,
+        kind: String,
+        title: String,
+        configJson: String,
+        status: String,
+    ) = JournalCatalogDao.upsertStudioProject(db, id, journeyId, kind, title, configJson, status)
+
+    fun deleteStudioProject(id: String) =
+        JournalCatalogDao.deleteStudioProject(db, id)
+
+    fun readVaultProfileSettings() =
+        JournalCatalogDao.readVaultProfileSettings(db)
+
+    fun upsertVaultProfileSettings(heightMillimeters: Int?, showBmi: Boolean) =
+        JournalCatalogDao.upsertVaultProfileSettings(db, heightMillimeters, showBmi)
+
+    fun queryStudioRangeSummary(
+        journeyId: String,
+        startMs: Long,
+        endMs: Long,
+        pose: String?,
+        includeWeight: Boolean,
+    ) = JournalCatalogDao.queryStudioRangeSummary(db, journeyId, startMs, endMs, pose, includeWeight)
+
+    fun streamMediaChunks(id: String, onChunk: (chunk: ByteArray, size: Int) -> Unit) {
+        val record = ready(id)
+        EncryptedMedia.readOriginalToStream(published(record), record, key(record), aad(record), onChunk)
+    }
+
+    fun createEncryptedBackup(
+        context: Context,
+        password: String,
+        enableRecoveryKey: Boolean,
+        outputUri: Uri,
+    ): Map<String, Any?> {
+        if (identity.isSynthetic) fail("locked")
+        return VaultBackupEngine.createEncryptedBackup(
+            context = context,
+            vault = this,
+            identity = identity,
+            db = db,
+            password = password,
+            enableRecoveryKey = enableRecoveryKey,
+            outputUri = outputUri,
+        )
+    }
+
+    fun exportOriginalPhotosZip(
+        context: Context,
+        journeyId: String?,
+        outputUri: Uri,
+    ): Map<String, Any?> {
+        if (identity.isSynthetic) fail("locked")
+        return VaultBackupEngine.exportOriginalPhotosZip(
+            context = context,
+            vault = this,
+            db = db,
+            journeyId = journeyId,
+            outputUri = outputUri,
+        )
+    }
+
+    fun computeStorageDiagnostics(vaultRoot: File, shareExportsDir: File): Map<String, Any?> =
+        VaultBackupEngine.computeStorageDiagnostics(vaultRoot, identity, shareExportsDir, db)
 
     fun upsertMeasurementRecord(
         id: String?,

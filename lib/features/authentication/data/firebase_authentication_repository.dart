@@ -51,7 +51,11 @@ final class FirebaseAuthenticationRepository
   }
 
   @override
-  Future<void> register(String email, String password) async {
+  Future<void> register(
+    String email,
+    String password, {
+    String? displayName,
+  }) async {
     try {
       final credential = await _auth.createUserWithEmailAndPassword(
         email: email,
@@ -60,6 +64,10 @@ final class FirebaseAuthenticationRepository
       final user = credential.user;
       if (user == null) {
         throw const AuthFailure(AuthFailureReason.unavailable);
+      }
+      final trimmedName = displayName?.trim();
+      if (trimmedName != null && trimmedName.isNotEmpty) {
+        await user.updateDisplayName(trimmedName);
       }
       await _requireCurrentUser(user.uid).sendEmailVerification();
     } on FirebaseAuthException catch (error) {

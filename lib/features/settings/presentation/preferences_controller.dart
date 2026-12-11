@@ -20,6 +20,11 @@ final class PreferencesController extends ChangeNotifier {
   WeightUnit get weightUnit => _preferences.weightUnit;
   LengthUnit get lengthUnit => _preferences.lengthUnit;
   bool get hideWeightTracking => _preferences.hideWeightTracking;
+  DateTime? get lastBackupAt => _preferences.lastBackupAt;
+  bool get backupReminderEnabled => _preferences.backupReminderEnabled;
+  FacePrivacyMode get facePrivacyMode => _preferences.facePrivacyMode;
+  bool get hideIdentityOnExport => _preferences.hideIdentityOnExport;
+  bool get hideDatesOnExport => _preferences.hideDatesOnExport;
 
   Future<void> _load() async {
     final generation = ++_generation;
@@ -64,6 +69,60 @@ final class PreferencesController extends ChangeNotifier {
     changed: hidden != _preferences.hideWeightTracking,
     next: () => _preferences.copyWith(hideWeightTracking: hidden),
     persist: () => _repository.saveHideWeightTracking(hidden),
+  );
+
+  Future<void> setLastBackupAt(DateTime? timestamp) => _update(
+    changed: timestamp != _preferences.lastBackupAt,
+    next: () => _preferences.copyWith(
+      lastBackupAt: timestamp,
+      clearLastBackupAt: timestamp == null,
+    ),
+    persist: () {
+      final repo = _repository;
+      if (repo is BackupAndPrivacyPreferencesStore) {
+        return repo.saveLastBackupAt(timestamp);
+      }
+      return Future.value();
+    },
+  );
+
+  Future<void> setBackupReminderEnabled(bool enabled) => _update(
+    changed: enabled != _preferences.backupReminderEnabled,
+    next: () => _preferences.copyWith(backupReminderEnabled: enabled),
+    persist: () {
+      final repo = _repository;
+      if (repo is BackupAndPrivacyPreferencesStore) {
+        return repo.saveBackupReminderEnabled(enabled);
+      }
+      return Future.value();
+    },
+  );
+
+  Future<void> setExportPrivacyDefaults({
+    required FacePrivacyMode facePrivacyMode,
+    required bool hideIdentityOnExport,
+    required bool hideDatesOnExport,
+  }) => _update(
+    changed:
+        facePrivacyMode != _preferences.facePrivacyMode ||
+        hideIdentityOnExport != _preferences.hideIdentityOnExport ||
+        hideDatesOnExport != _preferences.hideDatesOnExport,
+    next: () => _preferences.copyWith(
+      facePrivacyMode: facePrivacyMode,
+      hideIdentityOnExport: hideIdentityOnExport,
+      hideDatesOnExport: hideDatesOnExport,
+    ),
+    persist: () {
+      final repo = _repository;
+      if (repo is BackupAndPrivacyPreferencesStore) {
+        return repo.saveExportPrivacyDefaults(
+          facePrivacyMode: facePrivacyMode,
+          hideIdentityOnExport: hideIdentityOnExport,
+          hideDatesOnExport: hideDatesOnExport,
+        );
+      }
+      return Future.value();
+    },
   );
 
   Future<void> _update({

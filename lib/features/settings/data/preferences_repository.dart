@@ -12,9 +12,21 @@ abstract interface class PreferencesRepository {
   Future<void> saveHideWeightTracking(bool hidden);
 }
 
+abstract interface class BackupAndPrivacyPreferencesStore
+    implements PreferencesRepository {
+  Future<void> saveLastBackupAt(DateTime? timestamp);
+  Future<void> saveBackupReminderEnabled(bool enabled);
+  Future<void> saveExportPrivacyDefaults({
+    required FacePrivacyMode facePrivacyMode,
+    required bool hideIdentityOnExport,
+    required bool hideDatesOnExport,
+  });
+}
+
 /// Device-local persistent adapter via `app.snapara/preferences`.
 /// Keeps non-sensitive theme, language, and display unit settings on-device.
-final class AndroidPreferencesRepository implements PreferencesRepository {
+final class AndroidPreferencesRepository
+    implements PreferencesRepository, BackupAndPrivacyPreferencesStore {
   AndroidPreferencesRepository({MethodChannel? channel})
     : _channel = channel ?? const MethodChannel('app.snapara/preferences');
 
@@ -25,12 +37,22 @@ final class AndroidPreferencesRepository implements PreferencesRepository {
     try {
       final raw = await _channel.invokeMapMethod<String, dynamic>('load');
       if (raw == null) return const AppPreferences();
+      final lastBackupMs = (raw['lastBackupAtMs'] as num?)?.toInt();
       return AppPreferences(
         themeMode: _parseThemeMode(raw['themeMode'] as String?),
         locale: _parseLocale(raw['locale'] as String?),
         weightUnit: WeightUnit.fromStorageKey(raw['weightUnit'] as String?),
         lengthUnit: LengthUnit.fromStorageKey(raw['lengthUnit'] as String?),
         hideWeightTracking: raw['hideWeightTracking'] as bool? ?? false,
+        lastBackupAt: lastBackupMs == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(lastBackupMs, isUtc: true),
+        backupReminderEnabled: raw['backupReminderEnabled'] as bool? ?? true,
+        facePrivacyMode: FacePrivacyMode.fromStorageKey(
+          raw['facePrivacyMode'] as String?,
+        ),
+        hideIdentityOnExport: raw['hideIdentityOnExport'] as bool? ?? false,
+        hideDatesOnExport: raw['hideDatesOnExport'] as bool? ?? false,
       );
     } on MissingPluginException {
       return const AppPreferences();
@@ -58,6 +80,27 @@ final class AndroidPreferencesRepository implements PreferencesRepository {
   @override
   Future<void> saveHideWeightTracking(bool hidden) =>
       _invokeIgnoreMissing('saveHideWeightTracking', {'hidden': hidden});
+
+  @override
+  Future<void> saveLastBackupAt(DateTime? timestamp) =>
+      _invokeIgnoreMissing('saveLastBackupAtMs', {
+        'timestampMs': timestamp?.toUtc().millisecondsSinceEpoch,
+      });
+
+  @override
+  Future<void> saveBackupReminderEnabled(bool enabled) =>
+      _invokeIgnoreMissing('saveBackupReminderEnabled', {'enabled': enabled});
+
+  @override
+  Future<void> saveExportPrivacyDefaults({
+    required FacePrivacyMode facePrivacyMode,
+    required bool hideIdentityOnExport,
+    required bool hideDatesOnExport,
+  }) => _invokeIgnoreMissing('saveExportPrivacyDefaults', {
+    'facePrivacyMode': facePrivacyMode.storageKey,
+    'hideIdentityOnExport': hideIdentityOnExport,
+    'hideDatesOnExport': hideDatesOnExport,
+  });
 
   Future<void> _invokeIgnoreMissing(
     String method,
@@ -94,7 +137,8 @@ final class AndroidPreferencesRepository implements PreferencesRepository {
 }
 
 /// In-memory adapter for unit/widget tests that do not supply a mock channel.
-final class LocalMemoryPreferencesRepository implements PreferencesRepository {
+final class LocalMemoryPreferencesRepository
+    implements PreferencesRepository, BackupAndPrivacyPreferencesStore {
   AppPreferences _current = const AppPreferences();
 
   @override
@@ -123,5 +167,31 @@ final class LocalMemoryPreferencesRepository implements PreferencesRepository {
   @override
   Future<void> saveHideWeightTracking(bool hidden) async {
     _current = _current.copyWith(hideWeightTracking: hidden);
+  }
+
+  @override
+  Future<void> saveLastBackupAt(DateTime? timestamp) async {
+    _current = _current.copyWith(
+      lastBackupAt: timestamp,
+      clearLastBackupAt: timestamp == null,
+    );
+  }
+
+  @override
+  Future<void> saveBackupReminderEnabled(bool enabled) async {
+    _current = _current.copyWith(backupReminderEnabled: enabled);
+  }
+
+  @override
+  Future<void> saveExportPrivacyDefaults({
+    required FacePrivacyMode facePrivacyMode,
+    required bool hideIdentityOnExport,
+    required bool hideDatesOnExport,
+  }) async {
+    _current = _current.copyWith(
+      facePrivacyMode: facePrivacyMode,
+      hideIdentityOnExport: hideIdentityOnExport,
+      hideDatesOnExport: hideDatesOnExport,
+    );
   }
 }

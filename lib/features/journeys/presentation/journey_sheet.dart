@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/snapara_tokens.dart';
@@ -152,60 +153,107 @@ Future<void> showJourneyEditorSheet(
 }) => showSnaparaSheet<void>(
   context,
   title: editing == null
-      ? AppLocalizations.of(context).journeyCreateAction
+      ? AppLocalizations.of(context).journeyCreateCardTitle
       : AppLocalizations.of(context).journeyEditAction,
   closeLabel: AppLocalizations.of(context).showcaseClose,
-  builder: (_) => _JourneyEditorBody(
+  builder: (sheetContext) => JourneySetupForm(
     controller: controller,
     isPro: isPro,
     editing: editing,
+    inModalSheet: true,
+    onCompleted: () {
+      if (sheetContext.mounted) Navigator.pop(sheetContext);
+    },
   ),
 );
 
-class _JourneyEditorBody extends StatefulWidget {
-  const _JourneyEditorBody({
+class JourneySetupForm extends StatefulWidget {
+  const JourneySetupForm({
     required this.controller,
     required this.isPro,
     this.editing,
+    this.inModalSheet = false,
+    this.onCompleted,
+    super.key,
   });
 
   final JourneyController controller;
   final bool isPro;
   final Journey? editing;
+  final bool inModalSheet;
+  final VoidCallback? onCompleted;
 
   @override
-  State<_JourneyEditorBody> createState() => _JourneyEditorBodyState();
+  State<JourneySetupForm> createState() => _JourneySetupFormState();
 }
 
-class _JourneyEditorBodyState extends State<_JourneyEditorBody> {
+enum _DurationPreset { d30, d60, d90, custom, openEnded }
+
+class _JourneySetupFormState extends State<JourneySetupForm> {
   final _form = GlobalKey<FormState>();
   late final TextEditingController _title = TextEditingController(
     text: widget.editing?.title ?? '',
   );
+  late final TextEditingController _customDays = TextEditingController();
   late JourneyGoalType _goal =
-      widget.editing?.goalType ?? JourneyGoalType.fitness;
-  late int? _durationDays = widget.editing?.durationDays ?? 90;
+      widget.editing?.goalType ?? JourneyGoalType.strength;
+  late _DurationPreset _durationPreset;
   bool _saving = false;
 
-  static const _durationChoices = <int?>[30, 60, 90, 180, 365, null];
+  @override
+  void initState() {
+    super.initState();
+    final days = widget.editing?.durationDays;
+    if (widget.editing == null || days == 90) {
+      _durationPreset = _DurationPreset.d90;
+    } else if (days == null) {
+      _durationPreset = _DurationPreset.openEnded;
+    } else if (days == 30) {
+      _durationPreset = _DurationPreset.d30;
+    } else if (days == 60) {
+      _durationPreset = _DurationPreset.d60;
+    } else {
+      _durationPreset = _DurationPreset.custom;
+      _customDays.text = days.toString();
+    }
+  }
 
   @override
   void dispose() {
     _title.dispose();
+    _customDays.dispose();
     super.dispose();
+  }
+
+  int? _resolvedDurationDays() => switch (_durationPreset) {
+    _DurationPreset.d30 => 30,
+    _DurationPreset.d60 => 60,
+    _DurationPreset.d90 => 90,
+    _DurationPreset.openEnded => null,
+    _DurationPreset.custom => int.tryParse(_customDays.text.trim()),
+  };
+
+  List<JourneyGoalType> _availableGoals() {
+    final goals = [...JourneyGoalType.primarySetupChoices];
+    if (!goals.contains(_goal)) {
+      goals.add(_goal);
+    }
+    return goals;
   }
 
   Future<void> _submit() async {
     if (_saving || !(_form.currentState?.validate() ?? false)) return;
+    FocusScope.of(context).unfocus();
     setState(() => _saving = true);
     final editing = widget.editing;
+    final durationDays = _resolvedDurationDays();
     final bool ok;
     if (editing == null) {
       final created = await widget.controller.createJourney(
         title: _title.text.trim(),
         goalType: _goal,
         startedAt: DateTime.now(),
-        durationDays: _durationDays,
+        durationDays: durationDays,
         isPro: widget.isPro,
       );
       ok = created != null;
@@ -214,72 +262,264 @@ class _JourneyEditorBodyState extends State<_JourneyEditorBody> {
         id: editing.id,
         title: _title.text.trim(),
         goalType: _goal,
-        durationDays: _durationDays,
+        durationDays: durationDays,
       );
     }
     if (!mounted) return;
     setState(() => _saving = false);
-    if (ok) Navigator.pop(context);
+    if (ok) widget.onCompleted?.call();
   }
 
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
-    return Form(
-      key: _form,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SnaparaField(
-            label: s.journeyTitleLabel,
-            controller: _title,
-            action: TextInputAction.done,
-            validator: (value) => (value == null || value.trim().isEmpty)
-                ? s.fieldRequiredError
-                : null,
-          ),
+    final goalChoices = _availableGoals();
+    final durationItems = <(_DurationPreset, String)>[
+      (_DurationPreset.d30, s.journeyDurationShort(30)),
+      (_DurationPreset.d60, s.journeyDurationShort(60)),
+      (_DurationPreset.d90, s.journeyDurationShort(90)),
+      (_DurationPreset.custom, s.journeyDurationCustom),
+      (_DurationPreset.openEnded, s.journeyDurationOpenEnded),
+    ];
+
+    final cardFields = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!widget.inModalSheet) ...[
+          SnaparaHeading(s.journeyCreateCardTitle),
           const SizedBox(height: SnaparaSpace.lg),
-          SnaparaHeading(s.journeyGoalLabel),
-          const SizedBox(height: SnaparaSpace.sm),
-          Wrap(
-            spacing: SnaparaSpace.sm,
-            runSpacing: SnaparaSpace.sm,
-            children: [
-              for (final goal in JourneyGoalType.values)
-                SnaparaAction(
-                  label: DomainLabels.goalType(s, goal),
-                  kind: _goal == goal
-                      ? SnaparaActionStyle.primary
-                      : SnaparaActionStyle.secondary,
-                  onPressed: () => setState(() => _goal = goal),
+        ],
+        SnaparaField(
+          label: s.journeyTitleFieldLabel,
+          externalLabel: true,
+          hintText: s.journeyTitlePlaceholder,
+          fillColor: widget.inModalSheet
+              ? context.palette.surfaceContainer
+              : context.palette.surfaceContainerLowest,
+          controller: _title,
+          textCapitalization: TextCapitalization.words,
+          action: _durationPreset == _DurationPreset.custom
+              ? TextInputAction.next
+              : TextInputAction.done,
+          validator: (value) {
+            final clean = (value ?? '').trim();
+            if (clean.isEmpty || clean.length > 80) {
+              return s.fieldRequiredError;
+            }
+            return null;
+          },
+          onSubmitted: _durationPreset == _DurationPreset.custom
+              ? null
+              : (_) => _submit(),
+        ),
+        const SizedBox(height: SnaparaSpace.lg),
+        Text(
+          s.journeyGoalSectionLabel,
+          style: context.secondaryText.copyWith(fontWeight: FontWeight.w500),
+        ),
+        const SizedBox(height: SnaparaSpace.sm),
+        Wrap(
+          spacing: SnaparaSpace.sm,
+          runSpacing: SnaparaSpace.sm,
+          children: [
+            for (final goal in goalChoices)
+              _JourneyOptionPill(
+                label: DomainLabels.goalType(s, goal),
+                selected: _goal == goal,
+                onTap: () => setState(() => _goal = goal),
+              ),
+          ],
+        ),
+        const SizedBox(height: SnaparaSpace.lg),
+        Text(
+          s.journeyDurationLabel,
+          style: context.secondaryText.copyWith(fontWeight: FontWeight.w500),
+        ),
+        const SizedBox(height: SnaparaSpace.sm),
+        Wrap(
+          spacing: SnaparaSpace.sm,
+          runSpacing: SnaparaSpace.sm,
+          children: [
+            for (final (preset, label) in durationItems)
+              _JourneyOptionPill(
+                label: label,
+                selected: _durationPreset == preset,
+                onTap: () => setState(() => _durationPreset = preset),
+              ),
+          ],
+        ),
+        if (_durationPreset == _DurationPreset.custom) ...[
+          const SizedBox(height: SnaparaSpace.md),
+          TextFormField(
+            controller: _customDays,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.done,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            onFieldSubmitted: (_) => _submit(),
+            style: context.readingText,
+            decoration: InputDecoration(
+              labelText: s.journeyCustomDaysLabel,
+              hintText: s.journeyCustomDaysHint,
+              filled: true,
+              fillColor: widget.inModalSheet
+                  ? context.palette.surfaceContainer
+                  : context.palette.surfaceContainerLowest,
+              constraints: const BoxConstraints(
+                minHeight: SnaparaSpace.minTarget,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: SnaparaShape.control,
+                borderSide: BorderSide(
+                  color: context.palette.outlineVariant.withValues(alpha: 0.7),
                 ),
-            ],
-          ),
-          const SizedBox(height: SnaparaSpace.lg),
-          SnaparaHeading(s.journeyDurationLabel),
-          const SizedBox(height: SnaparaSpace.sm),
-          Wrap(
-            spacing: SnaparaSpace.sm,
-            runSpacing: SnaparaSpace.sm,
-            children: [
-              for (final days in _durationChoices)
-                SnaparaAction(
-                  label: days == null
-                      ? s.journeyDurationOpenEnded
-                      : s.journeyDurationDays(days),
-                  kind: _durationDays == days
-                      ? SnaparaActionStyle.primary
-                      : SnaparaActionStyle.secondary,
-                  onPressed: () => setState(() => _durationDays = days),
-                ),
-            ],
-          ),
-          const SizedBox(height: SnaparaSpace.xl),
-          SnaparaAction(
-            label: s.saveAction,
-            onPressed: _saving ? null : _submit,
+              ),
+              errorMaxLines: 2,
+            ),
+            validator: (value) {
+              if (_durationPreset != _DurationPreset.custom) return null;
+              final parsed = int.tryParse((value ?? '').trim());
+              if (parsed == null || parsed < 1 || parsed > 3650) {
+                return s.journeyCustomDaysInvalid;
+              }
+              return null;
+            },
           ),
         ],
+        const SizedBox(height: SnaparaSpace.lg),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsetsDirectional.only(top: 2),
+              child: Icon(
+                Icons.info_outline_rounded,
+                size: 16,
+                color: context.palette.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(width: SnaparaSpace.sm),
+            Expanded(
+              child: Text(
+                s.journeyTierComparison,
+                style: context.secondaryText.copyWith(fontSize: 12.5),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+
+    final ctaLabel = widget.editing == null
+        ? s.journeyStartAction
+        : s.saveAction;
+
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) {
+        final error = widget.controller.error;
+        final errorText = switch (error) {
+          StorageFailure.limit => s.journeyFreeLimitNotice,
+          StorageFailure.invalidMedia => s.fieldRequiredError,
+          null => null,
+          _ => s.workspaceErrorBody,
+        };
+        return Form(
+          key: _form,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (widget.inModalSheet)
+                cardFields
+              else
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: context.palette.surfaceContainerLow,
+                    borderRadius: SnaparaShape.surface,
+                    border: Border.all(
+                      color: context.palette.outlineVariant.withValues(
+                        alpha: 0.65,
+                      ),
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(SnaparaSpace.lg),
+                    child: cardFields,
+                  ),
+                ),
+              if (errorText != null) ...[
+                const SizedBox(height: SnaparaSpace.md),
+                Semantics(
+                  liveRegion: true,
+                  child: SnaparaSurface(
+                    child: Text(errorText, style: context.readingText),
+                  ),
+                ),
+              ],
+              const SizedBox(height: SnaparaSpace.xl),
+              SnaparaAction(
+                label: ctaLabel,
+                onPressed: _saving ? null : _submit,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _JourneyOptionPill extends StatelessWidget {
+  const _JourneyOptionPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final background = selected
+        ? context.palette.primary
+        : context.palette.surfaceContainerHigh;
+    final foreground = selected
+        ? context.palette.onPrimary
+        : context.palette.onSurface;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: background,
+        borderRadius: BorderRadius.circular(24),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          splashFactory: NoSplash.splashFactory,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: SnaparaSpace.minTarget,
+              minWidth: SnaparaSpace.minTarget,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: SnaparaSpace.lg,
+                vertical: SnaparaSpace.sm,
+              ),
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  label,
+                  style: context.secondaryText.copyWith(
+                    color: foreground,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

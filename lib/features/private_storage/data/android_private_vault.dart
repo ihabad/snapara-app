@@ -256,10 +256,18 @@ final class AndroidPrivateVaultGateway
       throw const StorageException(StorageFailure.locked);
     }
     try {
-      return await _channel.invokeMethod<T>(method, {
+      final result = await _channel.invokeMethod<T>(method, {
         ...arguments,
         'lease': lease,
       });
+      if (method == 'restoreEncryptedBackup' &&
+          result is Map &&
+          result['lease'] is String) {
+        _lease = result['lease'] as String;
+      } else if (method == 'eraseLocalVault') {
+        _lease = null;
+      }
+      return result;
     } on MissingPluginException {
       throw const StorageException(StorageFailure.unavailable);
     } on PlatformException catch (error) {

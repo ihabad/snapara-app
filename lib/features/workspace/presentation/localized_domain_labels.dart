@@ -19,8 +19,10 @@ import '../../timeline/domain/timeline_event.dart';
 abstract final class DomainLabels {
   static String goalType(AppLocalizations s, JourneyGoalType goal) =>
       switch (goal) {
-        JourneyGoalType.fitness => s.goalFitness,
+        JourneyGoalType.strength => s.goalStrength,
+        JourneyGoalType.endurance => s.goalEndurance,
         JourneyGoalType.wellness => s.goalWellness,
+        JourneyGoalType.fitness => s.goalFitness,
         JourneyGoalType.recovery => s.goalRecovery,
         JourneyGoalType.custom => s.goalCustom,
       };
@@ -315,48 +317,62 @@ class _DayChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fullLabel = DateFormat.MMMMEEEEd(locale).format(date);
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: fullLabel,
-      excludeSemantics: true,
-      child: Material(
-        color: selected
-            ? context.palette.surfaceContainerHigh
-            : Colors.transparent,
-        borderRadius: SnaparaShape.control,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          splashFactory: NoSplash.splashFactory,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: SnaparaSpace.minTarget),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    DateFormat.E(locale).format(date),
-                    style: context.metadata.copyWith(
-                      color: selected
-                          ? context.palette.primary
-                          : context.palette.onSurfaceVariant,
+    final background = selected
+        ? context.palette.primary
+        : context.palette.surfaceContainerLow;
+    final dayColor = selected
+        ? context.palette.onPrimary
+        : context.palette.onSurfaceVariant;
+    final dateColor = selected
+        ? context.palette.onPrimary
+        : context.palette.onSurface;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: fullLabel,
+        excludeSemantics: true,
+        child: Material(
+          color: background,
+          shape: RoundedRectangleBorder(
+            borderRadius: SnaparaShape.control,
+            side: BorderSide(
+              color: selected
+                  ? context.palette.primary
+                  : context.palette.outlineVariant.withValues(alpha: 0.65),
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            splashFactory: NoSplash.splashFactory,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: SnaparaSpace.minTarget),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      DateFormat.E(locale).format(date),
+                      style: context.metadata.copyWith(
+                        color: dayColor,
+                        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                      ),
+                      textAlign: TextAlign.center,
                     ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    DateFormat.d(locale).format(date),
-                    style: context.readingText.copyWith(
-                      color: selected
-                          ? context.palette.onSurface
-                          : context.palette.onSurfaceVariant,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                      fontFeatures: context.metadata.fontFeatures,
+                    const SizedBox(height: 3),
+                    Text(
+                      DateFormat.d(locale).format(date),
+                      style: context.readingText.copyWith(
+                        color: dateColor,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: context.metadata.fontFeatures,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

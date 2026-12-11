@@ -24,6 +24,7 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Size
 import android.view.Surface
+import androidx.core.content.FileProvider
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -48,10 +49,13 @@ internal class ProductionMediaPlugin(
     private var channel: MethodChannel? = null
     private var permissionCallback: MethodChannel.Result? = null
     private var pickerCallback: MethodChannel.Result? = null
+    private var documentCallback: MethodChannel.Result? = null
+    private var documentMode: String? = null
     private var pendingPickedTokens: List<String>? = null
     private var camera: ProductionCamera? = null
     private var askingPermission = false
     private var pickingPhotos = false
+    private var pickingDocument = false
 
     fun attach(messenger: BinaryMessenger) {
         detach()
@@ -66,10 +70,14 @@ internal class ProductionMediaPlugin(
         closeCamera()
         permissionCallback?.error("unavailable", null, null)
         pickerCallback?.error("unavailable", null, null)
+        documentCallback?.error("unavailable", null, null)
         permissionCallback = null
         pickerCallback = null
+        documentCallback = null
+        documentMode = null
         pendingPickedTokens = null
         picked.clear()
+        VaultDocumentUris.clear()
         cleanAllStagingFiles()
         runCatching { activity.application.unregisterActivityLifecycleCallbacks(this) }
         channel?.setMethodCallHandler(null)
@@ -126,6 +134,35 @@ internal class ProductionMediaPlugin(
                 "discardAllStaged" -> {
                     picked.clear()
                     cleanAllStagingFiles()
+                    result.success(null)
+                }
+                "pickSaveDocument" -> {
+                    val fileName = call.argument<String>("fileName") ?: fail("invalidMedia")
+                    val mimeType = call.argument<String>("mimeType") ?: "application/octet-stream"
+                    launchDocumentCreate(fileName, mimeType, result)
+                }
+                "pickOpenDocument" -> {
+                    launchDocumentOpen(result)
+                }
+                "shareExportTicket" -> {
+                    val ticket = call.argument<String>("ticket") ?: fail("missing")
+                    val mimeType = call.argument<String>("mimeType") ?: "*/*"
+                    shareExportTicket(ticket, mimeType)
+                    result.success(null)
+                }
+                "saveExportTicketToUri" -> {
+                    val ticket = call.argument<String>("ticket") ?: fail("missing")
+                    val uriToken = call.argument<String>("uriToken") ?: fail("missing")
+                    saveExportTicketToUri(ticket, uriToken)
+                    result.success(null)
+                }
+                "clearExportCache" -> {
+                    StudioExportEngine.clearAllExports(activity)
+                    result.success(null)
+                }
+                "deleteExportTicket" -> {
+                    val ticket = call.argument<String>("ticket") ?: fail("missing")
+                    StudioExportEngine.deleteExportTicket(activity, ticket)
                     result.success(null)
                 }
                 else -> result.notImplemented()
@@ -213,7 +250,94 @@ internal class ProductionMediaPlugin(
         }
     }
 
+    private fun launchDocumentCreate(fileName: String, mimeType: String, result: MethodChannel.Result) {
+        if (documentCallback != null) fail("unavailable")
+        val safeName = File(fileName).name
+        if (safeName.isBlank() || safeName.contains("..")) fail("invalidMedia")
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(mimeType)
+            .putExtra(Intent.EXTRA_TITLE, safeName)
+        documentCallback = result
+        documentMode = "save"
+        pickingDocument = true
+        try {
+            activity.startActivityForResult(intent, DOCUMENT_REQUEST_CODE)
+        } catch (error: RuntimeException) {
+            documentCallback = null
+            documentMode = null
+            pickingDocument = false
+            throw error
+        }
+    }
+
+    private fun launchDocumentOpen(result: MethodChannel.Result) {
+        if (documentCallback != null) fail("unavailable")
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("*/*")
+        documentCallback = result
+        documentMode = "open"
+        pickingDocument = true
+        try {
+            activity.startActivityForResult(intent, DOCUMENT_REQUEST_CODE)
+        } catch (error: RuntimeException) {
+            documentCallback = null
+            documentMode = null
+            pickingDocument = false
+            throw error
+        }
+    }
+
+    private fun shareExportTicket(ticket: String, mimeType: String) {
+        val safeName = File(ticket).name
+        if (safeName != ticket || safeName.contains("..")) fail("invalidMedia")
+        val file = File(StudioExportEngine.shareExportsDir(activity), safeName)
+        if (!file.isFile) fail("missing")
+        val authority = "${activity.packageName}.shareprovider"
+        val contentUri = FileProvider.getUriForFile(activity, authority, file)
+        val shareIntent = Intent(Intent.ACTION_SEND)
+            .setType(mimeType)
+            .putExtra(Intent.EXTRA_STREAM, contentUri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        activity.startActivity(Intent.createChooser(shareIntent, null))
+    }
+
+    private fun saveExportTicketToUri(ticket: String, uriToken: String) {
+        val safeName = File(ticket).name
+        if (safeName != ticket || safeName.contains("..")) fail("invalidMedia")
+        val file = File(StudioExportEngine.shareExportsDir(activity), safeName)
+        if (!file.isFile) fail("missing")
+        val uri = VaultDocumentUris.consumeOutput(uriToken) ?: fail("missing")
+        val out = activity.contentResolver.openOutputStream(uri) ?: fail("unavailable")
+        out.use { dst ->
+            file.inputStream().use { src ->
+                src.copyTo(dst)
+            }
+            dst.flush()
+        }
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+        if (requestCode == DOCUMENT_REQUEST_CODE) {
+            pickingDocument = false
+            val callback = documentCallback ?: return false
+            val mode = documentMode
+            documentCallback = null
+            documentMode = null
+            if (resultCode != Activity.RESULT_OK || data?.data == null) {
+                callback.success(null)
+                return true
+            }
+            val uri = data.data!!
+            val token = if (mode == "open") {
+                VaultDocumentUris.registerInput(uri)
+            } else {
+                VaultDocumentUris.registerOutput(uri)
+            }
+            callback.success(token)
+            return true
+        }
         if (requestCode != PICK_PHOTOS_CODE) return false
         pickingPhotos = false
         val callback = pickerCallback ?: return false
@@ -320,7 +444,7 @@ internal class ProductionMediaPlugin(
         if (closeCamera()) {
             channel?.invokeMethod("cameraInterrupted", null)
         }
-        if (!pickingPhotos && !askingPermission) {
+        if (!pickingPhotos && !askingPermission && !pickingDocument) {
             cleanAllStagingFiles()
         }
     }
@@ -348,6 +472,7 @@ internal class ProductionMediaPlugin(
         const val CHANNEL_NAME = "app.snapara/vault_media"
         private const val CAMERA_PERMISSION_CODE = 5481
         private const val PICK_PHOTOS_CODE = 5482
+        private const val DOCUMENT_REQUEST_CODE = 5483
     }
 }
 

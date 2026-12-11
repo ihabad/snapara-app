@@ -18,6 +18,10 @@ import '../features/private_storage/data/android_private_vault.dart';
 import '../features/private_storage/presentation/private_vault_session_controller.dart';
 import '../features/progress/data/progress_repository.dart';
 import '../features/progress/presentation/progress_controller.dart';
+import '../features/reports/data/vault_studio_repository.dart';
+import '../features/reports/domain/studio_models.dart';
+import '../features/reports/presentation/reports_controller.dart';
+import '../features/reports/presentation/vault_backup_controller.dart';
 import '../features/settings/data/preferences_repository.dart';
 import '../features/settings/presentation/preferences_controller.dart';
 import '../features/timeline/data/timeline_repository.dart';
@@ -37,6 +41,8 @@ class MyApp extends StatefulWidget {
     this.vaultGateway,
     this.captureRepository,
     this.captureDriver,
+    this.studioRepository,
+    this.backupRepository,
     this.observeAppLifecycle = true,
     this.emulatorPreview = false,
     super.key,
@@ -49,6 +55,8 @@ class MyApp extends StatefulWidget {
   final PrivateVaultGateway? vaultGateway;
   final ProductionCaptureRepository? captureRepository;
   final DeviceCaptureDriver? captureDriver;
+  final StudioRepository? studioRepository;
+  final BackupAndDeletionRepository? backupRepository;
   final bool observeAppLifecycle;
   final bool emulatorPreview;
 
@@ -98,6 +106,20 @@ class _MyAppState extends State<MyApp> {
   late final DeviceCaptureDriver? _captureDriver =
       widget.captureDriver ??
       (_captureRepository == null ? null : ProductionCameraDriver());
+  late final VaultStudioAndBackupRepository? _defaultStudioAndBackup =
+      _catalogGateway == null
+      ? null
+      : VaultStudioAndBackupRepository(_catalogGateway);
+  late final StudioRepository? _studioRepository =
+      widget.studioRepository ?? _defaultStudioAndBackup;
+  late final BackupAndDeletionRepository? _backupRepository =
+      widget.backupRepository ?? _defaultStudioAndBackup;
+  late final ReportsController? _reports = _studioRepository == null
+      ? null
+      : ReportsController(_studioRepository);
+  late final VaultBackupController? _backup = _backupRepository == null
+      ? null
+      : VaultBackupController(_backupRepository);
 
   late final _workspace = WorkspaceController(
     widget.workspace ??
@@ -126,7 +148,10 @@ class _MyAppState extends State<MyApp> {
     progress: _progress,
     capture: _capture,
     captureDriver: _captureDriver,
+    reports: _reports,
+    backup: _backup,
     onSyncDomainData: _syncDomainControllers,
+    onVaultErased: _handleVaultResetOrRestore,
     extraRefresh: _offlineAccessRevision,
     allowsOfflineAccess: () =>
         _offlineAuthorizedUid != null &&
@@ -247,6 +272,31 @@ class _MyAppState extends State<MyApp> {
     unawaited(_progress?.load(journeyId: activeId));
     unawaited(_capture?.loadForJourney(activeId));
     unawaited(_capture?.loadTrash(journeyId: activeId));
+    _reports?.seedDefaultPrivacy(
+      ExportPrivacyOptions(
+        facePrivacyMode: _preferences.facePrivacyMode,
+        hideIdentity: _preferences.hideIdentityOnExport,
+        hideDates: _preferences.hideDatesOnExport,
+        hideWeight: true,
+      ),
+    );
+    unawaited(
+      _reports?.load(
+        journeyId: activeId,
+        includeWeight: !_preferences.hideWeightTracking,
+        journeyStart: _journeys.activeJourney?.startedAt,
+      ),
+    );
+  }
+
+  void _handleVaultResetOrRestore() {
+    _clearDomainControllers();
+    if (_workspace.stage == WorkspaceStage.ready) {
+      unawaited(_journeys?.load());
+      unawaited(_backup?.loadDiagnostics());
+    } else {
+      unawaited(_workspace.retry());
+    }
   }
 
   void _clearDomainControllers() {
@@ -256,6 +306,8 @@ class _MyAppState extends State<MyApp> {
     _lifestyle?.clear();
     _progress?.clear();
     _capture?.clear();
+    _reports?.clear();
+    _backup?.clear();
     unawaited(_captureDriver?.close() ?? Future.value());
     unawaited(_captureRepository?.close() ?? Future.value());
   }
@@ -290,6 +342,8 @@ class _MyAppState extends State<MyApp> {
     _journeys?.removeListener(_onJourneysChanged);
     _router.dispose();
     _offlineAccessRevision.dispose();
+    _backup?.dispose();
+    _reports?.dispose();
     _capture?.dispose();
     if (widget.captureDriver == null) {
       unawaited(_captureDriver?.close() ?? Future.value());

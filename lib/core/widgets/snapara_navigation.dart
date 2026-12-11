@@ -55,7 +55,7 @@ class SnaparaNavigation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ColoredBox(
-    color: context.palette.surfaceContainerLow,
+    color: context.palette.surface,
     child: SafeArea(
       top: false,
       child: LayoutBuilder(
@@ -92,23 +92,40 @@ class SnaparaNavigation extends StatelessWidget {
               ),
             );
           }
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SnaparaDivider(),
-              Row(
-                children: [
-                  for (final (index, entry) in destinations.indexed)
-                    Expanded(
-                      child: _DestinationButton(
-                        destination: entry,
-                        selected: index == selectedIndex,
-                        prominent: index == prominentIndex,
-                      ),
-                    ),
-                ],
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(
+              SnaparaSpace.lg,
+              SnaparaSpace.xs,
+              SnaparaSpace.lg,
+              SnaparaSpace.sm,
+            ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: context.palette.surfaceContainerLow,
+                borderRadius: SnaparaShape.surface,
+                border: Border.all(
+                  color: context.palette.outlineVariant.withValues(alpha: 0.65),
+                ),
               ),
-            ],
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: SnaparaSpace.xs,
+                  vertical: 2,
+                ),
+                child: Row(
+                  children: [
+                    for (final (index, entry) in destinations.indexed)
+                      Expanded(
+                        child: _DestinationButton(
+                          destination: entry,
+                          selected: index == selectedIndex,
+                          prominent: index == prominentIndex,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
           );
         },
       ),
@@ -129,7 +146,9 @@ class _DestinationButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected || prominent
+    final color = selected
+        ? context.accentInk
+        : prominent
         ? context.palette.onSurface
         : context.palette.onSurfaceVariant;
     return Semantics(
@@ -179,7 +198,7 @@ class _DestinationButton extends StatelessWidget {
                     height: 2,
                     width: 12,
                     child: selected
-                        ? ColoredBox(color: context.palette.primary)
+                        ? ColoredBox(color: context.accentInk)
                         : null,
                   ),
                 ],

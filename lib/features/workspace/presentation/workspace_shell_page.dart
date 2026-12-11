@@ -9,6 +9,7 @@ import '../../../core/widgets/snapara_scaffold.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../authentication/domain/account_boundary.dart';
 import '../../authentication/presentation/account_boundary_controller.dart';
+import '../../authentication/presentation/auth_pages.dart';
 import '../../capture/presentation/capture_tab_view.dart';
 import '../../capture/presentation/production_capture_controller.dart';
 import '../../journeys/presentation/journey_controller.dart';
@@ -16,6 +17,8 @@ import '../../lifestyle/presentation/lifestyle_controller.dart';
 import '../../lifestyle/presentation/lifestyle_tab_view.dart';
 import '../../progress/presentation/progress_controller.dart';
 import '../../progress/presentation/progress_tab_view.dart';
+import '../../reports/presentation/reports_controller.dart';
+import '../../reports/presentation/reports_tab_view.dart';
 import '../../settings/presentation/preferences_controller.dart';
 import '../../timeline/presentation/today_controller.dart';
 import '../../timeline/presentation/today_tab_view.dart';
@@ -33,6 +36,7 @@ class WorkspaceShellPage extends StatelessWidget {
     this.lifestyle,
     this.progress,
     this.capture,
+    this.reports,
     this.onSyncDomainData,
     this.onVerifyOnline,
     super.key,
@@ -47,6 +51,7 @@ class WorkspaceShellPage extends StatelessWidget {
   final LifestyleController? lifestyle;
   final ProgressController? progress;
   final ProductionCaptureController? capture;
+  final ReportsController? reports;
   final VoidCallback? onSyncDomainData;
   final VoidCallback? onVerifyOnline;
 
@@ -65,10 +70,29 @@ class WorkspaceShellPage extends StatelessWidget {
       SnaparaTab.reports => s.showcaseStudio,
     };
 
+    final hasReadyDomain =
+        workspace.stage == WorkspaceStage.ready &&
+        (workspace.overview?.localVaultReady ?? false) &&
+        journeys != null &&
+        today != null &&
+        lifestyle != null &&
+        progress != null &&
+        preferences != null;
+    final showTabHeading =
+        !hasReadyDomain ||
+        (currentTab != SnaparaTab.today &&
+            currentTab != SnaparaTab.progress &&
+            currentTab != SnaparaTab.capture &&
+            currentTab != SnaparaTab.reports);
+
     return SnaparaScaffold(
       header: Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(20, 4, 12, 0),
         child: SnaparaTopBar(
+          leading: const Padding(
+            padding: EdgeInsetsDirectional.only(end: 10),
+            child: SnaparaBrandMark(size: 28),
+          ),
           title: s.showcaseBrand,
           trailing: SnaparaIconButton(
             label: s.showcaseProfile,
@@ -83,8 +107,11 @@ class WorkspaceShellPage extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SnaparaHeading(tabTitle, page: true),
-              const SizedBox(height: SnaparaSpace.lg),
+              if (showTabHeading) ...[
+                SnaparaHeading(tabTitle, page: true),
+                const SizedBox(height: SnaparaSpace.lg),
+              ] else
+                const SizedBox(height: SnaparaSpace.sm),
               switch (workspace.stage) {
                 WorkspaceStage.empty || WorkspaceStage.loading => SnaparaState(
                   kind: SnaparaStateKind.loading,
@@ -184,6 +211,7 @@ class WorkspaceShellPage extends StatelessWidget {
         preferences: preferences!,
         isPro: isPro,
         onSyncAll: sync,
+        capture: capture,
       ),
       SnaparaTab.lifestyle => LifestyleTabView(
         journeys: journeys!,
@@ -197,14 +225,20 @@ class WorkspaceShellPage extends StatelessWidget {
         progress: progress!,
         preferences: preferences!,
         onSyncAll: sync,
+        capture: capture,
       ),
       SnaparaTab.capture => capture == null
           ? _TabContent(tab: currentTab, overview: overview)
           : CaptureTabView(journeys: journeys!, capture: capture!),
-      SnaparaTab.reports => _TabContent(
-        tab: currentTab,
-        overview: overview,
-      ),
+      SnaparaTab.reports => reports == null || capture == null
+          ? _TabContent(tab: currentTab, overview: overview)
+          : ReportsTabView(
+              journeys: journeys!,
+              capture: capture!,
+              reports: reports!,
+              preferences: preferences!,
+              isPro: isPro,
+            ),
     };
   }
 }

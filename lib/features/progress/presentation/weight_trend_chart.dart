@@ -107,7 +107,7 @@ class WeightTrendChart extends StatelessWidget {
                     movingAverageGrams: movingAverageGrams,
                     percentageMode: percentageMode,
                     selectedIndex: safeIdx,
-                    lineColor: context.palette.primary,
+                    lineColor: context.accentInk,
                     avgColor: context.palette.onSurfaceVariant,
                     gridColor: context.palette.outlineVariant,
                   ),
@@ -175,11 +175,29 @@ class _WeightLinePainter extends CustomPainter {
     final h = math.max(1.0, size.height - padY * 2);
 
     final gridPaint = Paint()
-      ..color = gridColor.withValues(alpha: 0.45)
-      ..strokeWidth = 0.75;
+      ..color = gridColor.withValues(alpha: 0.4)
+      ..strokeWidth = 0.85;
     for (var i = 0; i <= 2; i++) {
       final y = padY + (h * i / 2);
-      canvas.drawLine(Offset(padX, y), Offset(size.width - padX, y), gridPaint);
+      const dashWidth = 4.0;
+      const dashGap = 4.0;
+      var x = padX;
+      while (x < size.width - padX) {
+        final endX = math.min(x + dashWidth, size.width - padX);
+        canvas.drawLine(Offset(x, y), Offset(endX, y), gridPaint);
+        x += dashWidth + dashGap;
+      }
+    }
+
+    // Subtle X-axis tick markers along bottom.
+    final markerCount = math.min(6, math.max(3, records.length));
+    for (var i = 0; i < markerCount; i++) {
+      final mx = padX + (w * i / math.max(1, markerCount - 1));
+      canvas.drawCircle(
+        Offset(mx, size.height - 4),
+        1.5,
+        Paint()..color = gridColor.withValues(alpha: 0.65),
+      );
     }
 
     final firstGrams = records.first.weightGrams.toDouble();
@@ -204,7 +222,7 @@ class _WeightLinePainter extends CustomPainter {
       minV -= 1.0;
       maxV += 1.0;
     } else {
-      final pad = (maxV - minV) * 0.12;
+      final pad = (maxV - minV) * 0.14;
       minV -= pad;
       maxV += pad;
     }
@@ -223,7 +241,7 @@ class _WeightLinePainter extends CustomPainter {
     canvas.drawLine(
       Offset(padX, startPoint.dy),
       Offset(size.width - padX, startPoint.dy),
-      gridPaint..color = avgColor.withValues(alpha: 0.35),
+      gridPaint..color = avgColor.withValues(alpha: 0.30),
     );
 
     if (records.length > 1) {
@@ -236,19 +254,41 @@ class _WeightLinePainter extends CustomPainter {
       canvas.drawPath(
         avgPath,
         Paint()
-          ..color = avgColor.withValues(alpha: 0.55)
+          ..color = avgColor.withValues(alpha: 0.45)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5,
+          ..strokeWidth = 1.4,
       );
 
-      // Primary smooth curve.
-      final mainPath = Path();
+      // Primary smooth curve + soft vertical gradient area under curve.
       final pts = [for (var i = 0; i < values.length; i++) pointAt(i, values[i])];
-      mainPath.moveTo(pts.first.dx, pts.first.dy);
+      final mainPath = Path()..moveTo(pts.first.dx, pts.first.dy);
       for (var i = 0; i < pts.length - 1; i++) {
         final midX = (pts[i].dx + pts[i + 1].dx) / 2;
-        mainPath.cubicTo(midX, pts[i].dy, midX, pts[i + 1].dy, pts[i + 1].dx, pts[i + 1].dy);
+        mainPath.cubicTo(
+          midX,
+          pts[i].dy,
+          midX,
+          pts[i + 1].dy,
+          pts[i + 1].dx,
+          pts[i + 1].dy,
+        );
       }
+      final fillPath = Path.from(mainPath)
+        ..lineTo(pts.last.dx, padY + h)
+        ..lineTo(pts.first.dx, padY + h)
+        ..close();
+      canvas.drawPath(
+        fillPath,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              lineColor.withValues(alpha: 0.28),
+              lineColor.withValues(alpha: 0.0),
+            ],
+          ).createShader(Rect.fromLTWH(padX, padY, w, h)),
+      );
       canvas.drawPath(
         mainPath,
         Paint()
@@ -264,10 +304,15 @@ class _WeightLinePainter extends CustomPainter {
       Offset(sel.dx, padY),
       Offset(sel.dx, size.height - padY),
       Paint()
-        ..color = avgColor.withValues(alpha: 0.45)
+        ..color = avgColor.withValues(alpha: 0.4)
         ..strokeWidth = 1.0,
     );
-    canvas.drawCircle(sel, 5.5, Paint()..color = lineColor);
+    canvas.drawCircle(
+      sel,
+      10.0,
+      Paint()..color = lineColor.withValues(alpha: 0.26),
+    );
+    canvas.drawCircle(sel, 5.2, Paint()..color = lineColor);
   }
 
   @override

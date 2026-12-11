@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/widgets/snapara_components.dart';
 import '../core/widgets/snapara_media.dart';
 import '../core/widgets/snapara_scaffold.dart';
+import '../features/authentication/domain/account_boundary.dart';
 import '../features/authentication/presentation/account_boundary_controller.dart';
 import '../features/authentication/presentation/auth_pages.dart';
 import '../features/authentication/presentation/authentication_controller.dart';
@@ -18,6 +19,10 @@ import '../features/journeys/domain/journey.dart';
 import '../features/journeys/presentation/journey_controller.dart';
 import '../features/lifestyle/presentation/lifestyle_controller.dart';
 import '../features/progress/presentation/progress_controller.dart';
+import '../features/reports/presentation/reports_controller.dart';
+import '../features/reports/presentation/storage_backup_page.dart';
+import '../features/reports/presentation/studio_movie_page.dart';
+import '../features/reports/presentation/vault_backup_controller.dart';
 import '../features/settings/presentation/preferences_controller.dart';
 import '../features/timeline/presentation/today_controller.dart';
 import '../features/workspace/domain/workspace_section.dart';
@@ -37,7 +42,10 @@ GoRouter createAppRouter({
   ProgressController? progress,
   ProductionCaptureController? capture,
   DeviceCaptureDriver? captureDriver,
+  ReportsController? reports,
+  VaultBackupController? backup,
   VoidCallback? onSyncDomainData,
+  VoidCallback? onVaultErased,
   Listenable? extraRefresh,
   bool Function()? allowsOfflineAccess,
   VoidCallback? onVerifyOnline,
@@ -69,11 +77,11 @@ GoRouter createAppRouter({
     );
   }
 
-  const publicRoutes = {'/welcome', '/sign-in', '/register', '/reset-password'};
+  const publicRoutes = {'/sign-in', '/register', '/reset-password'};
   const verifyRoute = '/verify-email';
 
   return GoRouter(
-    initialLocation: '/welcome',
+    initialLocation: '/sign-in',
     refreshListenable: Listenable.merge([
       authentication,
       accountBoundary,
@@ -83,7 +91,7 @@ GoRouter createAppRouter({
     redirect: (context, state) {
       final location = state.matchedLocation;
       if (authentication.stage == AuthenticationStage.signedOut) {
-        return publicRoutes.contains(location) ? null : '/welcome';
+        return publicRoutes.contains(location) ? null : '/sign-in';
       }
       final hasVerifiedSession =
           authentication.stage == AuthenticationStage.verified ||
@@ -93,11 +101,14 @@ GoRouter createAppRouter({
         return location == verifyRoute ? null : verifyRoute;
       }
       if (location == '/' ||
+          location == '/welcome' ||
           location == verifyRoute ||
           publicRoutes.contains(location)) {
         return SnaparaTab.today.path;
       }
-      if (location.startsWith('/capture') &&
+      if ((location.startsWith('/capture') ||
+              location.startsWith('/reports') ||
+              location == '/profile/storage-backup') &&
           (workspace.stage == WorkspaceStage.vaultLocked ||
               workspace.stage == WorkspaceStage.offlineExpired)) {
         return SnaparaTab.today.path;
@@ -107,12 +118,15 @@ GoRouter createAppRouter({
     routes: [
       GoRoute(
         path: '/welcome',
-        builder: (context, state) => WelcomePage(preferences: preferences),
+        redirect: (context, state) => '/sign-in',
       ),
       GoRoute(
         path: '/sign-in',
-        builder: (context, state) =>
-            CredentialsPage(controller: authentication, registerMode: false),
+        builder: (context, state) => CredentialsPage(
+          controller: authentication,
+          registerMode: false,
+          preferences: preferences,
+        ),
       ),
       GoRoute(
         path: '/register',
@@ -144,27 +158,43 @@ GoRouter createAppRouter({
             lifestyle: lifestyle,
             progress: progress,
             capture: capture,
+            reports: reports,
             onSyncDomainData: onSyncDomainData,
             onVerifyOnline: onVerifyOnline,
           ),
         ),
       GoRoute(
         path: '/capture/camera',
-        builder: (context, state) => _guardedCaptureRoute(
-          context,
-          workspace: workspace,
-          journeys: journeys,
-          capture: capture,
-          onVerifyOnline: onVerifyOnline,
-          readyBuilder: (journey) => captureDriver == null
-              ? _captureUnavailableFallback(context)
-              : ProductionCameraPage(
-                  driver: captureDriver,
-                  capture: capture!,
-                  journeyId: journey.id,
-                  onPhotoSaved: onSyncDomainData ?? () {},
-                ),
-        ),
+        builder: (context, state) {
+          final poseParam = state.uri.queryParameters['pose'];
+          final initialPose = CapturePose.values.firstWhere(
+            (p) => p.name == poseParam,
+            orElse: () => CapturePose.front,
+          );
+          final rawTimer = int.tryParse(
+            state.uri.queryParameters['timer'] ?? '',
+          );
+          final initialTimer = const [0, 3, 10].contains(rawTimer)
+              ? rawTimer!
+              : 0;
+          return _guardedCaptureRoute(
+            context,
+            workspace: workspace,
+            journeys: journeys,
+            capture: capture,
+            onVerifyOnline: onVerifyOnline,
+            readyBuilder: (journey) => captureDriver == null
+                ? _captureUnavailableFallback(context)
+                : ProductionCameraPage(
+                    driver: captureDriver,
+                    capture: capture!,
+                    journeyId: journey.id,
+                    initialPose: initialPose,
+                    initialTimer: initialTimer,
+                    onPhotoSaved: onSyncDomainData ?? () {},
+                  ),
+          );
+        },
       ),
       GoRoute(
         path: '/capture/import',
@@ -213,12 +243,59 @@ GoRouter createAppRouter({
         ),
       ),
       GoRoute(
+        path: '/reports/studio',
+        builder: (context, state) => _guardedCaptureRoute(
+          context,
+          workspace: workspace,
+          journeys: journeys,
+          capture: capture,
+          onVerifyOnline: onVerifyOnline,
+          readyBuilder: (journey) => reports == null
+              ? _captureUnavailableFallback(context)
+              : ProductionStudioMoviePage(
+                  reports: reports,
+                  capture: capture!,
+                  preferences: preferences,
+                  isPro: accountBoundary.summary?.plan == PlanTier.pro,
+                ),
+        ),
+      ),
+      GoRoute(
         path: '/profile',
         builder: (context, state) => ProfilePage(
           auth: authentication,
           accountBoundary: accountBoundary,
           preferences: preferences,
+          backup: backup,
         ),
+      ),
+      GoRoute(
+        path: '/profile/storage-backup',
+        builder: (context, state) => ListenableBuilder(
+          listenable: workspace,
+          builder: (context, _) {
+            if (workspace.stage != WorkspaceStage.ready ||
+                backup == null ||
+                journeys == null) {
+              return WorkspaceShellPage(
+                currentTab: SnaparaTab.today,
+                workspace: workspace,
+                onVerifyOnline: onVerifyOnline,
+              );
+            }
+            return StorageAndBackupPage(
+              backup: backup,
+              preferences: preferences,
+              journeys: journeys,
+              auth: authentication,
+              onVaultDataChanged: onVaultErased ?? onSyncDomainData ?? () {},
+            );
+          },
+        ),
+      ),
+      GoRoute(
+        path: '/profile/privacy',
+        builder: (context, state) => const PrivacyTransparencyPage(),
       ),
     ],
   );

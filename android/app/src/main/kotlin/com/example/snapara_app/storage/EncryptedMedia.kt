@@ -157,6 +157,18 @@ internal object EncryptedMedia {
         }
     }
 
+    fun readOriginalToStream(
+        file: File,
+        record: MediaRecord,
+        key: ByteArray,
+        aad: ByteArray,
+        onChunk: (chunk: ByteArray, size: Int) -> Unit,
+    ) {
+        pullStream(file, record, key, aad) { chunk, _, size ->
+            onChunk(chunk, size)
+        }
+    }
+
     private fun pullStream(
         file: File,
         record: MediaRecord,

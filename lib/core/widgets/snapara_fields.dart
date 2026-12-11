@@ -14,6 +14,11 @@ class SnaparaField extends StatelessWidget {
     this.onChanged,
     this.onSubmitted,
     this.search = false,
+    this.externalLabel = false,
+    this.hintText,
+    this.fillColor,
+    this.autofillHints,
+    this.textCapitalization = TextCapitalization.none,
     super.key,
   });
 
@@ -27,14 +32,22 @@ class SnaparaField extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
   final bool search;
+  final bool externalLabel;
+  final String? hintText;
+  final Color? fillColor;
+  final Iterable<String>? autofillHints;
+  final TextCapitalization textCapitalization;
 
   @override
   Widget build(BuildContext context) {
+    final borderColor = context.palette.outlineVariant.withValues(alpha: 0.7);
     final outline = OutlineInputBorder(
       borderRadius: SnaparaShape.control,
-      borderSide: BorderSide.none,
+      borderSide: externalLabel
+          ? BorderSide(color: borderColor, width: 1)
+          : BorderSide.none,
     );
-    return TextFormField(
+    final field = TextFormField(
       controller: controller,
       textInputAction: action,
       keyboardType: keyboardType,
@@ -43,12 +56,18 @@ class SnaparaField extends StatelessWidget {
       enableSuggestions: false,
       enableIMEPersonalizedLearning: false,
       autocorrect: false,
+      autofillHints: autofillHints,
+      textCapitalization: textCapitalization,
       onChanged: onChanged,
       onFieldSubmitted: onSubmitted,
       style: context.readingText,
       decoration: InputDecoration(
-        labelText: label,
+        labelText: externalLabel ? null : label,
         labelStyle: context.secondaryText,
+        hintText: hintText,
+        hintStyle: context.secondaryText.copyWith(
+          color: context.palette.onSurfaceVariant.withValues(alpha: 0.72),
+        ),
         constraints: const BoxConstraints(minHeight: SnaparaSpace.minTarget),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
@@ -57,11 +76,11 @@ class SnaparaField extends StatelessWidget {
         prefixIcon: search ? const Icon(Icons.search_rounded, size: 20) : null,
         suffixIcon: suffix,
         filled: true,
-        fillColor: context.palette.surfaceContainer,
+        fillColor: fillColor ?? context.palette.surfaceContainer,
         border: outline,
         enabledBorder: outline,
         focusedBorder: outline.copyWith(
-          borderSide: BorderSide(color: context.palette.onSurfaceVariant),
+          borderSide: BorderSide(color: context.accentInk),
         ),
         errorBorder: outline.copyWith(
           borderSide: BorderSide(color: context.palette.error),
@@ -71,6 +90,21 @@ class SnaparaField extends StatelessWidget {
         ),
         errorMaxLines: 3,
       ),
+    );
+    if (!externalLabel) return field;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          label,
+          style: context.secondaryText.copyWith(
+            fontWeight: FontWeight.w500,
+            color: context.palette.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: SnaparaSpace.xs + 2),
+        field,
+      ],
     );
   }
 }

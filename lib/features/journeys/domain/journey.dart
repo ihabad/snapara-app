@@ -1,13 +1,19 @@
 enum JourneyGoalType {
-  fitness('fitness'),
+  strength('strength'),
+  endurance('endurance'),
   wellness('wellness'),
+  fitness('fitness'),
   recovery('recovery'),
   custom('custom');
 
   const JourneyGoalType(this.storageKey);
   final String storageKey;
 
+  static const primarySetupChoices = [strength, endurance, wellness];
+
   static JourneyGoalType fromKey(String? raw) => switch (raw) {
+    'strength' => JourneyGoalType.strength,
+    'endurance' => JourneyGoalType.endurance,
     'wellness' => JourneyGoalType.wellness,
     'recovery' => JourneyGoalType.recovery,
     'custom' => JourneyGoalType.custom,

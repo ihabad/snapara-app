@@ -65,7 +65,7 @@ internal data class WorkspaceOverviewCounts(
 }
 
 internal object MediaCatalog {
-    const val version = 5
+    const val version = 6
 
     fun connect(file: File, key: ByteArray, create: Boolean): SQLiteDatabase {
         System.loadLibrary("sqlcipher")
@@ -98,6 +98,7 @@ internal object MediaCatalog {
                 db.execSQL("CREATE INDEX media_pending ON media(pending)")
                 createCaptureTable(db)
                 createUnifiedV4Schema(db)
+                createStudioV6Schema(db)
                 db.version = version
             }
             db.version in 1 until version -> {
@@ -114,8 +115,11 @@ internal object MediaCatalog {
                     if (startingVersion <= 3) {
                         createUnifiedV4Schema(db)
                     }
-                    if (startingVersion == 4) {
+                    if (startingVersion <= 4) {
                         migrateV4ToV5(db)
+                    }
+                    if (startingVersion <= 5) {
+                        createStudioV6Schema(db)
                     }
                     db.version = version
                     beforeUpgradeCommit?.invoke()
@@ -279,6 +283,29 @@ internal object MediaCatalog {
                 "ALTER TABLE journeys ADD COLUMN duration_days INTEGER CHECK(duration_days IS NULL OR duration_days > 0)"
             )
         }
+    }
+
+    private fun createStudioV6Schema(db: SQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS saved_studio_projects (" +
+                "id TEXT PRIMARY KEY NOT NULL," +
+                "journey_id TEXT NOT NULL REFERENCES journeys(id) ON DELETE CASCADE," +
+                "kind TEXT NOT NULL," +
+                "title TEXT NOT NULL," +
+                "config_json TEXT NOT NULL," +
+                "status TEXT NOT NULL," +
+                "created_at INTEGER NOT NULL," +
+                "updated_at INTEGER NOT NULL)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS studio_projects_journey_updated ON saved_studio_projects(journey_id, updated_at DESC)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS vault_profile_settings (" +
+                "id INTEGER PRIMARY KEY NOT NULL CHECK(id = 1)," +
+                "height_mm INTEGER CHECK(height_mm IS NULL OR height_mm BETWEEN 1000 AND 2500)," +
+                "show_bmi INTEGER NOT NULL DEFAULT 0 CHECK(show_bmi IN (0,1))," +
+                "updated_at INTEGER NOT NULL)"
+        )
     }
 
     fun transaction(db: SQLiteDatabase, work: () -> Unit) {

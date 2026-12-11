@@ -10,6 +10,7 @@ import '../../authentication/domain/account_boundary.dart';
 import '../../authentication/presentation/account_boundary_controller.dart';
 import '../../authentication/presentation/auth_pages.dart';
 import '../../authentication/presentation/authentication_controller.dart';
+import '../../reports/presentation/vault_backup_controller.dart';
 import '../../settings/domain/app_preferences.dart';
 import '../../settings/presentation/preferences_controller.dart';
 
@@ -18,12 +19,14 @@ class ProfilePage extends StatelessWidget {
     required this.auth,
     required this.accountBoundary,
     required this.preferences,
+    this.backup,
     super.key,
   });
 
   final AuthenticationController auth;
   final AccountBoundaryController accountBoundary;
   final PreferencesController preferences;
+  final VaultBackupController? backup;
 
   @override
   Widget build(BuildContext context) {
@@ -102,6 +105,17 @@ class ProfilePage extends StatelessWidget {
                     icon: Icons.language_rounded,
                     title: s.showcaseLanguage,
                     onTap: () => showSnaparaLanguageSheet(context, preferences),
+                  ),
+                  if (backup != null)
+                    SnaparaRow(
+                      icon: Icons.backup_outlined,
+                      title: s.showcaseBackup,
+                      onTap: () => context.push('/profile/storage-backup'),
+                    ),
+                  SnaparaRow(
+                    icon: Icons.shield_outlined,
+                    title: s.privacyTransparencyTitle,
+                    onTap: () => context.push('/profile/privacy'),
                   ),
                 ],
               ),

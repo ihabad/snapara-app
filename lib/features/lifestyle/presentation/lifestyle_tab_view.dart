@@ -68,6 +68,22 @@ class LifestyleTabView extends StatelessWidget {
           (best, item) => item.totalMinutes > best ? item.totalMinutes : best,
         );
 
+        final totalKcal = data.nutrition.fold<int>(
+          0,
+          (sum, e) => sum + (e.calories ?? 0),
+        );
+        final totalSleepMin = data.sleep.fold<int>(
+          0,
+          (sum, e) => sum + e.durationMinutes,
+        );
+        final totalActivityMin = data.activities.fold<int>(
+          0,
+          (sum, e) => sum + e.durationMinutes,
+        );
+        final completedHabits = data.habits
+            .where((h) => h.completedToday >= h.targetPerDay)
+            .length;
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -84,11 +100,18 @@ class LifestyleTabView extends StatelessWidget {
                 lifestyle.load(journeyId: activeJourney.id, day: picked);
               },
             ),
-            const SizedBox(height: SnaparaSpace.xl),
+            const SizedBox(height: SnaparaSpace.lg),
 
-            // Nutrition section
-            _SectionHeader(
+            // 1. Nutrition grouped card
+            _LifestyleCategoryCard(
+              icon: Icons.restaurant_rounded,
               title: s.showcaseNutrition,
+              summary: data.nutrition.isEmpty
+                  ? null
+                  : (totalKcal > 0
+                        ? s.lifestyleCaloriesTotal(totalKcal)
+                        : '${data.nutrition.length}'),
+              completed: data.nutrition.isNotEmpty,
               actionLabel: s.showcaseQuickLog,
               onAdd: () async {
                 final changed = await showNutritionEditorSheet(
@@ -99,40 +122,45 @@ class LifestyleTabView extends StatelessWidget {
                 );
                 if (changed) onSyncAll();
               },
+              emptyHint: s.todayNoLogsForDay,
+              rows: [
+                for (final entry in data.nutrition)
+                  SnaparaRow(
+                    inset: 0,
+                    icon: Icons.restaurant_rounded,
+                    title:
+                        entry.note ?? DomainLabels.mealSlot(s, entry.mealSlot),
+                    subtitle: [
+                      DomainLabels.mealSlot(s, entry.mealSlot),
+                      if (entry.calories != null) '${entry.calories} kcal',
+                      timeFmt.format(entry.loggedAt),
+                    ].join(' · '),
+                    onTap: () async {
+                      final changed = await showNutritionEditorSheet(
+                        context,
+                        controller: lifestyle,
+                        journeyId: activeJourney.id,
+                        day: day,
+                        editing: entry,
+                      );
+                      if (changed) onSyncAll();
+                    },
+                  ),
+              ],
             ),
-            const SizedBox(height: SnaparaSpace.sm),
-            if (data.nutrition.isNotEmpty)
-              SnaparaGroup(
-                rows: [
-                  for (final entry in data.nutrition)
-                    SnaparaRow(
-                      icon: Icons.restaurant_rounded,
-                      title:
-                          entry.note ??
-                          DomainLabels.mealSlot(s, entry.mealSlot),
-                      subtitle: [
-                        DomainLabels.mealSlot(s, entry.mealSlot),
-                        if (entry.calories != null) '${entry.calories} kcal',
-                        timeFmt.format(entry.loggedAt),
-                      ].join(' · '),
-                      onTap: () async {
-                        final changed = await showNutritionEditorSheet(
-                          context,
-                          controller: lifestyle,
-                          journeyId: activeJourney.id,
-                          day: day,
-                          editing: entry,
-                        );
-                        if (changed) onSyncAll();
-                      },
-                    ),
-                ],
-              ),
-            const SizedBox(height: SnaparaSpace.lg),
+            const SizedBox(height: SnaparaSpace.md),
 
-            // Sleep section
-            _SectionHeader(
+            // 2. Sleep grouped card
+            _LifestyleCategoryCard(
+              icon: Icons.bedtime_outlined,
               title: s.showcaseSleep,
+              summary: data.sleep.isEmpty
+                  ? null
+                  : s.showcaseSleepDuration(
+                      totalSleepMin ~/ 60,
+                      totalSleepMin % 60,
+                    ),
+              completed: data.sleep.isNotEmpty,
               actionLabel: s.showcaseQuickLog,
               onAdd: () async {
                 final changed = await showSleepEditorSheet(
@@ -143,38 +171,62 @@ class LifestyleTabView extends StatelessWidget {
                 );
                 if (changed) onSyncAll();
               },
-            ),
-            const SizedBox(height: SnaparaSpace.sm),
-            if (data.sleep.isNotEmpty)
-              SnaparaGroup(
-                rows: [
-                  for (final entry in data.sleep)
-                    SnaparaRow(
-                      icon: Icons.bedtime_outlined,
-                      title: s.showcaseSleepDuration(
-                        entry.durationMinutes ~/ 60,
-                        entry.durationMinutes % 60,
-                      ),
-                      subtitle:
-                          '${s.sleepQualityLabel}: ${entry.quality}/5${entry.note != null ? ' · ${entry.note}' : ''}',
-                      onTap: () async {
-                        final changed = await showSleepEditorSheet(
-                          context,
-                          controller: lifestyle,
-                          journeyId: activeJourney.id,
-                          day: day,
-                          editing: entry,
-                        );
-                        if (changed) onSyncAll();
-                      },
+              emptyHint: s.todayNoLogsForDay,
+              rows: [
+                for (final entry in data.sleep)
+                  SnaparaRow(
+                    inset: 0,
+                    icon: Icons.bedtime_outlined,
+                    title: s.showcaseSleepDuration(
+                      entry.durationMinutes ~/ 60,
+                      entry.durationMinutes % 60,
                     ),
-                ],
-              ),
-            const SizedBox(height: SnaparaSpace.lg),
+                    subtitle:
+                        '${s.sleepQualityLabel}: ${entry.quality}/5${entry.note != null ? ' · ${entry.note}' : ''}',
+                    onTap: () async {
+                      final changed = await showSleepEditorSheet(
+                        context,
+                        controller: lifestyle,
+                        journeyId: activeJourney.id,
+                        day: day,
+                        editing: entry,
+                      );
+                      if (changed) onSyncAll();
+                    },
+                  ),
+              ],
+              footer: sleepWeek.isEmpty
+                  ? null
+                  : Padding(
+                      padding: const EdgeInsets.only(top: SnaparaSpace.md),
+                      child: SnaparaChart(
+                        label: s.showcaseSleepWeek,
+                        points: [
+                          for (final point in sleepWeek)
+                            (
+                              fraction: maxSleep == 0
+                                  ? 0.0
+                                  : point.totalMinutes / maxSleep,
+                              day: DateFormat.E(locale).format(point.day),
+                              value: s.showcaseSleepDuration(
+                                point.totalMinutes ~/ 60,
+                                point.totalMinutes % 60,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+            ),
+            const SizedBox(height: SnaparaSpace.md),
 
-            // Activity section
-            _SectionHeader(
+            // 3. Activity grouped card
+            _LifestyleCategoryCard(
+              icon: Icons.directions_walk_rounded,
               title: s.showcaseActivity,
+              summary: data.activities.isEmpty
+                  ? null
+                  : s.showcaseActivityDuration(totalActivityMin),
+              completed: data.activities.isNotEmpty,
               actionLabel: s.showcaseQuickLog,
               onAdd: () async {
                 final changed = await showActivityEditorSheet(
@@ -185,40 +237,45 @@ class LifestyleTabView extends StatelessWidget {
                 );
                 if (changed) onSyncAll();
               },
-            ),
-            const SizedBox(height: SnaparaSpace.sm),
-            if (data.activities.isNotEmpty)
-              SnaparaGroup(
-                rows: [
-                  for (final entry in data.activities)
-                    SnaparaRow(
-                      icon: Icons.directions_walk_rounded,
-                      title:
-                          entry.note ??
-                          DomainLabels.activityType(s, entry.activityType),
-                      subtitle: [
+              emptyHint: s.todayNoLogsForDay,
+              rows: [
+                for (final entry in data.activities)
+                  SnaparaRow(
+                    inset: 0,
+                    icon: Icons.directions_walk_rounded,
+                    title:
+                        entry.note ??
                         DomainLabels.activityType(s, entry.activityType),
-                        s.showcaseActivityDuration(entry.durationMinutes),
-                        timeFmt.format(entry.loggedAt),
-                      ].join(' · '),
-                      onTap: () async {
-                        final changed = await showActivityEditorSheet(
-                          context,
-                          controller: lifestyle,
-                          journeyId: activeJourney.id,
-                          day: day,
-                          editing: entry,
-                        );
-                        if (changed) onSyncAll();
-                      },
-                    ),
-                ],
-              ),
-            const SizedBox(height: SnaparaSpace.lg),
+                    subtitle: [
+                      DomainLabels.activityType(s, entry.activityType),
+                      s.showcaseActivityDuration(entry.durationMinutes),
+                      timeFmt.format(entry.loggedAt),
+                    ].join(' · '),
+                    onTap: () async {
+                      final changed = await showActivityEditorSheet(
+                        context,
+                        controller: lifestyle,
+                        journeyId: activeJourney.id,
+                        day: day,
+                        editing: entry,
+                      );
+                      if (changed) onSyncAll();
+                    },
+                  ),
+              ],
+            ),
+            const SizedBox(height: SnaparaSpace.md),
 
-            // Habits section
-            _SectionHeader(
+            // 4. Habits grouped card
+            _LifestyleCategoryCard(
+              icon: Icons.check_circle_outline_rounded,
               title: s.showcaseHabits,
+              summary: data.habits.isEmpty
+                  ? null
+                  : '$completedHabits / ${data.habits.length}',
+              completed:
+                  data.habits.isNotEmpty &&
+                  completedHabits == data.habits.length,
               actionLabel: s.habitAddAction,
               onAdd: () async {
                 final changed = await showHabitCreatorSheet(
@@ -228,54 +285,35 @@ class LifestyleTabView extends StatelessWidget {
                 );
                 if (changed) onSyncAll();
               },
+              emptyHint: s.todayNoLogsForDay,
+              rows: [
+                for (final habit in data.habits)
+                  SnaparaRow(
+                    inset: 0,
+                    icon: habit.completedToday >= habit.targetPerDay
+                        ? Icons.check_circle_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    title: habit.title,
+                    subtitle: '${habit.completedToday} / ${habit.targetPerDay}',
+                    onTap: () async {
+                      final next = habit.completedToday >= habit.targetPerDay
+                          ? 0
+                          : habit.completedToday + 1;
+                      final changed = await lifestyle.setHabitCount(
+                        habitId: habit.id,
+                        completedCount: next,
+                      );
+                      if (changed) onSyncAll();
+                    },
+                  ),
+              ],
             ),
-            const SizedBox(height: SnaparaSpace.sm),
-            if (data.habits.isNotEmpty)
-              SnaparaGroup(
-                rows: [
-                  for (final habit in data.habits)
-                    SnaparaRow(
-                      icon: habit.completedToday >= habit.targetPerDay
-                          ? Icons.check_circle_rounded
-                          : Icons.radio_button_unchecked_rounded,
-                      title: habit.title,
-                      subtitle:
-                          '${habit.completedToday} / ${habit.targetPerDay}',
-                      onTap: () async {
-                        final next =
-                            habit.completedToday >= habit.targetPerDay
-                            ? 0
-                            : habit.completedToday + 1;
-                        final changed = await lifestyle.setHabitCount(
-                          habitId: habit.id,
-                          completedCount: next,
-                        );
-                        if (changed) onSyncAll();
-                      },
-                    ),
-                ],
-              ),
-
-            if (sleepWeek.isNotEmpty) ...[
-              const SizedBox(height: SnaparaSpace.xl),
-              SnaparaChart(
-                label: s.showcaseSleepWeek,
-                points: [
-                  for (final point in sleepWeek)
-                    (
-                      fraction: maxSleep == 0
-                          ? 0.0
-                          : point.totalMinutes / maxSleep,
-                      day: DateFormat.E(locale).format(point.day),
-                      value: s.showcaseSleepDuration(
-                        point.totalMinutes ~/ 60,
-                        point.totalMinutes % 60,
-                      ),
-                    ),
-                ],
-              ),
-            ],
             const SizedBox(height: SnaparaSpace.lg),
+            SnaparaStatus(
+              s.weightMedicalDisclaimer,
+              icon: Icons.info_outline_rounded,
+            ),
+            const SizedBox(height: SnaparaSpace.xs),
             SnaparaStatus(
               s.showcaseLifestyleOptional,
               icon: Icons.lock_outline_rounded,
@@ -287,25 +325,91 @@ class LifestyleTabView extends StatelessWidget {
   }
 }
 
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({
+class _LifestyleCategoryCard extends StatelessWidget {
+  const _LifestyleCategoryCard({
+    required this.icon,
     required this.title,
+    required this.completed,
     required this.actionLabel,
     required this.onAdd,
+    required this.emptyHint,
+    required this.rows,
+    this.summary,
+    this.footer,
   });
 
+  final IconData icon;
   final String title;
+  final String? summary;
+  final bool completed;
   final String actionLabel;
   final VoidCallback onAdd;
+  final String emptyHint;
+  final List<Widget> rows;
+  final Widget? footer;
 
   @override
-  Widget build(BuildContext context) => ResponsiveSectionHeader(
-    title: SnaparaHeading(title),
-    action: SnaparaAction(
-      label: actionLabel,
-      icon: Icons.add_rounded,
-      kind: SnaparaActionStyle.plain,
-      onPressed: onAdd,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final headerTitle = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          completed ? Icons.check_circle_rounded : icon,
+          size: 20,
+          color: completed
+              ? context.accentInk
+              : context.palette.onSurfaceVariant,
+        ),
+        const SizedBox(width: SnaparaSpace.sm),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SnaparaHeading(title),
+              if (summary case final text?) ...[
+                const SizedBox(height: 2),
+                Text(
+                  text,
+                  style: context.metadata.copyWith(color: context.accentInk),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: context.palette.surfaceContainerLow,
+        borderRadius: SnaparaShape.surface,
+        border: Border.all(
+          color: context.palette.outlineVariant.withValues(alpha: 0.65),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(SnaparaSpace.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ResponsiveSectionHeader(
+              title: headerTitle,
+              action: SnaparaAction(
+                label: actionLabel,
+                icon: Icons.add_rounded,
+                kind: SnaparaActionStyle.plain,
+                onPressed: onAdd,
+              ),
+            ),
+            const SizedBox(height: SnaparaSpace.sm),
+            if (rows.isEmpty)
+              Text(emptyHint, style: context.secondaryText)
+            else
+              SnaparaGroup(surface: false, inset: 0, rows: rows),
+            ?footer,
+          ],
+        ),
+      ),
+    );
+  }
 }

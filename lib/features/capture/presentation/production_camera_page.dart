@@ -16,12 +16,394 @@ import '../domain/capture_media.dart';
 import '../domain/capture_section.dart';
 import '../presentation/production_capture_controller.dart';
 
+class CaptureEncryptedPill extends StatelessWidget {
+  const CaptureEncryptedPill({this.onDarkFrame = false, super.key});
+
+  final bool onDarkFrame;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppLocalizations.of(context);
+    final bg = onDarkFrame
+        ? const Color(0xB8111113)
+        : context.palette.surfaceContainerLow;
+    final fg = onDarkFrame
+        ? const Color(0xFFA1A1AA)
+        : context.palette.onSurfaceVariant;
+    final border = onDarkFrame
+        ? const Color(0x4D38383A)
+        : context.palette.outlineVariant.withValues(alpha: 0.7);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: border),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.lock_outline_rounded, size: 13, color: fg),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                s.captureEncryptedBadge,
+                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
+                style: context.metadata.copyWith(color: fg, fontSize: 11.5),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class CaptureArchivePill extends StatelessWidget {
+  const CaptureArchivePill({required this.onTap, super.key});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppLocalizations.of(context);
+    return Semantics(
+      button: true,
+      child: Material(
+        color: context.palette.surfaceContainerLow,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(
+            color: context.palette.outlineVariant.withValues(alpha: 0.75),
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          splashFactory: NoSplash.splashFactory,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: SnaparaSpace.minTarget,
+              minWidth: SnaparaSpace.minTarget,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: SnaparaSpace.md,
+                vertical: SnaparaSpace.xs,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.inventory_2_outlined,
+                    size: 16,
+                    color: context.palette.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    s.captureArchivePill,
+                    style: context.secondaryText.copyWith(
+                      color: context.palette.onSurface,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class CapturePoseSegmentedBar extends StatelessWidget {
+  const CapturePoseSegmentedBar({
+    required this.selected,
+    required this.onSelected,
+    super.key,
+  });
+
+  final CapturePose selected;
+  final ValueChanged<CapturePose> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppLocalizations.of(context);
+    if (context.expandedText) {
+      return Wrap(
+        spacing: SnaparaSpace.xs,
+        runSpacing: SnaparaSpace.xs,
+        alignment: WrapAlignment.center,
+        children: [
+          for (final pose in CapturePose.values)
+            _PoseSegmentButton(
+              label: DomainLabels.capturePose(s, pose),
+              selected: selected == pose,
+              onTap: () => onSelected(pose),
+              expand: false,
+            ),
+        ],
+      );
+    }
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: context.palette.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(
+          color: context.palette.outlineVariant.withValues(alpha: 0.65),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(3),
+        child: Row(
+          children: [
+            for (final pose in CapturePose.values)
+              Expanded(
+                child: _PoseSegmentButton(
+                  label: DomainLabels.capturePose(s, pose),
+                  selected: selected == pose,
+                  onTap: () => onSelected(pose),
+                  expand: true,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PoseSegmentButton extends StatelessWidget {
+  const _PoseSegmentButton({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    required this.expand,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final bool expand;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: selected,
+    child: Material(
+      color: selected ? context.palette.primary : Colors.transparent,
+      borderRadius: BorderRadius.circular(24),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        splashFactory: NoSplash.splashFactory,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: SnaparaSpace.minTarget,
+            minWidth: SnaparaSpace.minTarget,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: SnaparaSpace.sm,
+              vertical: SnaparaSpace.xs,
+            ),
+            child: Center(
+              widthFactor: expand ? null : 1,
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.secondaryText.copyWith(
+                  color: selected
+                      ? context.palette.onPrimary
+                      : context.palette.onSurfaceVariant,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class CaptureTimerSegmentedBar extends StatelessWidget {
+  const CaptureTimerSegmentedBar({
+    required this.seconds,
+    required this.onSelected,
+    super.key,
+  });
+
+  final int seconds;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppLocalizations.of(context);
+    return Center(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: context.palette.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(
+            color: context.palette.outlineVariant.withValues(alpha: 0.65),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(3),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final sec in [0, 3, 10])
+                Semantics(
+                  button: true,
+                  selected: seconds == sec,
+                  label: sec == 10 ? s.labTenSeconds : s.captureTimerShort(sec),
+                  child: Material(
+                    color: seconds == sec
+                        ? context.palette.surfaceContainerHighest
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(20),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => onSelected(sec),
+                      splashFactory: NoSplash.splashFactory,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: SnaparaSpace.minTarget,
+                          minWidth: SnaparaSpace.minTarget,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: SnaparaSpace.md,
+                            vertical: SnaparaSpace.xs,
+                          ),
+                          child: Center(
+                            widthFactor: 1,
+                            child: Text(
+                              s.captureTimerShort(sec),
+                              style: context.metadata.copyWith(
+                                color: seconds == sec
+                                    ? context.palette.onSurface
+                                    : context.palette.onSurfaceVariant,
+                                fontWeight: seconds == sec
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class CaptureFramingGuidePainter extends CustomPainter {
+  const CaptureFramingGuidePainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // 3x3 rule-of-thirds hairline grid.
+    final gridPaint = Paint()
+      ..color = color.withValues(alpha: 0.16)
+      ..strokeWidth = 0.85;
+    for (final fraction in [1 / 3, 2 / 3]) {
+      final dx = size.width * fraction;
+      final dy = size.height * fraction;
+      canvas.drawLine(Offset(dx, 0), Offset(dx, size.height), gridPaint);
+      canvas.drawLine(Offset(0, dy), Offset(size.width, dy), gridPaint);
+    }
+
+    // Centered silhouette outline.
+    final bodyStroke = Paint()
+      ..color = color.withValues(alpha: 0.34)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeJoin = StrokeJoin.round;
+    final bodyFill = Paint()
+      ..color = color.withValues(alpha: 0.08)
+      ..style = PaintingStyle.fill;
+
+    final cx = size.width * 0.5;
+    final headCenter = Offset(cx, size.height * 0.27);
+    final headRadius = size.width * 0.075;
+    canvas.drawCircle(headCenter, headRadius, bodyFill);
+    canvas.drawCircle(headCenter, headRadius, bodyStroke);
+
+    final torso = Path()
+      ..moveTo(cx - size.width * 0.12, size.height * 0.38)
+      ..quadraticBezierTo(
+        cx,
+        size.height * 0.35,
+        cx + size.width * 0.12,
+        size.height * 0.38,
+      )
+      ..lineTo(cx + size.width * 0.15, size.height * 0.62)
+      ..lineTo(cx + size.width * 0.10, size.height * 0.62)
+      ..lineTo(cx + size.width * 0.09, size.height * 0.48)
+      ..lineTo(cx + size.width * 0.07, size.height * 0.80)
+      ..lineTo(cx + size.width * 0.015, size.height * 0.80)
+      ..lineTo(cx + size.width * 0.015, size.height * 0.58)
+      ..lineTo(cx - size.width * 0.015, size.height * 0.58)
+      ..lineTo(cx - size.width * 0.015, size.height * 0.80)
+      ..lineTo(cx - size.width * 0.07, size.height * 0.80)
+      ..lineTo(cx - size.width * 0.09, size.height * 0.48)
+      ..lineTo(cx - size.width * 0.10, size.height * 0.62)
+      ..lineTo(cx - size.width * 0.15, size.height * 0.62)
+      ..close();
+    canvas.drawPath(torso, bodyFill);
+    canvas.drawPath(torso, bodyStroke);
+
+    // Outer & inner corner framing brackets.
+    final frame = Rect.fromLTRB(
+      size.width * .09,
+      size.height * .07,
+      size.width * .91,
+      size.height * .93,
+    );
+    final bracketPaint = Paint()
+      ..color = color.withValues(alpha: .65)
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round;
+    const corner = 24.0;
+    for (final (origin, dx, dy) in [
+      (frame.topLeft, corner, corner),
+      (frame.topRight, -corner, corner),
+      (frame.bottomLeft, corner, -corner),
+      (frame.bottomRight, -corner, -corner),
+    ]) {
+      canvas.drawLine(origin, origin.translate(dx, 0), bracketPaint);
+      canvas.drawLine(origin, origin.translate(0, dy), bracketPaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CaptureFramingGuidePainter oldDelegate) =>
+      color != oldDelegate.color;
+}
+
 class ProductionCameraPage extends StatefulWidget {
   const ProductionCameraPage({
     required this.driver,
     required this.capture,
     required this.journeyId,
     required this.onPhotoSaved,
+    this.initialPose = CapturePose.front,
+    this.initialTimer = 0,
     super.key,
   });
 
@@ -29,6 +411,8 @@ class ProductionCameraPage extends StatefulWidget {
   final ProductionCaptureController capture;
   final String journeyId;
   final VoidCallback onPhotoSaved;
+  final CapturePose initialPose;
+  final int initialTimer;
 
   @override
   State<ProductionCameraPage> createState() => _ProductionCameraPageState();
@@ -51,11 +435,17 @@ class _ProductionCameraPageState extends State<ProductionCameraPage>
   @override
   void initState() {
     super.initState();
+    _session.setTimer(widget.initialTimer);
     WidgetsBinding.instance.addObserver(this);
     _interruptions = widget.driver.interruptions.listen(
       (_) => _session.interrupt(),
     );
-    unawaited(_session.initialize());
+    unawaited(_initSession());
+  }
+
+  Future<void> _initSession() async {
+    await _session.initialize();
+    _session.choosePose(widget.initialPose);
   }
 
   @override
@@ -188,24 +578,40 @@ class _ProductionCameraPageState extends State<ProductionCameraPage>
           content: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SnaparaTopBar(
-                leading: BackButton(
-                  onPressed: () {
-                    if (stage == CaptureStage.countdown) {
-                      _session.cancelCountdown();
-                    } else if (context.canPop()) {
-                      context.pop();
-                    }
-                  },
-                ),
-                trailing: SnaparaIconButton(
-                  label: s.showcaseTimer,
-                  icon: Icons.timer_outlined,
-                  selected: _session.timer > 0,
-                  onPressed: () => _chooseTimer(s),
-                ),
+              Wrap(
+                spacing: SnaparaSpace.xs,
+                runSpacing: SnaparaSpace.xs,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: WrapAlignment.spaceBetween,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      BackButton(
+                        onPressed: () {
+                          if (stage == CaptureStage.countdown) {
+                            _session.cancelCountdown();
+                          } else if (context.canPop()) {
+                            context.pop();
+                          }
+                        },
+                      ),
+                      Flexible(child: SnaparaHeading(s.showcaseCapture)),
+                    ],
+                  ),
+                  Wrap(
+                    spacing: SnaparaSpace.xs,
+                    runSpacing: SnaparaSpace.xs,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      const CaptureEncryptedPill(),
+                      CaptureArchivePill(
+                        onTap: () => context.push('/capture/archive'),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              SnaparaHeading(s.showcaseCamera, page: true),
               const SizedBox(height: SnaparaSpace.md),
               switch (stage) {
                 CaptureStage.loading => SnaparaState(
@@ -297,97 +703,137 @@ class _ProductionCameraPageState extends State<ProductionCameraPage>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        CapturePoseSegmentedBar(
+          selected: _session.pose,
+          onSelected: _session.choosePose,
+        ),
+        const SizedBox(height: SnaparaSpace.md),
+        CaptureTimerSegmentedBar(
+          seconds: _session.timer,
+          onSelected: _session.setTimer,
+        ),
+        const SizedBox(height: SnaparaSpace.md),
         Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 380),
-            child: ClipRRect(
-              borderRadius: SnaparaShape.surface,
-              child: AspectRatio(
-                aspectRatio: 3 / 4,
-                child: Stack(
-              fit: StackFit.expand,
-              children: [
-                ColoredBox(
-                  color: context.palette.surface,
-                  child: texture == null
-                      ? const Center(child: Icon(Icons.camera_alt_outlined, size: 40))
-                      : FittedBox(
-                          fit: BoxFit.cover,
-                          child: SizedBox(
-                            width: texture.width.toDouble(),
-                            height: texture.height.toDouble(),
-                            child: Transform.flip(
-                              flipX: texture.mirror,
-                              child: Texture(textureId: texture.id),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: SnaparaShape.surface,
+                border: Border.all(
+                  color: context.palette.outlineVariant.withValues(alpha: 0.7),
+                ),
+              ),
+              child: ClipRRect(
+                borderRadius: SnaparaShape.surface,
+                child: AspectRatio(
+                  aspectRatio: 3 / 4,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ColoredBox(
+                        color: context.palette.surfaceContainerLowest,
+                        child: texture == null
+                            ? const SizedBox.expand()
+                            : FittedBox(
+                                fit: BoxFit.cover,
+                                child: SizedBox(
+                                  width: texture.width.toDouble(),
+                                  height: texture.height.toDouble(),
+                                  child: Transform.flip(
+                                    flipX: texture.mirror,
+                                    child: Texture(textureId: texture.id),
+                                  ),
+                                ),
+                              ),
+                      ),
+                      if (ghostRef != null && _session.ghost > 0)
+                        IgnorePointer(
+                          child: Opacity(
+                            opacity: _session.ghost,
+                            child: VaultPhotoThumbnail(
+                              capture: ghostRef,
+                              controller: widget.capture,
+                              semanticLabel: s.showcaseGhost,
                             ),
                           ),
                         ),
+                      if (_session.guides)
+                        IgnorePointer(
+                          child: CustomPaint(
+                            painter: CaptureFramingGuidePainter(
+                              context.palette.onSurface,
+                            ),
+                          ),
+                        ),
+                      const PositionedDirectional(
+                        top: 10,
+                        end: 10,
+                        child: CaptureEncryptedPill(onDarkFrame: true),
+                      ),
+                      if (_session.stage == CaptureStage.countdown)
+                        Center(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 12,
+                            ),
+                            decoration: BoxDecoration(
+                              color: context.palette.surface.withValues(
+                                alpha: .72,
+                              ),
+                              borderRadius: SnaparaShape.control,
+                            ),
+                            child: Text(
+                              '${_session.seconds}',
+                              style: context.pageTitle,
+                            ),
+                          ),
+                        ),
+                      if (ghostRef != null)
+                        Positioned(
+                          left: 24,
+                          right: 24,
+                          bottom: 12,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: const Color(0xCC111113),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: const Color(0x4D38383A),
+                              ),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
+                              child: SnaparaSlider(
+                                label: s.showcaseGhost,
+                                value: _session.ghost / 0.6,
+                                onChanged: (v) => _session.setGhost(v * 0.6),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-                if (ghostRef != null && _session.ghost > 0)
-                  IgnorePointer(
-                    child: Opacity(
-                      opacity: _session.ghost,
-                      child: VaultPhotoThumbnail(
-                        capture: ghostRef,
-                        controller: widget.capture,
-                        semanticLabel: s.showcaseGhost,
-                      ),
-                    ),
-                  ),
-                if (_session.guides)
-                  IgnorePointer(
-                    child: CustomPaint(
-                      painter: _FramingGuidePainter(context.palette.onSurface),
-                    ),
-                  ),
-                if (_session.stage == CaptureStage.countdown)
-                  Center(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        color: context.palette.surface.withValues(alpha: .72),
-                        borderRadius: SnaparaShape.control,
-                      ),
-                      child: Text(
-                        '${_session.seconds}',
-                        style: context.pageTitle,
-                      ),
-                    ),
-                  ),
-              ],
+              ),
             ),
           ),
         ),
-          ),
-        ),
-        const SizedBox(height: SnaparaSpace.md),
+        const SizedBox(height: SnaparaSpace.lg),
         Wrap(
-          alignment: WrapAlignment.center,
-          spacing: SnaparaSpace.xs,
-          runSpacing: SnaparaSpace.xs,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          runSpacing: SnaparaSpace.sm,
+          spacing: SnaparaSpace.sm,
           children: [
-            for (final pose in CapturePose.values)
-              SnaparaAction(
-                label: DomainLabels.capturePose(s, pose),
-                kind: _session.pose == pose
-                    ? SnaparaActionStyle.primary
-                    : SnaparaActionStyle.secondary,
-                onPressed: () => _session.choosePose(pose),
-              ),
-          ],
-        ),
-        const SizedBox(height: SnaparaSpace.md),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            SnaparaIconButton(
-              label: s.showcaseGuide,
-              icon: Icons.grid_on_rounded,
-              selected: _session.guides,
-              onPressed: _session.toggleGuides,
+            SnaparaAction(
+              label: s.labMagic,
+              icon: Icons.photo_library_outlined,
+              kind: SnaparaActionStyle.secondary,
+              outlined: true,
+              onPressed: _openImportFallback,
             ),
             IconButton(
               tooltip: s.labCapture,
@@ -399,37 +845,33 @@ class _ProductionCameraPageState extends State<ProductionCameraPage>
                     },
               style: IconButton.styleFrom(
                 fixedSize: const Size.square(68),
-                side: BorderSide(color: context.palette.onSurface, width: 2),
+                side: BorderSide(color: context.palette.onSurface, width: 2.5),
                 shape: const CircleBorder(),
               ),
               icon: Icon(
                 Icons.circle,
                 color: context.palette.primary,
-                size: 48,
+                size: 50,
               ),
             ),
-            SnaparaIconButton(
-              label: s.showcaseFlip,
-              icon: Icons.cameraswitch_outlined,
-              onPressed: _session.flip,
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SnaparaIconButton(
+                  label: s.showcaseGuide,
+                  icon: Icons.grid_on_rounded,
+                  selected: _session.guides,
+                  onPressed: _session.toggleGuides,
+                ),
+                const SizedBox(width: SnaparaSpace.xs),
+                SnaparaIconButton(
+                  label: s.showcaseFlip,
+                  icon: Icons.cameraswitch_outlined,
+                  onPressed: _session.flip,
+                ),
+              ],
             ),
           ],
-        ),
-        if (ghostRef != null) ...[
-          const SizedBox(height: SnaparaSpace.sm),
-          Text(s.showcaseGhost, style: context.metadata),
-          SnaparaSlider(
-            label: s.showcaseGhost,
-            value: _session.ghost / 0.6,
-            onChanged: (v) => _session.setGhost(v * 0.6),
-          ),
-        ],
-        const SizedBox(height: SnaparaSpace.sm),
-        SnaparaAction(
-          label: s.labMagic,
-          icon: Icons.photo_library_outlined,
-          kind: SnaparaActionStyle.plain,
-          onPressed: _openImportFallback,
         ),
       ],
     );
@@ -513,64 +955,4 @@ class _ProductionCameraPageState extends State<ProductionCameraPage>
       ),
     );
   }
-
-  Future<void> _chooseTimer(AppLocalizations s) async {
-    final chosen = await showSnaparaSheet<int>(
-      context,
-      title: s.showcaseTimer,
-      closeLabel: s.showcaseClose,
-      builder: (sheetContext) => SnaparaGroup(
-        surface: false,
-        rows: [
-          for (final sec in [0, 3, 10])
-            SnaparaRow(
-              icon: _session.timer == sec
-                  ? Icons.check_rounded
-                  : Icons.timer_outlined,
-              title: sec == 0
-                  ? s.cancelAction
-                  : sec == 10
-                  ? s.labTenSeconds
-                  : '${sec}s',
-              onTap: () => Navigator.pop(sheetContext, sec),
-            ),
-        ],
-      ),
-    );
-    if (chosen != null && mounted) _session.setTimer(chosen);
-  }
-}
-
-class _FramingGuidePainter extends CustomPainter {
-  const _FramingGuidePainter(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final frame = Rect.fromLTRB(
-      size.width * .20,
-      size.height * .06,
-      size.width * .80,
-      size.height * .94,
-    );
-    final paint = Paint()
-      ..color = color.withValues(alpha: .78)
-      ..strokeWidth = 1.4
-      ..strokeCap = StrokeCap.round;
-    const corner = 18.0;
-    for (final (origin, dx, dy) in [
-      (frame.topLeft, corner, corner),
-      (frame.topRight, -corner, corner),
-      (frame.bottomLeft, corner, -corner),
-      (frame.bottomRight, -corner, -corner),
-    ]) {
-      canvas.drawLine(origin, origin.translate(dx, 0), paint);
-      canvas.drawLine(origin, origin.translate(0, dy), paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _FramingGuidePainter oldDelegate) =>
-      color != oldDelegate.color;
 }

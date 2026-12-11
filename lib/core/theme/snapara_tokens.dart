@@ -22,6 +22,11 @@ abstract final class SnaparaShape {
 extension SnaparaTheme on BuildContext {
   ColorScheme get palette => Theme.of(this).colorScheme;
 
+  Color get accentInk =>
+      palette.brightness == Brightness.dark
+          ? palette.primary
+          : const Color(0xFF3E5900);
+
   TextStyle get pageTitle => TextStyle(
     color: palette.onSurface,
     fontSize: 34,

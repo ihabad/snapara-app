@@ -3,15 +3,25 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/snapara_tokens.dart';
 
 class SnaparaHeading extends StatelessWidget {
-  const SnaparaHeading(this.label, {super.key, this.page = false});
+  const SnaparaHeading(
+    this.label, {
+    super.key,
+    this.page = false,
+    this.textAlign,
+  });
 
   final String label;
   final bool page;
+  final TextAlign? textAlign;
 
   @override
   Widget build(BuildContext context) => Semantics(
     header: true,
-    child: Text(label, style: page ? context.pageTitle : context.sectionTitle),
+    child: Text(
+      label,
+      textAlign: textAlign,
+      style: page ? context.pageTitle : context.sectionTitle,
+    ),
   );
 }
 
@@ -41,14 +51,18 @@ class SnaparaAction extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.icon,
+    this.leading,
     this.kind = SnaparaActionStyle.primary,
+    this.outlined = false,
     super.key,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
+  final Widget? leading;
   final SnaparaActionStyle kind;
+  final bool outlined;
 
   @override
   Widget build(BuildContext context) {
@@ -64,7 +78,14 @@ class SnaparaAction extends StatelessWidget {
       button: true,
       child: Material(
         color: background,
-        borderRadius: SnaparaShape.control,
+        shape: RoundedRectangleBorder(
+          borderRadius: SnaparaShape.control,
+          side: outlined
+              ? BorderSide(
+                  color: context.palette.outlineVariant.withValues(alpha: 0.75),
+                )
+              : BorderSide.none,
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onPressed,
@@ -85,7 +106,10 @@ class SnaparaAction extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  if (icon case final data?) ...[
+                  if (leading case final customLeading?) ...[
+                    customLeading,
+                    const SizedBox(width: SnaparaSpace.sm),
+                  ] else if (icon case final data?) ...[
                     Icon(
                       data,
                       size: 19,

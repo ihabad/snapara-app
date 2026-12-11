@@ -81,8 +81,13 @@ final class AuthenticationController extends ChangeNotifier {
   Future<void> signIn(String email, String password) =>
       _perform(() => _repository.signIn(email, password));
 
-  Future<void> register(String email, String password) =>
-      _perform(() => _repository.register(email, password));
+  Future<void> register(
+    String email,
+    String password, {
+    String? displayName,
+  }) => _perform(
+    () => _repository.register(email, password, displayName: displayName),
+  );
 
   Future<void> signInWithGoogle() => _perform(_repository.signInWithGoogle);
 

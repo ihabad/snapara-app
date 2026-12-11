@@ -201,7 +201,11 @@ final class _StubAuthRepository implements AuthenticationRepository {
   Future<void> signIn(String email, String password) async {}
 
   @override
-  Future<void> register(String email, String password) async {}
+  Future<void> register(
+    String email,
+    String password, {
+    String? displayName,
+  }) async {}
 
   @override
   Future<void> signInWithGoogle() async {}

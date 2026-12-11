@@ -212,17 +212,18 @@ void main() {
       auth.emitAccount('uid-slice-3b-user');
       await tester.pumpAndSettle();
 
-      // 1. Today empty onboarding -> Create first journey (3 questions).
-      expect(find.text('Start your first journey'), findsOneWidget);
-      await tester.tap(find.text('Create journey'));
-      await tester.pumpAndSettle();
+      // 1. Today empty onboarding -> inline Journey Setup card.
+      expect(find.text('Journey Setup'), findsOneWidget);
+      expect(find.text('Create Journey'), findsOneWidget);
 
       await tester.enterText(find.byType(TextFormField).first, 'Summer Reset');
-      await tester.tap(find.text('Save'));
+      await tester.ensureVisible(find.text('Start Journey'));
+      await tester.tap(find.text('Start Journey'));
       await tester.pumpAndSettle();
 
       expect(find.text('Summer Reset'), findsWidgets);
-      expect(find.text('Day 1 of 90 · Fitness'), findsOneWidget);
+      expect(find.text('Day 1 of 90'), findsOneWidget);
+      expect(find.textContaining('Strength'), findsOneWidget);
 
       // 2. Quick Log Nutrition -> unified Timeline updates cleanly on Today.
       await tester.ensureVisible(find.text('Quick Log').first);
@@ -732,7 +733,11 @@ final class _FakeAuthRepo implements AuthenticationRepository {
   Future<bool> checkEmailVerification(String uid) async => true;
 
   @override
-  Future<void> register(String email, String password) async {}
+  Future<void> register(
+    String email,
+    String password, {
+    String? displayName,
+  }) async {}
 
   @override
   Future<void> sendPasswordReset(String email) async {}
