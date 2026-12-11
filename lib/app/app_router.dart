@@ -267,6 +267,7 @@ GoRouter createAppRouter({
           accountBoundary: accountBoundary,
           preferences: preferences,
           backup: backup,
+          onVaultDataChanged: onVaultErased ?? onSyncDomainData,
         ),
       ),
       GoRoute(
