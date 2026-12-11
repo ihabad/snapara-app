@@ -9,6 +9,8 @@ import '../../../core/widgets/snapara_scaffold.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../authentication/domain/account_boundary.dart';
 import '../../authentication/presentation/account_boundary_controller.dart';
+import '../../capture/presentation/capture_tab_view.dart';
+import '../../capture/presentation/production_capture_controller.dart';
 import '../../journeys/presentation/journey_controller.dart';
 import '../../lifestyle/presentation/lifestyle_controller.dart';
 import '../../lifestyle/presentation/lifestyle_tab_view.dart';
@@ -30,6 +32,7 @@ class WorkspaceShellPage extends StatelessWidget {
     this.today,
     this.lifestyle,
     this.progress,
+    this.capture,
     this.onSyncDomainData,
     this.onVerifyOnline,
     super.key,
@@ -43,6 +46,7 @@ class WorkspaceShellPage extends StatelessWidget {
   final TodayController? today;
   final LifestyleController? lifestyle;
   final ProgressController? progress;
+  final ProductionCaptureController? capture;
   final VoidCallback? onSyncDomainData;
   final VoidCallback? onVerifyOnline;
 
@@ -194,7 +198,10 @@ class WorkspaceShellPage extends StatelessWidget {
         preferences: preferences!,
         onSyncAll: sync,
       ),
-      SnaparaTab.capture || SnaparaTab.reports => _TabContent(
+      SnaparaTab.capture => capture == null
+          ? _TabContent(tab: currentTab, overview: overview)
+          : CaptureTabView(journeys: journeys!, capture: capture!),
+      SnaparaTab.reports => _TabContent(
         tab: currentTab,
         overview: overview,
       ),

@@ -326,6 +326,106 @@ internal class PrivateVault private constructor(
 
     fun deleteMeasurementRecord(id: String) = JournalCatalogDao.deleteMeasurementRecord(db, id)
 
+    fun saveStagedCaptureFile(
+        stagedFile: File,
+        journey: String,
+        takenAt: Long,
+        pose: String,
+        alignedScale: Double? = null,
+        alignedRadians: Double? = null,
+        alignedDx: Double? = null,
+        alignedDy: Double? = null,
+    ): Map<String, Any?> {
+        if (identity.isSynthetic) fail("locked")
+        if (JournalCatalogDao.getJourney(db, journey) == null) fail("missing")
+        val inspected = CaptureMediaCodec.inspectFile(stagedFile)
+        val measured = stagedFile.inputStream().use {
+            EncryptedMedia.measureStream(it, identity.maxOriginalBytes)
+        }
+        val details = CaptureDetails(journey, takenAt, pose, inspected.orientation, inspected.exifDate)
+        val existing = findCapture(details, measured.digest)
+        if (existing?.thumbnail != null) {
+            return existing.response() + ("duplicate" to true)
+        }
+        val thumbBytes = CaptureMediaCodec.thumbnailFromFile(
+            stagedFile,
+            inspected.orientation,
+            CaptureMediaCodec.previewEdge,
+        )
+        val thumbBounds = CaptureMediaCodec.imageBounds(thumbBytes) ?: (1 to 1)
+        try {
+            val original = existing?.original ?: saveOriginalFile(stagedFile, capture = details)
+            val thumbnail = existing?.thumbnail ?: save(thumbBytes, parent = original.id).id
+            JournalCatalogDao.recordPhotoSaved(
+                db = db,
+                journeyId = journey,
+                originalId = original.id,
+                thumbId = thumbnail,
+                thumbWidth = thumbBounds.first,
+                thumbHeight = thumbBounds.second,
+                takenAt = takenAt,
+                pose = pose,
+                alignedScale = alignedScale,
+                alignedRadians = alignedRadians,
+                alignedDx = alignedDx,
+                alignedDy = alignedDy,
+            )
+            return captureById(original.id)?.response()
+                ?: (original.response() + mapOf("journey" to journey, "takenAt" to takenAt, "pose" to pose, "orientation" to inspected.orientation, "exifDate" to inspected.exifDate, "thumbnail" to thumbnail))
+        } finally {
+            thumbBytes.fill(0)
+        }
+    }
+
+    fun listProductionCaptures(journeyId: String?, pose: String?, offset: Int, limit: Int) =
+        JournalCatalogDao.listProductionCaptures(db, journeyId, pose, offset, limit, identity.maxOriginalBytes)
+
+    fun readArchiveThumbnail(id: String): ByteArray {
+        val capture = captureById(id) ?: fail("missing")
+        capture.thumbnail?.let { thumbId ->
+            val existing = read(thumbId)
+            val bounds = CaptureMediaCodec.imageBounds(existing)
+            if (bounds != null && maxOf(bounds.first, bounds.second) >= CaptureMediaCodec.previewEdge - 1) {
+                return existing
+            }
+            existing.fill(0)
+        }
+        val original = readOriginal(id)
+        return try {
+            CaptureMediaCodec.thumbnailFromBytes(original, capture.details.orientation, CaptureMediaCodec.previewEdge)
+        } finally {
+            original.fill(0)
+        }
+    }
+
+    fun moveToRecentlyDeleted(mediaId: String, removedAtMs: Long) =
+        JournalCatalogDao.moveToRecentlyDeleted(db, mediaId, removedAtMs)
+
+    fun listRecentlyDeleted(journeyId: String?, nowMs: Long) =
+        JournalCatalogDao.listRecentlyDeleted(db, journeyId, nowMs)
+
+    fun restoreFromRecentlyDeleted(mediaId: String, nowMs: Long) =
+        JournalCatalogDao.restoreFromRecentlyDeleted(db, mediaId, nowMs)
+
+    fun permanentlyDeletePhoto(mediaId: String) {
+        val fileIds = JournalCatalogDao.collectAndDeleteMediaTree(db, mediaId)
+        for (fileId in fileIds) {
+            File(objects, fileId).delete()
+            File(journals, fileId).delete()
+        }
+        syncDirectory(objects)
+    }
+
+    fun purgeExpiredRecentlyDeleted(nowMs: Long): Int {
+        val fileIds = JournalCatalogDao.collectAndPurgeExpired(db, nowMs)
+        for (fileId in fileIds) {
+            File(objects, fileId).delete()
+            File(journals, fileId).delete()
+        }
+        if (fileIds.isNotEmpty()) syncDirectory(objects)
+        return fileIds.size
+    }
+
     fun findCapture(details: CaptureDetails, digest: String) =
         MediaCatalog.findCapture(db, details, digest, identity.maxOriginalBytes)
 

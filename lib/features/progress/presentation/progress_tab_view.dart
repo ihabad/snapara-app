@@ -355,6 +355,16 @@ class _ProgressTabViewState extends State<ProgressTabView> {
             SnaparaGroup(
               rows: [
                 SnaparaRow(
+                  icon: Icons.compare_outlined,
+                  title: s.showcaseComparePhotos,
+                  onTap: () => context.push('/capture/compare'),
+                ),
+                SnaparaRow(
+                  icon: Icons.photo_library_outlined,
+                  title: s.showcaseLibrary,
+                  onTap: () => context.push('/capture/archive'),
+                ),
+                SnaparaRow(
                   icon: Icons.camera_alt_outlined,
                   title: s.showcaseCapture,
                   onTap: () => context.go(SnaparaTab.capture.path),

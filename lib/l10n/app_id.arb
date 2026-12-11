@@ -355,5 +355,22 @@
   "metricCalfLeft": "Betis (Kiri)",
   "metricCalfRight": "Betis (Kanan)",
   "metricNeck": "Leher",
-  "timelineJourneyStarted": "Perjalanan dimulai"
+  "timelineJourneyStarted": "Perjalanan dimulai",
+  "cameraPermissionNeededBody": "Izinkan akses kamera hanya saat Anda siap mengambil foto progres. Semua tetap terenkripsi di perangkat ini.",
+  "cameraBlockedSettingsBody": "Akses kamera dinonaktifkan di pengaturan sistem. Aktifkan di Pengaturan atau gunakan Impor Ajaib.",
+  "openSettingsAction": "Buka pengaturan",
+  "recentlyDeletedTitle": "Baru dihapus (30 hari)",
+  "recentlyDeletedEmpty": "Tidak ada foto yang dihapus dalam masa pemulihan 30 hari.",
+  "daysLeftToRestore": "{days} hari tersisa untuk memulihkan",
+  "restorePhotoAction": "Pulihkan foto",
+  "deleteForeverAction": "Hapus permanen",
+  "moveToTrashConfirmTitle": "Pindahkan foto ini ke Baru dihapus selama 30 hari?",
+  "deleteForeverConfirmTitle": "Hapus foto ini dan byte terenkripsinya secara permanen? Tindakan ini tidak dapat dibatalkan.",
+  "compareMultiDateMode": "Multi-tanggal (2–4)",
+  "compareSelectDatesHint": "Pilih setidaknya dua foto untuk membandingkan dengan penggeser, berdampingan, atau multi-tanggal.",
+  "alignmentAppliedLabel": "Turunan selaras disimpan (asli tetap utuh)",
+  "alignmentManualLabel": "Pembingkaian manual (asli tetap utuh)",
+  "confirmDateLabel": "Tanggal foto",
+  "importReviewTitle": "Konfirmasi tanggal & pose",
+  "searchArchiveHint": "Cari tanggal atau pose"
 }

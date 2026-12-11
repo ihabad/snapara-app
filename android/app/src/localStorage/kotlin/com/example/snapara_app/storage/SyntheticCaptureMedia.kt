@@ -3,16 +3,11 @@ package com.example.snapara_app.storage
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.ImageDecoder
-import android.graphics.Matrix
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
-import android.media.ExifInterface
 import android.os.Debug
-import android.os.Build
-import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
-import java.nio.ByteBuffer
+import java.io.File
 
 internal object SyntheticCaptureMedia {
     private const val edge = 240
@@ -86,16 +81,13 @@ internal object SyntheticCaptureMedia {
     }
 
     fun orientation(bytes: ByteArray): Int =
-        ExifInterface(ByteArrayInputStream(bytes))
-            .getAttributeInt(ExifInterface.TAG_ORIENTATION, 1).takeIf { it in 1..8 } ?: 1
+        CaptureMediaCodec.orientationFromBytes(bytes)
 
     fun persist(vault: PrivateVault, bytes: ByteArray, journey: String, takenAt: Long,
                 pose: String, maxEdge: Int = archiveEdge): Map<String, Any?> {
         if (!CaptureDetails.syntheticJourneyRegex.matches(journey)) fail("invalidMedia")
-        val exif = ExifInterface(ByteArrayInputStream(bytes))
-        val orientation = exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, 1).takeIf { it in 1..8 } ?: 1
-        val suggestion = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)
-            ?.takeIf(CaptureDetails.exifDate::matches)
+        val orientation = CaptureMediaCodec.orientationFromBytes(bytes)
+        val suggestion = CaptureMediaCodec.exifDateFromBytes(bytes)
         val details = CaptureDetails(journey, takenAt, pose, orientation, suggestion)
         val alreadySaved = vault.findCapture(details, sha256(bytes).hex())
         if (alreadySaved?.thumbnail != null) {
@@ -126,68 +118,8 @@ internal object SyntheticCaptureMedia {
         finally { original.fill(0) }
     }
 
-    fun thumbnail(bytes: ByteArray, orientation: Int, maxEdge: Int = edge): ByteArray {
-        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-        val mime = options.outMimeType
-        if (mime !in setOf("image/jpeg", "image/png", "image/heif", "image/heic") ||
-            options.outWidth !in 1..8192 || options.outHeight !in 1..8192 ||
-            options.outWidth.toLong() * options.outHeight > 24_000_000L) fail("invalidMedia")
-        if (mime == "image/heif" || mime == "image/heic") {
-            if (Build.VERSION.SDK_INT < 28) fail("invalidMedia")
-            val decoded = ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) {
-                decoder, info, _ ->
-                val scale = minOf(1f, maxEdge.toFloat() / maxOf(info.size.width, info.size.height))
-                decoder.setTargetSize(maxOf(1, (info.size.width * scale).toInt()),
-                    maxOf(1, (info.size.height * scale).toInt()))
-                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            }
-            return try { encode(decoded) } finally { decoded.recycle() }
-        }
-        var sample = 1
-        while (maxOf(options.outWidth, options.outHeight) / sample > maxEdge * 2) sample *= 2
-        val original = BitmapFactory.decodeByteArray(bytes, 0, bytes.size,
-            BitmapFactory.Options().apply { inSampleSize = sample }) ?: fail("invalidMedia")
-        try {
-            val matrix = orientationMatrix(orientation)
-            val rotated = Bitmap.createBitmap(original, 0, 0, original.width, original.height, matrix, true)
-            try {
-                val scale = minOf(1f, maxEdge.toFloat() / maxOf(rotated.width, rotated.height))
-                val scaled = Bitmap.createScaledBitmap(rotated,
-                    maxOf(1, (rotated.width * scale).toInt()), maxOf(1, (rotated.height * scale).toInt()), true)
-                try {
-                    return encode(scaled)
-                } finally {
-                    if (scaled !== rotated) scaled.recycle()
-                }
-            } finally {
-                if (rotated !== original) rotated.recycle()
-            }
-        } finally {
-            original.recycle()
-        }
-    }
-
-    private fun encode(bitmap: Bitmap): ByteArray = ByteArrayOutputStream().use { output ->
-        for (quality in listOf(90, 76, 60)) {
-            output.reset()
-            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, quality, output)) fail("invalidMedia")
-            if (output.size() <= EncryptedMedia.thumbnailLimit) return@use output.toByteArray()
-        }
-        fail("limit")
-    }
-
-    private fun orientationMatrix(orientation: Int) = Matrix().apply {
-        when (orientation) {
-            2 -> setScale(-1f, 1f)
-            3 -> setRotate(180f)
-            4 -> setScale(1f, -1f)
-            5 -> { setRotate(90f); postScale(-1f, 1f) }
-            6 -> setRotate(90f)
-            7 -> { setRotate(270f); postScale(-1f, 1f) }
-            8 -> setRotate(270f)
-        }
-    }
+    fun thumbnail(bytes: ByteArray, orientation: Int, maxEdge: Int = edge): ByteArray =
+        CaptureMediaCodec.thumbnailFromBytes(bytes, orientation, maxEdge)
 }
 
 internal fun readBoundedPhoto(stream: java.io.InputStream): ByteArray {

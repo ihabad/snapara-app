@@ -355,5 +355,22 @@
   "metricCalfLeft": "Panturrilha (E)",
   "metricCalfRight": "Panturrilha (D)",
   "metricNeck": "Pescoço",
-  "timelineJourneyStarted": "Jornada iniciada"
+  "timelineJourneyStarted": "Jornada iniciada",
+  "cameraPermissionNeededBody": "Permita o acesso à câmera apenas quando estiver pronto para fotografar seu progresso. Tudo permanece criptografado neste dispositivo.",
+  "cameraBlockedSettingsBody": "O acesso à câmera está desativado nos ajustes do sistema. Ative nos Ajustes ou use a Importação Mágica.",
+  "openSettingsAction": "Abrir ajustes",
+  "recentlyDeletedTitle": "Apagadas recentemente (30 dias)",
+  "recentlyDeletedEmpty": "Nenhuma foto apagada na janela de recuperação de 30 dias.",
+  "daysLeftToRestore": "{days} dias restantes para restaurar",
+  "restorePhotoAction": "Restaurar foto",
+  "deleteForeverAction": "Excluir permanentemente",
+  "moveToTrashConfirmTitle": "Mover esta foto para Apagadas recentemente por 30 dias?",
+  "deleteForeverConfirmTitle": "Excluir permanentemente esta foto e seus dados criptografados? Isso não pode ser desfeito.",
+  "compareMultiDateMode": "Multidata (2–4)",
+  "compareSelectDatesHint": "Selecione pelo menos duas fotos para comparar com controle deslizante, lado a lado ou multidata.",
+  "alignmentAppliedLabel": "Derivado alinhado salvo (original intacto)",
+  "alignmentManualLabel": "Enquadramento manual (original intacto)",
+  "confirmDateLabel": "Data da foto",
+  "importReviewTitle": "Confirmar datas e poses",
+  "searchArchiveHint": "Buscar por data ou pose"
 }

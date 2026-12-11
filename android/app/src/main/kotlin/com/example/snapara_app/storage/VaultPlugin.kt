@@ -107,6 +107,7 @@ internal class VaultHost private constructor(
 
     private val root = File(context.noBackupFilesDir, "snapara-vault")
     private val grantsDir = File(root, "offline-grants")
+    private val stagingRoot = File(root, "staging")
     private val foreground = AtomicReference<Any?>(null)
     private val lifecycleCleanup: ExecutorService = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
@@ -571,6 +572,53 @@ internal class VaultHost private constructor(
                             session.vault.deleteMeasurementRecord(arg("id"))
                             null
                         }
+                        "saveStagedCapture" -> {
+                            val rawPath = arg<String>("path")
+                            val staged = File(rawPath).canonicalFile
+                            val allowedParent = stagingRoot.canonicalFile
+                            if (staged.parentFile != allowedParent || !staged.isFile) fail("invalidMedia")
+                            val result = session.vault.saveStagedCaptureFile(
+                                stagedFile = staged,
+                                journey = arg("journey"),
+                                takenAt = arg<Number>("takenAt").toLong(),
+                                pose = arg("pose"),
+                                alignedScale = call.argument<Number>("alignScale")?.toDouble(),
+                                alignedRadians = call.argument<Number>("alignRadians")?.toDouble(),
+                                alignedDx = call.argument<Number>("alignDx")?.toDouble(),
+                                alignedDy = call.argument<Number>("alignDy")?.toDouble(),
+                            )
+                            staged.delete()
+                            result
+                        }
+                        "listCaptures" -> session.vault.listProductionCaptures(
+                            journeyId = call.argument("journey"),
+                            pose = call.argument("pose"),
+                            offset = call.argument<Number>("offset")?.toInt() ?: 0,
+                            limit = call.argument<Number>("limit")?.toInt() ?: 16,
+                        )
+                        "readArchiveThumbnail" -> session.vault.readArchiveThumbnail(arg("id"))
+                        "moveToRecentlyDeleted" -> session.vault.moveToRecentlyDeleted(
+                            mediaId = arg("id"),
+                            removedAtMs = arg<Number>("removedAt").toLong(),
+                        )
+                        "listRecentlyDeleted" -> session.vault.listRecentlyDeleted(
+                            journeyId = call.argument("journey"),
+                            nowMs = arg<Number>("nowMs").toLong(),
+                        )
+                        "restoreFromRecentlyDeleted" -> {
+                            session.vault.restoreFromRecentlyDeleted(
+                                mediaId = arg("id"),
+                                nowMs = arg<Number>("nowMs").toLong(),
+                            )
+                            null
+                        }
+                        "permanentlyDeletePhoto" -> {
+                            session.vault.permanentlyDeletePhoto(arg("id"))
+                            null
+                        }
+                        "purgeExpiredRecentlyDeleted" -> session.vault.purgeExpiredRecentlyDeleted(
+                            nowMs = arg<Number>("nowMs").toLong(),
+                        )
                         "saveOriginal" -> {
                             val bytes = arg<ByteArray>("bytes")
                             try { session.vault.save(bytes, null).response() } finally { bytes.fill(0) }

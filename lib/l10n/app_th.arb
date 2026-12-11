@@ -355,5 +355,22 @@
   "metricCalfLeft": "น่อง (ซ้าย)",
   "metricCalfRight": "น่อง (ขวา)",
   "metricNeck": "ลำคอ",
-  "timelineJourneyStarted": "เริ่มต้นเส้นทาง"
+  "timelineJourneyStarted": "เริ่มต้นเส้นทาง",
+  "cameraPermissionNeededBody": "อนุญาตใช้กล้องเมื่อคุณพร้อมถ่ายภาพความคืบหน้า ภาพทั้งหมดถูกเข้ารหัสไว้ในอุปกรณ์นี้",
+  "cameraBlockedSettingsBody": "สิทธิ์การใช้กล้องถูกปิดในการตั้งค่าระบบ เปิดสิทธิ์ในการตั้งค่าหรือใช้นำเข้าภาพแทน",
+  "openSettingsAction": "เปิดการตั้งค่า",
+  "recentlyDeletedTitle": "ลบล่าสุด (30 วัน)",
+  "recentlyDeletedEmpty": "ไม่มีภาพที่ถูกลบในช่วงกู้คืน 30 วัน",
+  "daysLeftToRestore": "เหลือเวลาอีก {days} วันในการกู้คืน",
+  "restorePhotoAction": "กู้คืนภาพ",
+  "deleteForeverAction": "ลบถาวร",
+  "moveToTrashConfirmTitle": "ย้ายภาพนี้ไปที่ลบล่าสุดเป็นเวลา 30 วันหรือไม่",
+  "deleteForeverConfirmTitle": "ลบภาพนี้และข้อมูลที่เข้ารหัสถาวรหรือไม่ ไม่สามารถย้อนกลับได้",
+  "compareMultiDateMode": "หลายวัน (2–4)",
+  "compareSelectDatesHint": "เลือกอย่างน้อยสองภาพเพื่อเปรียบเทียบแบบสไลเดอร์ เคียงข้าง หรือหลายวัน",
+  "alignmentAppliedLabel": "บันทึกภาพจัดแนวแยกต่างหากแล้ว (คงต้นฉบับเดิม)",
+  "alignmentManualLabel": "จัดกรอบด้วยตนเอง (คงต้นฉบับเดิม)",
+  "confirmDateLabel": "วันที่ของภาพ",
+  "importReviewTitle": "ยืนยันวันที่และท่าทาง",
+  "searchArchiveHint": "ค้นหาวันที่หรือท่าทาง"
 }

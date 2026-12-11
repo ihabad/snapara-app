@@ -355,5 +355,22 @@
   "metricCalfLeft": "Pantorrilla (I)",
   "metricCalfRight": "Pantorrilla (D)",
   "metricNeck": "Cuello",
-  "timelineJourneyStarted": "Inicio del proceso"
+  "timelineJourneyStarted": "Inicio del proceso",
+  "cameraPermissionNeededBody": "Permite acceso a la cámara solo cuando quieras tomar una foto de progreso. Todo permanece cifrado en este dispositivo.",
+  "cameraBlockedSettingsBody": "El acceso a la cámara está desactivado en ajustes. Actívalo en Ajustes o usa Importación mágica.",
+  "openSettingsAction": "Abrir ajustes",
+  "recentlyDeletedTitle": "Eliminadas recientemente (30 días)",
+  "recentlyDeletedEmpty": "No hay fotos eliminadas dentro del período de 30 días.",
+  "daysLeftToRestore": "Quedan {days} días para restaurar",
+  "restorePhotoAction": "Restaurar foto",
+  "deleteForeverAction": "Eliminar permanentemente",
+  "moveToTrashConfirmTitle": "¿Mover esta foto a Eliminadas recientemente durante 30 días?",
+  "deleteForeverConfirmTitle": "¿Eliminar permanentemente esta foto y sus datos cifrados? No se puede deshacer.",
+  "compareMultiDateMode": "Multifecha (2–4)",
+  "compareSelectDatesHint": "Selecciona al menos dos fotos para compararlas con deslizador, lado a lado o multifecha.",
+  "alignmentAppliedLabel": "Derivado alineado guardado (original intacto)",
+  "alignmentManualLabel": "Encuadre manual (original intacto)",
+  "confirmDateLabel": "Fecha de la foto",
+  "importReviewTitle": "Confirmar fechas y poses",
+  "searchArchiveHint": "Buscar por fecha o pose"
 }

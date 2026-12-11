@@ -239,6 +239,7 @@ internal object JournalCatalogDao {
         return db.rawQuery(
             "SELECT id,journey_id,event_type,occurred_at,media_id,reference_id,summary,created_at " +
                 "FROM timeline_events WHERE journey_id=? AND occurred_at>=? AND occurred_at<? " +
+                "AND (media_id IS NULL OR NOT EXISTS (SELECT 1 FROM recently_deleted rd WHERE rd.media_id=timeline_events.media_id)) " +
                 "ORDER BY occurred_at DESC, created_at DESC LIMIT ? OFFSET ?",
             arrayOf(cleanId, rangeStartMs.toString(), rangeEndMs.toString(), limit.toString(), offset.toString()),
         ).use { cursor ->
@@ -288,7 +289,8 @@ internal object JournalCatalogDao {
             arrayOf(activeId),
         ).use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else 0 }
         val activeDays = db.rawQuery(
-            "SELECT COUNT(DISTINCT date(occurred_at / 1000, 'unixepoch', 'localtime')) FROM timeline_events WHERE journey_id=?",
+            "SELECT COUNT(DISTINCT date(occurred_at / 1000, 'unixepoch', 'localtime')) FROM timeline_events " +
+                "WHERE journey_id=? AND (media_id IS NULL OR NOT EXISTS (SELECT 1 FROM recently_deleted rd WHERE rd.media_id=timeline_events.media_id))",
             arrayOf(activeId),
         ).use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else 0 }
         return mapOf(
@@ -777,5 +779,229 @@ internal object JournalCatalogDao {
             db.execSQL("DELETE FROM measurement_records WHERE id=?", arrayOf(cleanId))
             deleteTimelineEventByRef(db, "measurement", cleanId)
         }
+    }
+
+    // -------------------------------------------------------------------------
+    // Captures, Derivatives, & 30-Day Recently Deleted
+    // -------------------------------------------------------------------------
+
+    private const val retentionMs = 30L * 86_400_000L
+
+    fun recordPhotoSaved(
+        db: SQLiteDatabase,
+        journeyId: String,
+        originalId: String,
+        thumbId: String,
+        thumbWidth: Int,
+        thumbHeight: Int,
+        takenAt: Long,
+        pose: String,
+        alignedScale: Double?,
+        alignedRadians: Double?,
+        alignedDx: Double?,
+        alignedDy: Double?,
+    ) {
+        val cleanJourney = requireJourneyExists(db, journeyId)
+        val cleanOriginal = requireOpaque(originalId)
+        val cleanThumb = requireOpaque(thumbId)
+        val now = System.currentTimeMillis()
+        MediaCatalog.transaction(db) {
+            db.execSQL(
+                "INSERT OR REPLACE INTO photo_derivatives(id,original_id,kind,width,height,created_at) VALUES(?,?,?,?,?,?)",
+                arrayOf<Any?>(cleanThumb, cleanOriginal, "archive_thumb", maxOf(1, thumbWidth), maxOf(1, thumbHeight), now),
+            )
+            if (alignedScale != null && alignedRadians != null && alignedDx != null && alignedDy != null) {
+                val alignedSummary = String.format(
+                    java.util.Locale.US,
+                    "s=%.4f,r=%.4f,x=%.4f,y=%.4f",
+                    alignedScale,
+                    alignedRadians,
+                    alignedDx,
+                    alignedDy,
+                )
+                db.execSQL(
+                    "UPDATE capture_details SET exif_date=COALESCE(exif_date, ?) WHERE original=?",
+                    arrayOf<Any?>(null, cleanOriginal),
+                )
+                // Record non-destructive alignment metadata separately from original media bytes.
+                syncTimelineEvent(db, cleanJourney, "photo", takenAt, cleanOriginal, "$pose · $alignedSummary", now, mediaId = cleanOriginal)
+            } else {
+                syncTimelineEvent(db, cleanJourney, "photo", takenAt, cleanOriginal, pose, now, mediaId = cleanOriginal)
+            }
+        }
+    }
+
+    fun listProductionCaptures(
+        db: SQLiteDatabase,
+        journeyId: String?,
+        pose: String?,
+        offset: Int,
+        limit: Int,
+        maxOriginalBytes: Int,
+    ): List<Map<String, Any?>> {
+        if (offset !in 0..100_000 || limit !in 1..64) fail("invalidMedia")
+        if (pose != null && pose !in setOf("front", "left", "right", "back")) fail("invalidMedia")
+        val where = StringBuilder(
+            "WHERE m.pending=0 AND NOT EXISTS (SELECT 1 FROM recently_deleted rd WHERE rd.media_id=m.id)"
+        )
+        val args = mutableListOf<String>()
+        if (journeyId != null) {
+            where.append(" AND c.journey=?")
+            args.add(requireJourneyExists(db, journeyId))
+        }
+        if (pose != null) {
+            where.append(" AND c.pose=?")
+            args.add(pose)
+        }
+        args.add(limit.toString())
+        args.add(offset.toString())
+        return db.rawQuery(
+            "SELECT m.id,m.size,m.digest,m.parent,m.pending,c.journey,c.taken_at,c.pose,c.orientation,c.exif_date," +
+                "(SELECT child.id FROM media child WHERE child.parent=m.id AND child.pending=0 ORDER BY child.id LIMIT 1) " +
+                "FROM capture_details c JOIN media m ON m.id=c.original " +
+                "$where ORDER BY c.taken_at DESC, c.original DESC LIMIT ? OFFSET ?",
+            args.toTypedArray(),
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    val size = cursor.getLong(1)
+                    if (size !in 1L..maxOriginalBytes.toLong()) fail("recovery")
+                    add(
+                        mapOf(
+                            "id" to cursor.getString(0),
+                            "byteCount" to size.toInt(),
+                            "sha256" to cursor.getString(2),
+                            "journey" to cursor.getString(5),
+                            "takenAt" to cursor.getLong(6),
+                            "pose" to cursor.getString(7),
+                            "orientation" to cursor.getInt(8),
+                            "exifDate" to if (cursor.isNull(9)) null else cursor.getString(9),
+                            "thumbnail" to if (cursor.isNull(10)) null else cursor.getString(10),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun moveToRecentlyDeleted(db: SQLiteDatabase, mediaId: String, removedAtMs: Long): Map<String, Any?> {
+        val cleanId = requireOpaque(mediaId)
+        val cleanRemoved = requireTimestamp(removedAtMs)
+        val journeyId = db.rawQuery(
+            "SELECT c.journey FROM capture_details c JOIN media m ON m.id=c.original WHERE c.original=? AND m.pending=0 LIMIT 1",
+            arrayOf(cleanId),
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null } ?: fail("missing")
+
+        val existing = db.rawQuery(
+            "SELECT removed_at, purge_at FROM recently_deleted WHERE media_id=? LIMIT 1",
+            arrayOf(cleanId),
+        ).use { cursor ->
+            if (cursor.moveToFirst()) cursor.getLong(0) to cursor.getLong(1) else null
+        }
+        val (effectiveRemoved, purgeAt) = if (existing != null) {
+            existing
+        } else {
+            val calculatedPurge = cleanRemoved + retentionMs
+            MediaCatalog.transaction(db) {
+                db.execSQL(
+                    "INSERT INTO recently_deleted(media_id,journey_id,removed_at,purge_at) VALUES(?,?,?,?)",
+                    arrayOf<Any?>(cleanId, journeyId, cleanRemoved, calculatedPurge),
+                )
+            }
+            cleanRemoved to calculatedPurge
+        }
+        return mapOf(
+            "id" to cleanId,
+            "journeyId" to journeyId,
+            "removedAt" to effectiveRemoved,
+            "purgeAt" to purgeAt,
+        )
+    }
+
+    fun listRecentlyDeleted(db: SQLiteDatabase, journeyId: String?, nowMs: Long): List<Map<String, Any?>> {
+        val cleanNow = requireTimestamp(nowMs)
+        val scope = if (journeyId == null) "" else " AND c.journey=?"
+        val args = if (journeyId == null) emptyArray() else arrayOf(requireJourneyExists(db, journeyId))
+        return db.rawQuery(
+            "SELECT m.id,m.size,m.digest,c.journey,c.taken_at,c.pose,c.orientation,c.exif_date," +
+                "(SELECT child.id FROM media child WHERE child.parent=m.id AND child.pending=0 ORDER BY child.id LIMIT 1)," +
+                "rd.removed_at,rd.purge_at " +
+                "FROM recently_deleted rd " +
+                "JOIN media m ON m.id=rd.media_id " +
+                "JOIN capture_details c ON c.original=m.id " +
+                "WHERE m.pending=0$scope ORDER BY rd.removed_at DESC",
+            args,
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    val removedAt = cursor.getLong(9)
+                    val purgeAt = cursor.getLong(10)
+                    val restorable = cleanNow >= removedAt && cleanNow < purgeAt
+                    add(
+                        mapOf(
+                            "id" to cursor.getString(0),
+                            "byteCount" to cursor.getInt(1),
+                            "sha256" to cursor.getString(2),
+                            "journey" to cursor.getString(3),
+                            "takenAt" to cursor.getLong(4),
+                            "pose" to cursor.getString(5),
+                            "orientation" to cursor.getInt(6),
+                            "exifDate" to if (cursor.isNull(7)) null else cursor.getString(7),
+                            "thumbnail" to if (cursor.isNull(8)) null else cursor.getString(8),
+                            "removedAt" to removedAt,
+                            "purgeAt" to purgeAt,
+                            "restorable" to restorable,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun restoreFromRecentlyDeleted(db: SQLiteDatabase, mediaId: String, nowMs: Long) {
+        val cleanId = requireOpaque(mediaId)
+        val cleanNow = requireTimestamp(nowMs)
+        val row = db.rawQuery(
+            "SELECT removed_at, purge_at FROM recently_deleted WHERE media_id=? LIMIT 1",
+            arrayOf(cleanId),
+        ).use { cursor ->
+            if (cursor.moveToFirst()) cursor.getLong(0) to cursor.getLong(1) else null
+        } ?: fail("missing")
+        if (cleanNow < row.first || cleanNow >= row.second) fail("locked")
+        MediaCatalog.transaction(db) {
+            db.execSQL("DELETE FROM recently_deleted WHERE media_id=?", arrayOf(cleanId))
+        }
+    }
+
+    fun collectAndDeleteMediaTree(db: SQLiteDatabase, mediaId: String): List<String> {
+        val cleanId = requireOpaque(mediaId)
+        val ids = mutableListOf<String>()
+        MediaCatalog.transaction(db) {
+            db.rawQuery("SELECT id FROM media WHERE parent=?", arrayOf(cleanId)).use { cursor ->
+                while (cursor.moveToNext()) ids.add(cursor.getString(0))
+            }
+            ids.add(cleanId)
+            db.execSQL("DELETE FROM timeline_events WHERE media_id=?", arrayOf(cleanId))
+            db.execSQL("DELETE FROM recently_deleted WHERE media_id=?", arrayOf(cleanId))
+            db.execSQL("DELETE FROM media WHERE parent=?", arrayOf(cleanId))
+            db.execSQL("DELETE FROM media WHERE id=?", arrayOf(cleanId))
+        }
+        return ids
+    }
+
+    fun collectAndPurgeExpired(db: SQLiteDatabase, nowMs: Long): List<String> {
+        val cleanNow = requireTimestamp(nowMs)
+        val expiredIds = db.rawQuery(
+            "SELECT media_id FROM recently_deleted WHERE purge_at<=? AND removed_at<=?",
+            arrayOf(cleanNow.toString(), cleanNow.toString()),
+        ).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
+        }
+        if (expiredIds.isEmpty()) return emptyList()
+        val deletedFiles = mutableListOf<String>()
+        for (id in expiredIds) {
+            deletedFiles.addAll(collectAndDeleteMediaTree(db, id))
+        }
+        return deletedFiles
     }
 }

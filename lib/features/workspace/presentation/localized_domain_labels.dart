@@ -1,10 +1,15 @@
+import 'dart:async';
+
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/snapara_tokens.dart';
 import '../../../core/widgets/snapara_components.dart';
+import '../../../core/widgets/snapara_media.dart';
 import '../../../core/widgets/snapara_scaffold.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../capture/domain/capture_media.dart';
+import '../../capture/presentation/production_capture_controller.dart';
 import '../../journeys/domain/journey.dart';
 import '../../lifestyle/domain/lifestyle_entry.dart';
 import '../../progress/domain/progress_records.dart';
@@ -92,6 +97,90 @@ abstract final class DomainLabels {
     LengthUnit.inch => 'in',
     LengthUnit.ftIn => 'ft · in',
   };
+
+  static String capturePose(AppLocalizations s, CapturePose pose) =>
+      switch (pose) {
+        CapturePose.front => s.showcaseFront,
+        CapturePose.left => s.showcaseLeft,
+        CapturePose.right => s.showcaseRight,
+        CapturePose.back => s.showcaseBackPose,
+      };
+}
+
+class VaultPhotoThumbnail extends StatefulWidget {
+  const VaultPhotoThumbnail({
+    required this.capture,
+    required this.controller,
+    required this.semanticLabel,
+    this.fit = BoxFit.cover,
+    super.key,
+  });
+
+  final CapturedPhoto capture;
+  final ProductionCaptureController controller;
+  final String semanticLabel;
+  final BoxFit fit;
+
+  @override
+  State<VaultPhotoThumbnail> createState() => _VaultPhotoThumbnailState();
+}
+
+class _VaultPhotoThumbnailState extends State<VaultPhotoThumbnail> {
+  @override
+  void initState() {
+    super.initState();
+    _triggerLoad();
+  }
+
+  @override
+  void didUpdateWidget(covariant VaultPhotoThumbnail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.capture.id != widget.capture.id) {
+      _triggerLoad();
+    }
+  }
+
+  void _triggerLoad() {
+    if (widget.controller.cachedThumbnail(widget.capture.id) == null) {
+      unawaited(widget.controller.ensureThumbnail(widget.capture.id));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppLocalizations.of(context);
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) {
+        final bytes = widget.controller.cachedThumbnail(widget.capture.id);
+        if (bytes == null) {
+          return ColoredBox(
+            color: context.palette.surfaceContainer,
+            child: SnaparaState(
+              kind: SnaparaStateKind.loading,
+              title: s.showcaseLoadingPhoto,
+              compact: true,
+            ),
+          );
+        }
+        return Image.memory(
+          bytes,
+          fit: widget.fit,
+          width: double.infinity,
+          height: double.infinity,
+          semanticLabel: widget.semanticLabel,
+          errorBuilder: (context, _, _) => ColoredBox(
+            color: context.palette.surfaceContainer,
+            child: SnaparaState(
+              kind: SnaparaStateKind.error,
+              title: s.showcasePhotoUnavailable,
+              compact: true,
+            ),
+          ),
+        );
+      },
+    );
+  }
 }
 
 class ResponsiveSectionHeader extends StatelessWidget {

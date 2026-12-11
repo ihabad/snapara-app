@@ -1,10 +1,20 @@
-import 'package:flutter/foundation.dart' show Listenable, VoidCallback;
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../core/widgets/snapara_components.dart';
+import '../core/widgets/snapara_media.dart';
+import '../core/widgets/snapara_scaffold.dart';
 import '../features/authentication/presentation/account_boundary_controller.dart';
 import '../features/authentication/presentation/auth_pages.dart';
 import '../features/authentication/presentation/authentication_controller.dart';
 import '../features/authentication/presentation/local_authentication_page.dart';
+import '../features/capture/domain/capture_media.dart';
+import '../features/capture/presentation/production_archive_page.dart';
+import '../features/capture/presentation/production_camera_page.dart';
+import '../features/capture/presentation/production_capture_controller.dart';
+import '../features/capture/presentation/production_compare_page.dart';
+import '../features/capture/presentation/production_import_page.dart';
+import '../features/journeys/domain/journey.dart';
 import '../features/journeys/presentation/journey_controller.dart';
 import '../features/lifestyle/presentation/lifestyle_controller.dart';
 import '../features/progress/presentation/progress_controller.dart';
@@ -14,6 +24,7 @@ import '../features/workspace/domain/workspace_section.dart';
 import '../features/workspace/presentation/profile_page.dart';
 import '../features/workspace/presentation/workspace_controller.dart';
 import '../features/workspace/presentation/workspace_shell_page.dart';
+import '../l10n/generated/app_localizations.dart';
 
 GoRouter createAppRouter({
   required AuthenticationController authentication,
@@ -24,6 +35,8 @@ GoRouter createAppRouter({
   TodayController? today,
   LifestyleController? lifestyle,
   ProgressController? progress,
+  ProductionCaptureController? capture,
+  DeviceCaptureDriver? captureDriver,
   VoidCallback? onSyncDomainData,
   Listenable? extraRefresh,
   bool Function()? allowsOfflineAccess,
@@ -61,9 +74,12 @@ GoRouter createAppRouter({
 
   return GoRouter(
     initialLocation: '/welcome',
-    refreshListenable: extraRefresh == null
-        ? Listenable.merge([authentication, accountBoundary])
-        : Listenable.merge([authentication, accountBoundary, extraRefresh]),
+    refreshListenable: Listenable.merge([
+      authentication,
+      accountBoundary,
+      workspace,
+      ?extraRefresh,
+    ]),
     redirect: (context, state) {
       final location = state.matchedLocation;
       if (authentication.stage == AuthenticationStage.signedOut) {
@@ -79,6 +95,11 @@ GoRouter createAppRouter({
       if (location == '/' ||
           location == verifyRoute ||
           publicRoutes.contains(location)) {
+        return SnaparaTab.today.path;
+      }
+      if (location.startsWith('/capture') &&
+          (workspace.stage == WorkspaceStage.vaultLocked ||
+              workspace.stage == WorkspaceStage.offlineExpired)) {
         return SnaparaTab.today.path;
       }
       return null;
@@ -122,10 +143,75 @@ GoRouter createAppRouter({
             today: today,
             lifestyle: lifestyle,
             progress: progress,
+            capture: capture,
             onSyncDomainData: onSyncDomainData,
             onVerifyOnline: onVerifyOnline,
           ),
         ),
+      GoRoute(
+        path: '/capture/camera',
+        builder: (context, state) => _guardedCaptureRoute(
+          context,
+          workspace: workspace,
+          journeys: journeys,
+          capture: capture,
+          onVerifyOnline: onVerifyOnline,
+          readyBuilder: (journey) => captureDriver == null
+              ? _captureUnavailableFallback(context)
+              : ProductionCameraPage(
+                  driver: captureDriver,
+                  capture: capture!,
+                  journeyId: journey.id,
+                  onPhotoSaved: onSyncDomainData ?? () {},
+                ),
+        ),
+      ),
+      GoRoute(
+        path: '/capture/import',
+        builder: (context, state) => _guardedCaptureRoute(
+          context,
+          workspace: workspace,
+          journeys: journeys,
+          capture: capture,
+          onVerifyOnline: onVerifyOnline,
+          readyBuilder: (journey) => ProductionImportPage(
+            capture: capture!,
+            journeyId: journey.id,
+            onPhotosImported: onSyncDomainData ?? () {},
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/capture/archive',
+        builder: (context, state) => _guardedCaptureRoute(
+          context,
+          workspace: workspace,
+          journeys: journeys,
+          capture: capture,
+          onVerifyOnline: onVerifyOnline,
+          readyBuilder: (journey) => ProductionArchivePage(
+            capture: capture!,
+            journeyId: journey.id,
+            onArchiveChanged: onSyncDomainData ?? () {},
+            initialTrash: state.uri.queryParameters['trash'] == '1',
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/capture/compare',
+        builder: (context, state) => _guardedCaptureRoute(
+          context,
+          workspace: workspace,
+          journeys: journeys,
+          capture: capture,
+          onVerifyOnline: onVerifyOnline,
+          readyBuilder: (journey) => ProductionComparePage(
+            capture: capture!,
+            journeyId: journey.id,
+            journeyStartDate: journey.startedAt,
+          ),
+        ),
+      ),
       GoRoute(
         path: '/profile',
         builder: (context, state) => ProfilePage(
@@ -135,5 +221,61 @@ GoRouter createAppRouter({
         ),
       ),
     ],
+  );
+}
+
+Widget _guardedCaptureRoute(
+  BuildContext context, {
+  required WorkspaceController workspace,
+  required JourneyController? journeys,
+  required ProductionCaptureController? capture,
+  required VoidCallback? onVerifyOnline,
+  required Widget Function(Journey journey) readyBuilder,
+}) => ListenableBuilder(
+  listenable: workspace,
+  builder: (context, _) {
+    if (workspace.stage != WorkspaceStage.ready) {
+      return WorkspaceShellPage(
+        currentTab: SnaparaTab.capture,
+        workspace: workspace,
+        onVerifyOnline: onVerifyOnline,
+      );
+    }
+    final active = journeys?.activeJourney;
+    if (capture == null || active == null) {
+      return _captureUnavailableFallback(context);
+    }
+    return readyBuilder(active);
+  },
+);
+
+Widget _captureUnavailableFallback(BuildContext context) {
+  final s = AppLocalizations.of(context);
+  return SnaparaScaffold(
+    content: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SnaparaTopBar(
+          leading: BackButton(
+            onPressed: () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go(SnaparaTab.capture.path);
+              }
+            },
+          ),
+        ),
+        SnaparaState(
+          kind: SnaparaStateKind.empty,
+          title: s.startFirstJourneyTitle,
+          message: s.startFirstJourneyBody,
+          action: SnaparaAction(
+            label: s.showcaseBack,
+            onPressed: () => context.go(SnaparaTab.today.path),
+          ),
+        ),
+      ],
+    ),
   );
 }

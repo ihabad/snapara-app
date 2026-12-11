@@ -26,6 +26,10 @@ final class NativePhoto extends CaptureInput {
     required this.width,
     required this.height,
     this.sha256,
+    this.path,
+    this.exifDate,
+    this.suggestedTakenAt,
+    this.orientation,
   });
 
   final String ticket;
@@ -33,6 +37,10 @@ final class NativePhoto extends CaptureInput {
   final int width;
   final int height;
   final String? sha256;
+  final String? path;
+  final String? exifDate;
+  final DateTime? suggestedTakenAt;
+  final int? orientation;
 }
 
 /// A picker item that could not be admitted into the synthetic fixture scope.
@@ -110,6 +118,7 @@ final class CapturedPhoto {
     required this.takenAt,
     required this.pose,
     required this.orientation,
+    this.journey,
     this.exifDate,
     this.thumbnail,
     this.duplicate = false,
@@ -121,6 +130,7 @@ final class CapturedPhoto {
   final DateTime takenAt;
   final CapturePose pose;
   final int orientation;
+  final String? journey;
   final String? exifDate;
   final String? thumbnail;
   final bool duplicate;

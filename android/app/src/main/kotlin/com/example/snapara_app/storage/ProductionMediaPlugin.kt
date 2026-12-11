@@ -1,0 +1,539 @@
+package com.example.snapara_app.storage
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.Application
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.ImageFormat
+import android.graphics.SurfaceTexture
+import android.hardware.camera2.CameraCaptureSession
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraDevice
+import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CaptureRequest
+import android.media.ImageReader
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import android.provider.Settings
+import android.util.Size
+import android.view.Surface
+import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.PluginRegistry
+import io.flutter.view.TextureRegistry
+import java.io.File
+import java.io.FileOutputStream
+import kotlin.math.abs
+
+internal class ProductionMediaPlugin(
+    private val activity: Activity,
+    private val textures: TextureRegistry,
+) : MethodChannel.MethodCallHandler,
+    PluginRegistry.RequestPermissionsResultListener,
+    PluginRegistry.ActivityResultListener,
+    Application.ActivityLifecycleCallbacks {
+
+    private val main = Handler(Looper.getMainLooper())
+    private val stagingRoot = File(File(activity.noBackupFilesDir, "snapara-vault"), "staging")
+    private val staged = mutableMapOf<String, File>()
+    private val picked = mutableMapOf<String, Uri>()
+    private var channel: MethodChannel? = null
+    private var permissionCallback: MethodChannel.Result? = null
+    private var pickerCallback: MethodChannel.Result? = null
+    private var pendingPickedTokens: List<String>? = null
+    private var camera: ProductionCamera? = null
+    private var askingPermission = false
+    private var pickingPhotos = false
+
+    fun attach(messenger: BinaryMessenger) {
+        detach()
+        cleanAllStagingFiles()
+        activity.application.registerActivityLifecycleCallbacks(this)
+        channel = MethodChannel(messenger, CHANNEL_NAME).also {
+            it.setMethodCallHandler(this)
+        }
+    }
+
+    fun detach() {
+        closeCamera()
+        permissionCallback?.error("unavailable", null, null)
+        pickerCallback?.error("unavailable", null, null)
+        permissionCallback = null
+        pickerCallback = null
+        pendingPickedTokens = null
+        picked.clear()
+        cleanAllStagingFiles()
+        runCatching { activity.application.unregisterActivityLifecycleCallbacks(this) }
+        channel?.setMethodCallHandler(null)
+        channel = null
+    }
+
+    override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        try {
+            when (call.method) {
+                "permission" -> result.success(permissionState())
+                "requestPermission" -> requestPermission(result)
+                "openSettings" -> {
+                    activity.startActivity(
+                        Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", activity.packageName, null),
+                        ),
+                    )
+                    result.success(null)
+                }
+                "openCamera" -> {
+                    if (permissionState() != "ready") fail("locked")
+                    closeCamera()
+                    val front = call.argument<Boolean>("front") ?: fail("invalidMedia")
+                    val instance = ProductionCamera(
+                        activity = activity,
+                        textures = textures,
+                        main = main,
+                        stageBytes = { bytes -> stageCapturedBytes(bytes) },
+                    ) {
+                        channel?.invokeMethod("cameraInterrupted", null)
+                    }
+                    camera = instance
+                    instance.open(front, result)
+                }
+                "takePhoto" -> (camera ?: fail("unavailable")).take(result)
+                "closeCamera" -> {
+                    closeCamera()
+                    result.success(null)
+                }
+                "pickPhotos" -> launchPhotoPicker(result)
+                "stagePickedPhoto" -> {
+                    val token = call.argument<String>("token") ?: fail("missing")
+                    val uri = picked[token] ?: fail("missing")
+                    result.success(stagePickedUri(token, uri))
+                }
+                "discardStagedPhoto" -> {
+                    val ticket = call.argument<String>("ticket")
+                    if (ticket != null) {
+                        staged.remove(ticket)?.delete()
+                    }
+                    result.success(null)
+                }
+                "discardAllStaged" -> {
+                    picked.clear()
+                    cleanAllStagingFiles()
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        } catch (fault: StorageFault) {
+            result.error(fault.code, null, null)
+        } catch (_: RuntimeException) {
+            result.error("unavailable", null, null)
+        }
+    }
+
+    private fun permissionState(): String {
+        if (activity.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            return "ready"
+        }
+        if (activity.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)) {
+            return "denied"
+        }
+        return if (activity.getPreferences(Context.MODE_PRIVATE).getBoolean("prodCameraDenied", false)) {
+            "blocked"
+        } else {
+            "permission"
+        }
+    }
+
+    private fun requestPermission(result: MethodChannel.Result) {
+        val state = permissionState()
+        if (state == "ready" || state == "blocked") {
+            result.success(state)
+            return
+        }
+        if (permissionCallback != null) fail("unavailable")
+        permissionCallback = result
+        askingPermission = true
+        try {
+            activity.requestPermissions(arrayOf(Manifest.permission.CAMERA), CAMERA_PERMISSION_CODE)
+        } catch (error: RuntimeException) {
+            permissionCallback = null
+            askingPermission = false
+            throw error
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ): Boolean {
+        if (requestCode != CAMERA_PERMISSION_CODE) return false
+        askingPermission = false
+        val callback = permissionCallback ?: return false
+        permissionCallback = null
+        if (grantResults.isNotEmpty()) {
+            activity.getPreferences(Context.MODE_PRIVATE).edit()
+                .putBoolean("prodCameraDenied", grantResults[0] != PackageManager.PERMISSION_GRANTED)
+                .apply()
+        }
+        callback.success(permissionState())
+        return true
+    }
+
+    @Suppress("DEPRECATION")
+    private fun launchPhotoPicker(result: MethodChannel.Result) {
+        if (pickerCallback != null) fail("unavailable")
+        picked.clear()
+        val intent = if (Build.VERSION.SDK_INT >= 33) {
+            Intent(MediaStore.ACTION_PICK_IMAGES)
+                .setType("image/*")
+                .putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, minOf(12, MediaStore.getPickImagesMaxLimit()))
+        } else {
+            Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .setType("image/*")
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        }
+        intent.putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+        pickerCallback = result
+        pickingPhotos = true
+        try {
+            activity.startActivityForResult(intent, PICK_PHOTOS_CODE)
+        } catch (error: RuntimeException) {
+            pickerCallback = null
+            pickingPhotos = false
+            throw error
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+        if (requestCode != PICK_PHOTOS_CODE) return false
+        pickingPhotos = false
+        val callback = pickerCallback ?: return false
+        pickerCallback = null
+        if (resultCode != Activity.RESULT_OK || data == null) {
+            callback.success(emptyList<String>())
+            return true
+        }
+        val uris = data.clipData?.let { clip -> List(minOf(clip.itemCount, 12)) { clip.getItemAt(it).uri } }
+            ?: listOfNotNull(data.data)
+        val tokens = uris.asSequence()
+            .filterNotNull()
+            .distinct()
+            .filter { it.scheme == "content" }
+            .take(12)
+            .map { uri -> newOpaqueId().also { picked[it] = uri } }
+            .toList()
+        if (activity.hasWindowFocus()) {
+            callback.success(tokens)
+        } else {
+            pendingPickedTokens = tokens
+            pickerCallback = callback
+        }
+        return true
+    }
+
+    private fun stageCapturedBytes(bytes: ByteArray): Map<String, Any?> {
+        if (!stagingRoot.isDirectory && !stagingRoot.mkdirs()) fail("recovery")
+        val ticket = newOpaqueId()
+        val file = File(stagingRoot, ticket)
+        try {
+            FileOutputStream(file).use { out ->
+                out.write(bytes)
+                out.flush()
+                out.fd.sync()
+            }
+            val digest = sha256(bytes).hex()
+            val metadata = buildStagedMetadata(ticket, file, digest)
+            staged[ticket] = file
+            return metadata
+        } catch (error: Exception) {
+            file.delete()
+            throw error
+        } finally {
+            bytes.fill(0)
+        }
+    }
+
+    private fun stagePickedUri(token: String, uri: Uri): Map<String, Any?> {
+        if (!stagingRoot.isDirectory && !stagingRoot.mkdirs()) fail("recovery")
+        val ticket = newOpaqueId()
+        val file = File(stagingRoot, ticket)
+        try {
+            val measured = activity.contentResolver.openInputStream(uri)?.use { stream ->
+                CaptureMediaCodec.copyBoundedStreamToFile(stream, file, EncryptedMedia.productionOriginalLimit)
+            } ?: fail("invalidMedia")
+            picked.remove(token)
+            val metadata = buildStagedMetadata(ticket, file, measured.digest)
+            staged[ticket] = file
+            return metadata
+        } catch (error: Exception) {
+            file.delete()
+            throw error
+        }
+    }
+
+    private fun buildStagedMetadata(ticket: String, file: File, sha256Hex: String): Map<String, Any?> {
+        val inspected = CaptureMediaCodec.inspectFile(file)
+        val preview = CaptureMediaCodec.thumbnailFromFile(
+            file,
+            inspected.orientation,
+            CaptureMediaCodec.previewEdge,
+        )
+        return mapOf(
+            "ticket" to ticket,
+            "path" to file.path,
+            "preview" to preview,
+            "width" to inspected.width,
+            "height" to inspected.height,
+            "sha256" to sha256Hex,
+            "exifDate" to inspected.exifDate,
+            "suggestedTakenAtMs" to inspected.suggestedTakenAtMs,
+            "orientation" to inspected.orientation,
+        )
+    }
+
+    private fun cleanAllStagingFiles() {
+        staged.values.forEach { it.delete() }
+        staged.clear()
+        if (stagingRoot.isDirectory) {
+            stagingRoot.listFiles()?.forEach { it.delete() }
+        }
+    }
+
+    private fun closeCamera(): Boolean {
+        val prior = camera ?: return false
+        camera = null
+        prior.close()
+        return true
+    }
+
+    override fun onActivityPaused(target: Activity) {
+        if (target !== activity) return
+        if (closeCamera()) {
+            channel?.invokeMethod("cameraInterrupted", null)
+        }
+        if (!pickingPhotos && !askingPermission) {
+            cleanAllStagingFiles()
+        }
+    }
+
+    override fun onActivityResumed(target: Activity) {
+        if (target !== activity) return
+        main.post {
+            val tokens = pendingPickedTokens
+            val callback = pickerCallback
+            if (tokens != null && callback != null) {
+                pendingPickedTokens = null
+                pickerCallback = null
+                callback.success(tokens)
+            }
+        }
+    }
+
+    override fun onActivityCreated(target: Activity, savedInstanceState: Bundle?) = Unit
+    override fun onActivityStarted(target: Activity) = Unit
+    override fun onActivityStopped(target: Activity) = Unit
+    override fun onActivitySaveInstanceState(target: Activity, outState: Bundle) = Unit
+    override fun onActivityDestroyed(target: Activity) = Unit
+
+    companion object {
+        const val CHANNEL_NAME = "app.snapara/vault_media"
+        private const val CAMERA_PERMISSION_CODE = 5481
+        private const val PICK_PHOTOS_CODE = 5482
+    }
+}
+
+private class ProductionCamera(
+    private val activity: Activity,
+    private val textures: TextureRegistry,
+    private val main: Handler,
+    private val stageBytes: (ByteArray) -> Map<String, Any?>,
+    private val interrupted: () -> Unit,
+) {
+    private var closed = false
+    private var device: CameraDevice? = null
+    private var session: CameraCaptureSession? = null
+    private var producer: TextureRegistry.SurfaceProducer? = null
+    private var reader: ImageReader? = null
+    private var opening: MethodChannel.Result? = null
+    private var still: MethodChannel.Result? = null
+    private var orientation = 0
+
+    @SuppressLint("MissingPermission")
+    @Suppress("DEPRECATION")
+    fun open(front: Boolean, result: MethodChannel.Result) {
+        opening = result
+        try {
+            val manager = activity.getSystemService(CameraManager::class.java) ?: fail("unavailable")
+            val lens = if (front) CameraCharacteristics.LENS_FACING_FRONT else CameraCharacteristics.LENS_FACING_BACK
+            val id = manager.cameraIdList.firstOrNull {
+                manager.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) == lens
+            } ?: fail("unavailable")
+            val characteristics = manager.getCameraCharacteristics(id)
+            val sizes = characteristics.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP) ?: fail("unavailable")
+            val preview = bounded(sizes.getOutputSizes(SurfaceTexture::class.java), 1280 * 960)
+            val photo = bounded(sizes.getOutputSizes(ImageFormat.JPEG), 2560 * 1920)
+            val sensor = characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
+            val displayAngle = when (activity.windowManager.defaultDisplay.rotation) {
+                Surface.ROTATION_90 -> 90
+                Surface.ROTATION_180 -> 180
+                Surface.ROTATION_270 -> 270
+                else -> 0
+            }
+            orientation = (sensor + (if (front) displayAngle else -displayAngle) + 360) % 360
+            val texture = textures.createSurfaceProducer().also {
+                producer = it
+                it.setSize(preview.width, preview.height)
+            }
+            val display = texture.surface
+            val images = ImageReader.newInstance(photo.width, photo.height, ImageFormat.JPEG, 2)
+            reader = images
+            images.setOnImageAvailableListener(::onImage, main)
+            manager.openCamera(id, object : CameraDevice.StateCallback() {
+                override fun onOpened(value: CameraDevice) {
+                    if (closed) {
+                        value.close()
+                        return
+                    }
+                    device = value
+                    try {
+                        value.createCaptureSession(
+                            listOf(display, images.surface),
+                            object : CameraCaptureSession.StateCallback() {
+                                override fun onConfigured(configured: CameraCaptureSession) {
+                                    if (closed) {
+                                        configured.close()
+                                        return
+                                    }
+                                    session = configured
+                                    try {
+                                        val request = value.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
+                                        request.addTarget(display)
+                                        configured.setRepeatingRequest(request.build(), null, main)
+                                        val current = opening
+                                        opening = null
+                                        current?.success(
+                                            mapOf(
+                                                "id" to texture.id(),
+                                                "width" to preview.width,
+                                                "height" to preview.height,
+                                                "rotation" to orientation,
+                                                "mirror" to front,
+                                            ),
+                                        )
+                                    } catch (_: Exception) {
+                                        failOpen()
+                                    }
+                                }
+
+                                override fun onConfigureFailed(configured: CameraCaptureSession) {
+                                    configured.close()
+                                    failOpen()
+                                }
+                            },
+                            main,
+                        )
+                    } catch (_: Exception) {
+                        failOpen()
+                    }
+                }
+
+                override fun onDisconnected(value: CameraDevice) {
+                    value.close()
+                    failOpen()
+                }
+
+                override fun onError(value: CameraDevice, error: Int) = onDisconnected(value)
+            }, main)
+            main.postDelayed({ if (opening != null) failOpen() }, 6500)
+        } catch (_: Exception) {
+            failOpen()
+        }
+    }
+
+    private fun bounded(sizes: Array<Size>?, maxPixels: Int): Size =
+        sizes.orEmpty()
+            .filter { it.width.toLong() * it.height <= maxPixels && it.width >= 320 && it.height >= 240 }
+            .sortedWith(
+                compareBy<Size> { abs(it.width.toFloat() / it.height - 4f / 3f) }
+                    .thenByDescending { it.width.toLong() * it.height },
+            )
+            .firstOrNull() ?: fail("unavailable")
+
+    fun take(result: MethodChannel.Result) {
+        val active = session ?: fail("unavailable")
+        val current = device ?: fail("unavailable")
+        val target = reader?.surface ?: fail("unavailable")
+        if (still != null) fail("unavailable")
+        still = result
+        try {
+            val request = current.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE)
+            request.addTarget(target)
+            request.set(CaptureRequest.JPEG_ORIENTATION, orientation)
+            request.set(CaptureRequest.JPEG_QUALITY, 95.toByte())
+            active.capture(request.build(), null, main)
+            main.postDelayed({
+                if (still === result) {
+                    still = null
+                    result.error("unavailable", null, null)
+                    failOpen()
+                }
+            }, 6000)
+        } catch (_: Exception) {
+            still = null
+            result.error("unavailable", null, null)
+        }
+    }
+
+    private fun onImage(images: ImageReader) {
+        if (closed) return
+        val image = images.acquireLatestImage() ?: return
+        image.use {
+            val callback = still ?: return
+            still = null
+            try {
+                val plane = image.planes.single().buffer
+                if (plane.remaining() !in 1..EncryptedMedia.productionOriginalLimit) fail("limit")
+                val bytes = ByteArray(plane.remaining())
+                plane.get(bytes)
+                callback.success(stageBytes(bytes))
+            } catch (fault: StorageFault) {
+                callback.error(fault.code, null, null)
+            } catch (_: Exception) {
+                callback.error("unavailable", null, null)
+            }
+        }
+    }
+
+    private fun failOpen() {
+        if (closed) return
+        val notify = opening == null
+        close()
+        if (notify) interrupted()
+    }
+
+    fun close() {
+        if (closed) return
+        closed = true
+        opening?.error("unavailable", null, null)
+        opening = null
+        still?.error("unavailable", null, null)
+        still = null
+        session?.close()
+        device?.close()
+        reader?.close()
+        producer?.release()
+        session = null
+        device = null
+        reader = null
+        producer = null
+    }
+}

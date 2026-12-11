@@ -355,5 +355,22 @@
   "metricCalfLeft": "Bắp chân (Trái)",
   "metricCalfRight": "Bắp chân (Phải)",
   "metricNeck": "Cổ",
-  "timelineJourneyStarted": "Bắt đầu hành trình"
+  "timelineJourneyStarted": "Bắt đầu hành trình",
+  "cameraPermissionNeededBody": "Chỉ cấp quyền máy ảnh khi bạn sẵn sàng chụp ảnh tiến trình. Mọi dữ liệu luôn được mã hóa trên thiết bị.",
+  "cameraBlockedSettingsBody": "Quyền máy ảnh đang tắt trong cài đặt hệ thống. Hãy bật trong Cài đặt hoặc dùng Nhập thông minh.",
+  "openSettingsAction": "Mở cài đặt",
+  "recentlyDeletedTitle": "Đã xóa gần đây (30 ngày)",
+  "recentlyDeletedEmpty": "Không có ảnh nào trong thời gian khôi phục 30 ngày.",
+  "daysLeftToRestore": "Còn {days} ngày để khôi phục",
+  "restorePhotoAction": "Khôi phục ảnh",
+  "deleteForeverAction": "Xóa vĩnh viễn",
+  "moveToTrashConfirmTitle": "Chuyển ảnh này vào Đã xóa gần đây trong 30 ngày?",
+  "deleteForeverConfirmTitle": "Xóa vĩnh viễn ảnh này và dữ liệu đã mã hóa? Không thể hoàn tác.",
+  "compareMultiDateMode": "Nhiều ngày (2–4)",
+  "compareSelectDatesHint": "Chọn ít nhất hai ảnh để so sánh bằng thanh trượt, song song hoặc nhiều ngày.",
+  "alignmentAppliedLabel": "Đã lưu bản căn chỉnh riêng (giữ nguyên bản gốc)",
+  "alignmentManualLabel": "Căn khung thủ công (giữ nguyên bản gốc)",
+  "confirmDateLabel": "Ngày chụp ảnh",
+  "importReviewTitle": "Xác nhận ngày & tư thế",
+  "searchArchiveHint": "Tìm theo ngày hoặc tư thế"
 }
