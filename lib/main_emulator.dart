@@ -26,5 +26,10 @@ Future<void> main() async {
 
   final auth = FirebaseAuth.instanceFor(app: app);
   await auth.useAuthEmulator('10.0.2.2', 19099);
-  runApp(MyApp(authentication: FirebaseAuthenticationRepository(auth)));
+  runApp(
+    MyApp(
+      authentication: FirebaseAuthenticationRepository(auth),
+      emulatorPreview: true,
+    ),
+  );
 }

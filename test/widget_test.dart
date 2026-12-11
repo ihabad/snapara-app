@@ -1,116 +1,242 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
+import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'package:snapara_app/main.dart';
+import 'package:snapara_app/app/snapara_app.dart';
+import 'package:snapara_app/core/theme/app_theme.dart';
+import 'package:snapara_app/core/widgets/snapara_navigation.dart';
+import 'package:snapara_app/features/authentication/data/authentication_repository.dart';
+import 'package:snapara_app/features/private_storage/domain/private_storage.dart';
+import 'package:snapara_app/features/workspace/data/workspace_repository.dart';
+import 'package:snapara_app/features/workspace/domain/workspace_section.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
-    await tester.pumpAndSettle();
-
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  test('Both Dark and Light V5 themes meet 4.5 to 1 text & primary contrast', () {
+    for (final colors in [AppTheme.dark.colorScheme, AppTheme.light.colorScheme]) {
+      for (final (foreground, background) in [
+        (colors.onSurface, colors.surface),
+        (colors.onSurfaceVariant, colors.surfaceContainerHigh),
+        (colors.onPrimary, colors.primary),
+      ]) {
+        final lighter = foreground.computeLuminance();
+        final darker = background.computeLuminance();
+        final ratio = lighter > darker
+            ? (lighter + .05) / (darker + .05)
+            : (darker + .05) / (lighter + .05);
+        expect(ratio, greaterThanOrEqualTo(4.5));
+      }
+    }
   });
 
-  const locales = {
-    'en': 'Increment',
-    'es': 'Incrementar',
-    'th': 'เพิ่มจำนวน',
-    'id': 'Tambah hitungan',
-    'vi': 'Tăng số đếm',
+  final localeLabels = <Locale, (String, String)>{
+    const Locale('en'): ('Today', 'Your life. Your progress. Your story.'),
+    const Locale('es'): ('Hoy', 'Tu vida. Tu progreso. Tu historia.'),
+    const Locale('th'): ('วันนี้', 'ชีวิตของคุณ ความก้าวหน้าของคุณ เรื่องราวของคุณ'),
+    const Locale('id'): ('Hari ini', 'Hidupmu. Progresmu. Kisahmu.'),
+    const Locale('vi'): (
+      'Hôm nay',
+      'Cuộc sống của bạn. Tiến bộ của bạn. Câu chuyện của bạn.',
+    ),
+    const Locale('pt', 'BR'): ('Hoje', 'Sua vida. Seu progresso. Sua história.'),
   };
 
-  for (final entry in locales.entries) {
-    testWidgets('Counter uses device locale ${entry.key}', (tester) async {
+  for (final entry in localeLabels.entries) {
+    testWidgets('Production shell supports ${entry.key.toLanguageTag()}', (
+      tester,
+    ) async {
       final dispatcher = tester.binding.platformDispatcher;
-      dispatcher.localesTestValue = [Locale(entry.key)];
+      dispatcher.localesTestValue = [entry.key];
       addTearDown(dispatcher.clearLocalesTestValue);
 
-      await tester.pumpWidget(const MyApp());
+      final auth = _StubAuthRepository(verified: false);
+      addTearDown(auth.close);
+      await tester.pumpWidget(MyApp(authentication: auth));
       await tester.pumpAndSettle();
 
-      final button = find.byTooltip(entry.value);
-      expect(button, findsOneWidget);
-      expect(Localizations.localeOf(tester.element(button)), Locale(entry.key));
+      expect(find.text(entry.value.$2), findsOneWidget);
       expect(
-        MaterialLocalizations.of(tester.element(button)),
+        MaterialLocalizations.of(tester.element(find.text(entry.value.$2))),
         isA<GlobalMaterialLocalizations>(),
+      );
+
+      auth.emitVerified('user-locale');
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(SnaparaNavigation),
+          matching: find.text(entry.value.$1),
+        ),
+        findsOneWidget,
       );
     });
   }
 
-  testWidgets('System dark mode applies the V5 palette and keeps the count', (
+  testWidgets(
+    '5-tab shell preserves exact tab order and Profile switches theme, language, and shows Free/Pro pricing',
+    (tester) async {
+      final auth = _StubAuthRepository(verified: true);
+      addTearDown(auth.close);
+
+      await tester.pumpWidget(MyApp(authentication: auth));
+      await tester.pumpAndSettle();
+
+      final nav = find.byType(SnaparaNavigation);
+      final ordered = ['Today', 'Progress', 'Capture', 'Lifestyle', 'Reports'];
+      final centers = [
+        for (final label in ordered)
+          tester.getCenter(
+            find.descendant(of: nav, matching: find.text(label)),
+          ).dx,
+      ];
+      for (var i = 1; i < centers.length; i++) {
+        expect(centers[i], greaterThan(centers[i - 1]));
+      }
+
+      await tester.tap(find.byTooltip('Profile & settings'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Snapara Free · \$0'), findsOneWidget);
+      expect(
+        find.text('Snapara Pro · \$9.99/month or \$39.99/year'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Light'));
+      await tester.pumpAndSettle();
+      expect(
+        Theme.of(tester.element(find.text('Light'))).brightness,
+        Brightness.light,
+      );
+
+      await tester.tap(find.text('Dark'));
+      await tester.pumpAndSettle();
+      expect(
+        Theme.of(tester.element(find.text('Dark'))).brightness,
+        Brightness.dark,
+      );
+
+      await tester.ensureVisible(find.text('Language'));
+      await tester.tap(find.text('Language'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Português (Brasil)'));
+      await tester.pumpAndSettle();
+      expect(find.text('Perfil e configurações'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Workspace error & vault-locked states recover cleanly on retry', (
     tester,
   ) async {
-    final dispatcher = tester.binding.platformDispatcher;
-    dispatcher.platformBrightnessTestValue = Brightness.light;
-    addTearDown(dispatcher.clearPlatformBrightnessTestValue);
+    final auth = _StubAuthRepository(verified: true);
+    final workspace = _FailingThenRecoveringWorkspaceRepository();
+    addTearDown(auth.close);
 
-    await tester.pumpWidget(const MyApp());
-    await tester.pumpAndSettle();
-
-    final action = find.byType(FloatingActionButton);
-    expect(Theme.of(tester.element(action)).brightness, Brightness.light);
-    await tester.tap(action);
-    await tester.pumpAndSettle();
-
-    dispatcher.platformBrightnessTestValue = Brightness.dark;
-    await tester.pumpAndSettle();
-
-    final theme = Theme.of(tester.element(action));
-    expect(theme.brightness, Brightness.dark);
-    expect(theme.colorScheme.surface, const Color(0xFF000000));
-    expect(theme.colorScheme.surfaceContainer, const Color(0xFF1C1C1E));
-    expect(theme.colorScheme.surfaceContainerHigh, const Color(0xFF2C2C2E));
-    expect(theme.colorScheme.onSurface, const Color(0xFFF5F5F7));
-    expect(theme.colorScheme.onSurfaceVariant, const Color(0xFFA1A1AA));
-    expect(theme.colorScheme.outlineVariant, const Color(0xFF38383A));
-    expect(theme.colorScheme.primary, const Color(0xFFCBF547));
-    expect(
-      theme.floatingActionButtonTheme.backgroundColor,
-      theme.colorScheme.primary,
+    await tester.pumpWidget(
+      MyApp(authentication: auth, workspace: workspace),
     );
-    expect(
-      theme.floatingActionButtonTheme.foregroundColor,
-      theme.colorScheme.onPrimary,
-    );
-    expect(find.text('1'), findsOneWidget);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Private vault locked'), findsOneWidget);
+    workspace.shouldThrowLocked = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('No active journey yet'), findsOneWidget);
   });
 
-  testWidgets('The counter stays usable in a small large-text layout', (
-    tester,
-  ) async {
-    final dispatcher = tester.binding.platformDispatcher;
-    dispatcher.textScaleFactorTestValue = 2.0;
-    tester.view.devicePixelRatio = 1.0;
-    tester.view.physicalSize = const Size(320, 240);
-    addTearDown(dispatcher.clearTextScaleFactorTestValue);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetPhysicalSize);
+  testWidgets(
+    'Production shell meets 48dp targets and stays usable at 320x568 with 200% text',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        final dispatcher = tester.binding.platformDispatcher;
+        dispatcher.textScaleFactorTestValue = 2.0;
+        tester.view.devicePixelRatio = 1.0;
+        tester.view.physicalSize = const Size(320, 568);
+        addTearDown(dispatcher.clearTextScaleFactorTestValue);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
 
-    await tester.pumpWidget(const MyApp());
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(FloatingActionButton));
-    await tester.pumpAndSettle();
+        final auth = _StubAuthRepository(verified: true);
+        addTearDown(auth.close);
+        await tester.pumpWidget(MyApp(authentication: auth));
+        await tester.pumpAndSettle();
 
-    expect(tester.takeException(), isNull);
-    expect(find.text('1'), findsOneWidget);
-  });
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        expect(tester.takeException(), isNull);
+      } finally {
+        semantics.dispose();
+      }
+    },
+  );
+}
+
+final class _StubAuthRepository implements AuthenticationRepository {
+  _StubAuthRepository({required this._verified});
+
+  final _controller = StreamController<String?>.broadcast();
+  bool _verified;
+
+  @override
+  String? get currentEmail => _verified ? 'alex@snapara.app' : null;
+
+  void emitVerified(String uid) {
+    _verified = true;
+    _controller.add(uid);
+  }
+
+  Future<void> close() => _controller.close();
+
+  @override
+  Stream<String?> get accountChanges async* {
+    yield _verified ? 'verified-user' : null;
+    yield* _controller.stream;
+  }
+
+  @override
+  Future<bool> checkEmailVerification(String uid) async => _verified;
+
+  @override
+  Future<void> signIn(String email, String password) async {}
+
+  @override
+  Future<void> register(String email, String password) async {}
+
+  @override
+  Future<void> signInWithGoogle() async {}
+
+  @override
+  Future<void> signInWithApple() async {}
+
+  @override
+  Future<void> sendVerification() async {}
+
+  @override
+  Future<void> sendPasswordReset(String email) async {}
+
+  @override
+  Future<void> signOut() async {
+    _verified = false;
+    _controller.add(null);
+  }
+}
+
+final class _FailingThenRecoveringWorkspaceRepository
+    implements WorkspaceRepository {
+  bool shouldThrowLocked = true;
+
+  @override
+  Future<WorkspaceOverview> loadOverview(String uid) async {
+    if (shouldThrowLocked) {
+      throw const StorageException(StorageFailure.locked);
+    }
+    return WorkspaceOverview(
+      uid: uid,
+      localVaultReady: false,
+      journeyCount: 0,
+      photoCount: 0,
+      timelineEntryCount: 0,
+    );
+  }
 }

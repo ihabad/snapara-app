@@ -9,9 +9,36 @@ abstract final class AppTheme {
   static const _darkText = Color(0xFFF5F5F7);
   static const _darkMutedText = Color(0xFFA1A1AA);
 
+  static const _lightBackground = Color(0xFFF5F5F7);
+  static const _lightSurface = Color(0xFFFFFFFF);
+  static const _lightRaisedSurface = Color(0xFFE5E5EA);
+  static const _lightDivider = Color(0xFFD1D1D6);
+  static const _lightText = Color(0xFF111113);
+  static const _lightMutedText = Color(0xFF52525B);
+
   static final light = ThemeData(
     useMaterial3: true,
-    colorScheme: ColorScheme.fromSeed(seedColor: brandAccent),
+    colorScheme:
+        ColorScheme.fromSeed(
+          seedColor: brandAccent,
+          brightness: Brightness.light,
+        ).copyWith(
+          primary: brandAccent,
+          onPrimary: _darkBackground,
+          surface: _lightBackground,
+          surfaceContainerLowest: _lightSurface,
+          surfaceContainerLow: _lightSurface,
+          surfaceContainer: _lightSurface,
+          surfaceContainerHigh: _lightRaisedSurface,
+          surfaceContainerHighest: _lightRaisedSurface,
+          onSurface: _lightText,
+          onSurfaceVariant: _lightMutedText,
+          outlineVariant: _lightDivider,
+        ),
+    floatingActionButtonTheme: const FloatingActionButtonThemeData(
+      backgroundColor: brandAccent,
+      foregroundColor: _darkBackground,
+    ),
   );
 
   static final dark = ThemeData(

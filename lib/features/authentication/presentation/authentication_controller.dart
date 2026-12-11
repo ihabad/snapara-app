@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../data/authentication_repository.dart';
+import '../domain/account_boundary.dart';
 
 enum AuthenticationStage {
   checking,
@@ -23,6 +24,7 @@ final class AuthenticationController extends ChangeNotifier {
       },
       onError: (Object _) {
         _sessionCheck++;
+        _uid = null;
         _stage = AuthenticationStage.unavailable;
         notifyListeners();
       },
@@ -37,10 +39,14 @@ final class AuthenticationController extends ChangeNotifier {
   bool _working = false;
   AuthenticationStage _stage = AuthenticationStage.checking;
   AuthenticationNotice _notice = AuthenticationNotice.none;
+  AuthFailureReason? _failureReason;
 
   AuthenticationStage get stage => _stage;
   AuthenticationNotice get notice => _notice;
+  AuthFailureReason? get failureReason => _failureReason;
   bool get working => _working;
+  String? get uid => _stage == AuthenticationStage.verified ? _uid : null;
+  String? get email => _repository.currentEmail;
 
   Future<void> _checkSession() async {
     final check = ++_sessionCheck;
@@ -62,7 +68,7 @@ final class AuthenticationController extends ChangeNotifier {
     } catch (_) {
       result = AuthenticationStage.unavailable;
     }
-    if (check != _sessionCheck) return;
+    if (_disposed || check != _sessionCheck) return;
     _stage = result;
     notifyListeners();
   }
@@ -72,6 +78,10 @@ final class AuthenticationController extends ChangeNotifier {
 
   Future<void> register(String email, String password) =>
       _perform(() => _repository.register(email, password));
+
+  Future<void> signInWithGoogle() => _perform(_repository.signInWithGoogle);
+
+  Future<void> signInWithApple() => _perform(_repository.signInWithApple);
 
   Future<void> resendVerification() => _perform(
     _repository.sendVerification,
@@ -87,6 +97,7 @@ final class AuthenticationController extends ChangeNotifier {
 
   Future<void> signOut() => _perform(() async {
     _sessionCheck++;
+    _uid = null;
     _stage = AuthenticationStage.checking;
     notifyListeners();
     try {
@@ -97,6 +108,13 @@ final class AuthenticationController extends ChangeNotifier {
     }
   });
 
+  void clearNotice() {
+    if (_notice == AuthenticationNotice.none && _failureReason == null) return;
+    _notice = AuthenticationNotice.none;
+    _failureReason = null;
+    notifyListeners();
+  }
+
   Future<void> _perform(
     Future<void> Function() action, {
     AuthenticationNotice success = AuthenticationNotice.none,
@@ -104,12 +122,17 @@ final class AuthenticationController extends ChangeNotifier {
     if (_working || _disposed) return;
     _working = true;
     _notice = AuthenticationNotice.none;
+    _failureReason = null;
     notifyListeners();
     try {
       await action();
       _notice = success;
+    } on AuthFailure catch (failure) {
+      _notice = AuthenticationNotice.failed;
+      _failureReason = failure.reason;
     } catch (_) {
       _notice = AuthenticationNotice.failed;
+      _failureReason = AuthFailureReason.unavailable;
     } finally {
       _working = false;
       if (!_disposed) notifyListeners();

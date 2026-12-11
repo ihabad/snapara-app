@@ -1,0 +1,124 @@
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/theme/snapara_tokens.dart';
+import '../../../core/widgets/snapara_components.dart';
+import '../../../core/widgets/snapara_interactions.dart';
+import '../../../core/widgets/snapara_scaffold.dart';
+import '../../../l10n/generated/app_localizations.dart';
+import '../../authentication/domain/account_boundary.dart';
+import '../../authentication/presentation/account_boundary_controller.dart';
+import '../../authentication/presentation/auth_pages.dart';
+import '../../authentication/presentation/authentication_controller.dart';
+import '../../settings/presentation/preferences_controller.dart';
+
+class ProfilePage extends StatelessWidget {
+  const ProfilePage({
+    required this.auth,
+    required this.accountBoundary,
+    required this.preferences,
+    super.key,
+  });
+
+  final AuthenticationController auth;
+  final AccountBoundaryController accountBoundary;
+  final PreferencesController preferences;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppLocalizations.of(context);
+    return ListenableBuilder(
+      listenable: Listenable.merge([auth, accountBoundary, preferences]),
+      builder: (context, _) {
+        final summary = accountBoundary.summary;
+        final isPro = summary?.plan == PlanTier.pro;
+        final planLabel = isPro ? s.planProSummary : s.planFreeSummary;
+        final email = auth.email;
+        return SnaparaScaffold(
+          content: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SnaparaTopBar(
+                leading: BackButton(
+                  onPressed: () {
+                    if (context.canPop()) {
+                      context.pop();
+                    } else {
+                      context.go('/today');
+                    }
+                  },
+                ),
+              ),
+              SnaparaHeading(s.showcaseProfile, page: true),
+              const SizedBox(height: SnaparaSpace.xl),
+              SnaparaHeading(s.accountSectionTitle),
+              const SizedBox(height: SnaparaSpace.sm),
+              SnaparaGroup(
+                rows: [
+                  if (email != null)
+                    SnaparaRow(
+                      icon: Icons.verified_user_outlined,
+                      title: email,
+                      subtitle: planLabel,
+                    )
+                  else
+                    SnaparaRow(
+                      icon: Icons.credit_card_outlined,
+                      title: s.showcaseSubscription,
+                      subtitle: planLabel,
+                    ),
+                  SnaparaRow(
+                    icon: Icons.workspace_premium_outlined,
+                    title: s.planProSummary,
+                  ),
+                ],
+              ),
+              if (summary != null && !summary.remoteVerified) ...[
+                const SizedBox(height: SnaparaSpace.sm),
+                SnaparaStatus(
+                  s.planSyncPending,
+                  icon: Icons.info_outline_rounded,
+                ),
+              ],
+              const SizedBox(height: SnaparaSpace.xl),
+              SnaparaHeading(s.themeTitle),
+              const SizedBox(height: SnaparaSpace.sm),
+              SnaparaSegments<ThemeMode>(
+                choices: {
+                  ThemeMode.system: s.themeSystem,
+                  ThemeMode.dark: s.themeDark,
+                  ThemeMode.light: s.themeLight,
+                },
+                value: preferences.themeMode,
+                onChanged: preferences.setThemeMode,
+              ),
+              const SizedBox(height: SnaparaSpace.xl),
+              SnaparaHeading(s.showcasePreferences),
+              const SizedBox(height: SnaparaSpace.sm),
+              SnaparaGroup(
+                rows: [
+                  SnaparaRow(
+                    icon: Icons.language_rounded,
+                    title: s.showcaseLanguage,
+                    onTap: () => showSnaparaLanguageSheet(context, preferences),
+                  ),
+                ],
+              ),
+              const SizedBox(height: SnaparaSpace.xl),
+              SnaparaStatus(
+                s.privacyGuaranteeBody,
+                icon: Icons.lock_outline_rounded,
+              ),
+              const SizedBox(height: SnaparaSpace.xl),
+              SnaparaAction(
+                label: s.authSignOut,
+                kind: SnaparaActionStyle.secondary,
+                onPressed: auth.working ? null : auth.signOut,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

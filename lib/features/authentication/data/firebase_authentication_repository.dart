@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../domain/account_boundary.dart';
 import 'authentication_repository.dart';
 
 final class FirebaseAuthenticationRepository
@@ -7,25 +8,27 @@ final class FirebaseAuthenticationRepository
   FirebaseAuthenticationRepository(this._auth);
 
   final FirebaseAuth _auth;
+  static const _allowedProviders = {'password', 'google.com', 'apple.com'};
 
   @override
   Stream<String?> get accountChanges =>
       _auth.authStateChanges().map((user) => user?.uid);
 
   @override
+  String? get currentEmail => _auth.currentUser?.email;
+
+  @override
   Future<bool> checkEmailVerification(String uid) async {
     await _requireCurrentUser(uid).reload();
     final user = _requireCurrentUser(uid);
     if (user.isAnonymous) {
-      throw StateError('The local sign-in flow requires an email account.');
+      throw const AuthFailure(AuthFailureReason.invalidCredentials);
     }
     if (!user.emailVerified) return false;
     final token = await user.getIdTokenResult(true);
     _requireCurrentUser(uid);
-    if (token.signInProvider != 'password') {
-      throw StateError(
-        'The local sign-in flow validates password credentials.',
-      );
+    if (!_allowedProviders.contains(token.signInProvider)) {
+      throw const AuthFailure(AuthFailureReason.providerUnavailable);
     }
     return token.claims?['email_verified'] == true;
   }
@@ -33,34 +36,56 @@ final class FirebaseAuthenticationRepository
   User _requireCurrentUser(String uid) {
     final user = _auth.currentUser;
     if (user == null || user.uid != uid) {
-      throw StateError('The account changed before verification finished.');
+      throw const AuthFailure(AuthFailureReason.unavailable);
     }
     return user;
   }
 
   @override
   Future<void> signIn(String email, String password) async {
-    await _auth.signInWithEmailAndPassword(email: email, password: password);
+    try {
+      await _auth.signInWithEmailAndPassword(email: email, password: password);
+    } on FirebaseAuthException catch (error) {
+      throw AuthFailure(_mapError(error.code));
+    }
   }
 
   @override
   Future<void> register(String email, String password) async {
-    final credential = await _auth.createUserWithEmailAndPassword(
-      email: email,
-      password: password,
-    );
-    final user = credential.user;
-    if (user == null) throw StateError('No user returned after registration.');
-    await _requireCurrentUser(user.uid).sendEmailVerification();
+    try {
+      final credential = await _auth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+      final user = credential.user;
+      if (user == null) {
+        throw const AuthFailure(AuthFailureReason.unavailable);
+      }
+      await _requireCurrentUser(user.uid).sendEmailVerification();
+    } on FirebaseAuthException catch (error) {
+      throw AuthFailure(_mapError(error.code));
+    }
   }
+
+  @override
+  Future<void> signInWithGoogle() =>
+      Future.error(const AuthFailure(AuthFailureReason.providerUnavailable));
+
+  @override
+  Future<void> signInWithApple() =>
+      Future.error(const AuthFailure(AuthFailureReason.providerUnavailable));
 
   @override
   Future<void> sendVerification() async {
     final user = _auth.currentUser;
     if (user == null) {
-      throw StateError('Sign in to request a verification link.');
+      throw const AuthFailure(AuthFailureReason.invalidCredentials);
     }
-    await user.sendEmailVerification();
+    try {
+      await user.sendEmailVerification();
+    } on FirebaseAuthException catch (error) {
+      throw AuthFailure(_mapError(error.code));
+    }
   }
 
   @override
@@ -68,10 +93,24 @@ final class FirebaseAuthenticationRepository
     try {
       await _auth.sendPasswordResetEmail(email: email);
     } on FirebaseAuthException catch (error) {
-      if (error.code != 'user-not-found') rethrow;
+      if (error.code == 'user-not-found') return;
+      throw AuthFailure(_mapError(error.code));
     }
   }
 
   @override
   Future<void> signOut() => _auth.signOut();
+
+  static AuthFailureReason _mapError(String code) => switch (code) {
+    'invalid-credential' ||
+    'wrong-password' ||
+    'user-not-found' ||
+    'invalid-email' ||
+    'user-disabled' => AuthFailureReason.invalidCredentials,
+    'email-already-in-use' => AuthFailureReason.emailInUse,
+    'weak-password' => AuthFailureReason.weakPassword,
+    'too-many-requests' => AuthFailureReason.tooManyRequests,
+    'network-request-failed' => AuthFailureReason.network,
+    _ => AuthFailureReason.unavailable,
+  };
 }
