@@ -7,10 +7,13 @@ abstract interface class PreferencesRepository {
   Future<AppPreferences> load();
   Future<void> saveThemeMode(ThemeMode mode);
   Future<void> saveLocale(Locale? locale);
+  Future<void> saveWeightUnit(WeightUnit unit);
+  Future<void> saveLengthUnit(LengthUnit unit);
+  Future<void> saveHideWeightTracking(bool hidden);
 }
 
 /// Device-local persistent adapter via `app.snapara/preferences`.
-/// Keeps non-sensitive theme and locale settings strictly on-device.
+/// Keeps non-sensitive theme, language, and display unit settings on-device.
 final class AndroidPreferencesRepository implements PreferencesRepository {
   AndroidPreferencesRepository({MethodChannel? channel})
     : _channel = channel ?? const MethodChannel('app.snapara/preferences');
@@ -25,6 +28,9 @@ final class AndroidPreferencesRepository implements PreferencesRepository {
       return AppPreferences(
         themeMode: _parseThemeMode(raw['themeMode'] as String?),
         locale: _parseLocale(raw['locale'] as String?),
+        weightUnit: WeightUnit.fromStorageKey(raw['weightUnit'] as String?),
+        lengthUnit: LengthUnit.fromStorageKey(raw['lengthUnit'] as String?),
+        hideWeightTracking: raw['hideWeightTracking'] as bool? ?? false,
       );
     } on MissingPluginException {
       return const AppPreferences();
@@ -34,20 +40,31 @@ final class AndroidPreferencesRepository implements PreferencesRepository {
   }
 
   @override
-  Future<void> saveThemeMode(ThemeMode mode) async {
-    try {
-      await _channel.invokeMethod<void>('saveThemeMode', {'mode': mode.name});
-    } on MissingPluginException {
-      // Safe no-op in headless widget tests without platform channels.
-    }
-  }
+  Future<void> saveThemeMode(ThemeMode mode) =>
+      _invokeIgnoreMissing('saveThemeMode', {'mode': mode.name});
 
   @override
-  Future<void> saveLocale(Locale? locale) async {
+  Future<void> saveLocale(Locale? locale) =>
+      _invokeIgnoreMissing('saveLocale', {'locale': _encodeLocale(locale)});
+
+  @override
+  Future<void> saveWeightUnit(WeightUnit unit) =>
+      _invokeIgnoreMissing('saveWeightUnit', {'unit': unit.storageKey});
+
+  @override
+  Future<void> saveLengthUnit(LengthUnit unit) =>
+      _invokeIgnoreMissing('saveLengthUnit', {'unit': unit.storageKey});
+
+  @override
+  Future<void> saveHideWeightTracking(bool hidden) =>
+      _invokeIgnoreMissing('saveHideWeightTracking', {'hidden': hidden});
+
+  Future<void> _invokeIgnoreMissing(
+    String method,
+    Map<String, Object?> arguments,
+  ) async {
     try {
-      await _channel.invokeMethod<void>('saveLocale', {
-        'locale': _encodeLocale(locale),
-      });
+      await _channel.invokeMethod<void>(method, arguments);
     } on MissingPluginException {
       // Safe no-op in headless widget tests without platform channels.
     }
@@ -91,5 +108,20 @@ final class LocalMemoryPreferencesRepository implements PreferencesRepository {
   @override
   Future<void> saveLocale(Locale? locale) async {
     _current = _current.copyWith(locale: locale, clearLocale: locale == null);
+  }
+
+  @override
+  Future<void> saveWeightUnit(WeightUnit unit) async {
+    _current = _current.copyWith(weightUnit: unit);
+  }
+
+  @override
+  Future<void> saveLengthUnit(LengthUnit unit) async {
+    _current = _current.copyWith(lengthUnit: unit);
+  }
+
+  @override
+  Future<void> saveHideWeightTracking(bool hidden) async {
+    _current = _current.copyWith(hideWeightTracking: hidden);
   }
 }

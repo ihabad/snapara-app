@@ -39,8 +39,15 @@ abstract interface class PrivateVaultGateway {
   Future<void> readOriginalToFile(String id, String destinationPath);
 }
 
+abstract interface class PrivateCatalogGateway {
+  Future<T?> invokeCatalog<T>(
+    String method, [
+    Map<String, Object?> arguments = const {},
+  ]);
+}
+
 final class AndroidPrivateVaultGateway
-    implements PrivateVaultGateway, PrivateStorage {
+    implements PrivateVaultGateway, PrivateStorage, PrivateCatalogGateway {
   AndroidPrivateVaultGateway({MethodChannel? channel})
     : _channel = channel ?? const MethodChannel('app.snapara/private_vault');
 
@@ -169,6 +176,12 @@ final class AndroidPrivateVaultGateway
       // Native side closes on revoke/pause anyway.
     }
   });
+
+  @override
+  Future<T?> invokeCatalog<T>(
+    String method, [
+    Map<String, Object?> arguments = const {},
+  ]) => _run(() => _invokeWithLease<T>(method, arguments));
 
   @override
   Future<VaultOverviewCounts> loadWorkspaceOverview() => _run(() async {

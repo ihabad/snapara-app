@@ -5,7 +5,11 @@ import '../features/authentication/presentation/account_boundary_controller.dart
 import '../features/authentication/presentation/auth_pages.dart';
 import '../features/authentication/presentation/authentication_controller.dart';
 import '../features/authentication/presentation/local_authentication_page.dart';
+import '../features/journeys/presentation/journey_controller.dart';
+import '../features/lifestyle/presentation/lifestyle_controller.dart';
+import '../features/progress/presentation/progress_controller.dart';
 import '../features/settings/presentation/preferences_controller.dart';
+import '../features/timeline/presentation/today_controller.dart';
 import '../features/workspace/domain/workspace_section.dart';
 import '../features/workspace/presentation/profile_page.dart';
 import '../features/workspace/presentation/workspace_controller.dart';
@@ -16,6 +20,11 @@ GoRouter createAppRouter({
   required AccountBoundaryController accountBoundary,
   required PreferencesController preferences,
   required WorkspaceController workspace,
+  JourneyController? journeys,
+  TodayController? today,
+  LifestyleController? lifestyle,
+  ProgressController? progress,
+  VoidCallback? onSyncDomainData,
   Listenable? extraRefresh,
   bool Function()? allowsOfflineAccess,
   VoidCallback? onVerifyOnline,
@@ -107,6 +116,13 @@ GoRouter createAppRouter({
           builder: (context, state) => WorkspaceShellPage(
             currentTab: tab,
             workspace: workspace,
+            preferences: preferences,
+            accountBoundary: accountBoundary,
+            journeys: journeys,
+            today: today,
+            lifestyle: lifestyle,
+            progress: progress,
+            onSyncDomainData: onSyncDomainData,
             onVerifyOnline: onVerifyOnline,
           ),
         ),

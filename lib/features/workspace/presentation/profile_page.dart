@@ -10,6 +10,7 @@ import '../../authentication/domain/account_boundary.dart';
 import '../../authentication/presentation/account_boundary_controller.dart';
 import '../../authentication/presentation/auth_pages.dart';
 import '../../authentication/presentation/authentication_controller.dart';
+import '../../settings/domain/app_preferences.dart';
 import '../../settings/presentation/preferences_controller.dart';
 
 class ProfilePage extends StatelessWidget {
@@ -103,6 +104,46 @@ class ProfilePage extends StatelessWidget {
                     onTap: () => showSnaparaLanguageSheet(context, preferences),
                   ),
                 ],
+              ),
+              const SizedBox(height: SnaparaSpace.xl),
+              SnaparaHeading(s.unitsSectionTitle),
+              const SizedBox(height: SnaparaSpace.sm),
+              SnaparaSurface(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(s.weightUnitLabel, style: context.secondaryText),
+                    const SizedBox(height: SnaparaSpace.xs),
+                    SnaparaSegments<WeightUnit>(
+                      choices: const {
+                        WeightUnit.kg: 'kg',
+                        WeightUnit.lb: 'lb',
+                        WeightUnit.stLb: 'st·lb',
+                        WeightUnit.lbOz: 'lb·oz',
+                      },
+                      value: preferences.weightUnit,
+                      onChanged: preferences.setWeightUnit,
+                    ),
+                    const SizedBox(height: SnaparaSpace.md),
+                    Text(s.lengthUnitLabel, style: context.secondaryText),
+                    const SizedBox(height: SnaparaSpace.xs),
+                    SnaparaSegments<LengthUnit>(
+                      choices: const {
+                        LengthUnit.cm: 'cm',
+                        LengthUnit.inch: 'in',
+                        LengthUnit.ftIn: 'ft·in',
+                      },
+                      value: preferences.lengthUnit,
+                      onChanged: preferences.setLengthUnit,
+                    ),
+                    const SizedBox(height: SnaparaSpace.sm),
+                    SnaparaSwitchRow(
+                      label: s.hideWeightTrackingLabel,
+                      value: preferences.hideWeightTracking,
+                      onChanged: preferences.setHideWeightTracking,
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: SnaparaSpace.xl),
               SnaparaStatus(

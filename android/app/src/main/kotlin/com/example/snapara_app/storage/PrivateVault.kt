@@ -229,6 +229,103 @@ internal class PrivateVault private constructor(
 
     fun workspaceOverview(): WorkspaceOverviewCounts = MediaCatalog.workspaceOverview(db)
 
+    fun listJourneys(includeArchived: Boolean) = JournalCatalogDao.listJourneys(db, includeArchived)
+    fun createJourney(
+        title: String,
+        goalType: String,
+        startedAt: Long,
+        durationDays: Int?,
+        enforceSingleActive: Boolean,
+    ) = JournalCatalogDao.createJourney(db, title, goalType, startedAt, durationDays, enforceSingleActive)
+
+    fun updateJourney(id: String, title: String, goalType: String, durationDays: Int?) =
+        JournalCatalogDao.updateJourney(db, id, title, goalType, durationDays)
+
+    fun setJourneyArchived(id: String, archived: Boolean, enforceSingleActive: Boolean) =
+        JournalCatalogDao.setJourneyArchived(db, id, archived, enforceSingleActive)
+
+    fun loadTodaySummary(journeyId: String?, dayStartMs: Long, dayEndMs: Long) =
+        JournalCatalogDao.loadTodaySummary(db, journeyId, dayStartMs, dayEndMs)
+
+    fun listTimelineEvents(journeyId: String, rangeStartMs: Long, rangeEndMs: Long, limit: Int, offset: Int) =
+        JournalCatalogDao.listTimelineEvents(db, journeyId, rangeStartMs, rangeEndMs, limit, offset)
+
+    fun listLifestyleDay(journeyId: String, dayStartMs: Long, dayEndMs: Long) =
+        JournalCatalogDao.listLifestyleDay(db, journeyId, dayStartMs, dayEndMs)
+
+    fun listSleepRange(journeyId: String, rangeStartMs: Long, rangeEndMs: Long) =
+        JournalCatalogDao.listSleepRange(db, journeyId, rangeStartMs, rangeEndMs)
+
+    fun upsertNutrition(
+        id: String?,
+        journeyId: String,
+        loggedAt: Long,
+        mealSlot: String,
+        calories: Int?,
+        proteinTenthsG: Int?,
+        note: String?,
+    ) = JournalCatalogDao.upsertNutrition(db, id, journeyId, loggedAt, mealSlot, calories, proteinTenthsG, note)
+
+    fun deleteNutrition(id: String) = JournalCatalogDao.deleteNutrition(db, id)
+
+    fun upsertSleep(
+        id: String?,
+        journeyId: String,
+        sleepDate: Long,
+        durationMinutes: Int,
+        quality: Int,
+        note: String?,
+    ) = JournalCatalogDao.upsertSleep(db, id, journeyId, sleepDate, durationMinutes, quality, note)
+
+    fun deleteSleep(id: String) = JournalCatalogDao.deleteSleep(db, id)
+
+    fun upsertActivity(
+        id: String?,
+        journeyId: String,
+        loggedAt: Long,
+        activityType: String,
+        durationMinutes: Int,
+        calories: Int?,
+        note: String?,
+    ) = JournalCatalogDao.upsertActivity(db, id, journeyId, loggedAt, activityType, durationMinutes, calories, note)
+
+    fun deleteActivity(id: String) = JournalCatalogDao.deleteActivity(db, id)
+
+    fun createHabit(journeyId: String, title: String, targetPerDay: Int) =
+        JournalCatalogDao.createHabit(db, journeyId, title, targetPerDay)
+
+    fun archiveHabit(habitId: String) = JournalCatalogDao.archiveHabit(db, habitId)
+
+    fun upsertHabitLog(habitId: String, loggedDate: Long, completedCount: Int) =
+        JournalCatalogDao.upsertHabitLog(db, habitId, loggedDate, completedCount)
+
+    fun listWeightRecords(journeyId: String, fromMs: Long?, toMs: Long?) =
+        JournalCatalogDao.listWeightRecords(db, journeyId, fromMs, toMs)
+
+    fun upsertWeightRecord(
+        id: String?,
+        journeyId: String,
+        recordedAt: Long,
+        weightGrams: Int,
+        note: String?,
+    ) = JournalCatalogDao.upsertWeightRecord(db, id, journeyId, recordedAt, weightGrams, note)
+
+    fun deleteWeightRecord(id: String) = JournalCatalogDao.deleteWeightRecord(db, id)
+
+    fun listMeasurementRecords(journeyId: String, metric: String?, fromMs: Long?, toMs: Long?) =
+        JournalCatalogDao.listMeasurementRecords(db, journeyId, metric, fromMs, toMs)
+
+    fun upsertMeasurementRecord(
+        id: String?,
+        journeyId: String,
+        recordedAt: Long,
+        metric: String,
+        valueMillimeters: Int,
+        note: String?,
+    ) = JournalCatalogDao.upsertMeasurementRecord(db, id, journeyId, recordedAt, metric, valueMillimeters, note)
+
+    fun deleteMeasurementRecord(id: String) = JournalCatalogDao.deleteMeasurementRecord(db, id)
+
     fun findCapture(details: CaptureDetails, digest: String) =
         MediaCatalog.findCapture(db, details, digest, identity.maxOriginalBytes)
 

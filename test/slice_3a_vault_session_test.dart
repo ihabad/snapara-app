@@ -281,6 +281,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // User backgrounds app -> vault locks cleanly; returning shows Unlock button until user taps it.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       final lifecycleAuth = _FakeAuthRepo();
       addTearDown(lifecycleAuth.close);
       gateway.nextAuthResult = true;
@@ -296,17 +297,22 @@ void main() {
       lifecycleAuth.checks['uid-offline-test'] = () async => true;
       lifecycleAuth.emitAccount('uid-offline-test');
       await tester.pumpAndSettle();
-      expect(find.text('Today’s journey'), findsOneWidget);
+      expect(find.text('No active journey yet'), findsOneWidget);
 
+      gateway.nextAuthResult = false;
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-      await tester.pumpAndSettle();
-      expect(find.text('Unlock private vault'), findsOneWidget);
+      await tester.pump();
+      expect(gateway.opened, isNull);
 
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
+      expect(find.text('Unlock private vault'), findsOneWidget);
+      expect(find.text('No active journey yet'), findsNothing);
+
+      gateway.nextAuthResult = true;
       await tester.tap(find.text('Unlock private vault'));
       await tester.pumpAndSettle();
-      expect(find.text('Today’s journey'), findsOneWidget);
+      expect(find.text('No active journey yet'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();

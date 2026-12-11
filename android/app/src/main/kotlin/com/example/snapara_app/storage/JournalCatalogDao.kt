@@ -1,0 +1,781 @@
+package com.example.snapara_app.storage
+
+import android.database.Cursor
+import net.zetetic.database.sqlcipher.SQLiteDatabase
+
+internal object JournalCatalogDao {
+    private val goalTypes = setOf("fitness", "wellness", "recovery", "custom")
+    private val mealSlots = setOf("breakfast", "lunch", "dinner", "snack", "other")
+    private val activityTypes = setOf("walk", "run", "strength", "mobility", "cycling", "other")
+    private val standardMetrics = setOf(
+        "waist",
+        "chest",
+        "hips",
+        "shoulders",
+        "upper_arm_left",
+        "upper_arm_right",
+        "forearm_left",
+        "forearm_right",
+        "thigh_left",
+        "thigh_right",
+        "calf_left",
+        "calf_right",
+        "neck",
+    )
+    private val customMetricRegex = Regex("custom:[A-Za-z0-9 _-]{1,32}")
+    private const val maxTimestampMs = 4102444800000L
+
+    private fun requireOpaque(id: String): String =
+        id.takeIf { opaqueId.matches(it) } ?: fail("missing")
+
+    private fun requireJourneyExists(db: SQLiteDatabase, journeyId: String): String {
+        val cleanId = requireOpaque(journeyId)
+        db.rawQuery("SELECT 1 FROM journeys WHERE id=? LIMIT 1", arrayOf(cleanId)).use { cursor ->
+            if (!cursor.moveToFirst()) fail("missing")
+        }
+        return cleanId
+    }
+
+    private fun requireTimestamp(value: Long): Long =
+        value.takeIf { it in 1L..maxTimestampMs } ?: fail("invalidMedia")
+
+    private fun cleanText(value: String, maxLen: Int, allowEmpty: Boolean = false): String {
+        val trimmed = value.trim()
+        if ((!allowEmpty && trimmed.isEmpty()) || trimmed.length > maxLen) fail("invalidMedia")
+        return trimmed
+    }
+
+    private fun cleanNote(note: String?): String? {
+        if (note == null) return null
+        val trimmed = note.trim()
+        if (trimmed.isEmpty()) return null
+        if (trimmed.length > 500) fail("invalidMedia")
+        return trimmed
+    }
+
+    private fun requireMetric(metric: String): String {
+        val trimmed = metric.trim()
+        if (trimmed !in standardMetrics && !customMetricRegex.matches(trimmed)) fail("invalidMedia")
+        return trimmed
+    }
+
+    private fun activeJourneyCount(db: SQLiteDatabase): Int =
+        db.rawQuery("SELECT COUNT(*) FROM journeys WHERE archived=0", null).use { cursor ->
+            if (cursor.moveToFirst()) cursor.getInt(0) else 0
+        }
+
+    // -------------------------------------------------------------------------
+    // Journeys
+    // -------------------------------------------------------------------------
+
+    fun listJourneys(db: SQLiteDatabase, includeArchived: Boolean): List<Map<String, Any?>> {
+        val filter = if (includeArchived) "" else "WHERE archived=0 "
+        return db.rawQuery(
+            "SELECT id,title,goal_type,started_at,duration_days,created_at,updated_at,archived " +
+                "FROM journeys ${filter}ORDER BY archived ASC, updated_at DESC",
+            null,
+        ).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(readJourneyRow(cursor)) }
+        }
+    }
+
+    fun getJourney(db: SQLiteDatabase, journeyId: String): Map<String, Any?>? {
+        val cleanId = requireOpaque(journeyId)
+        return db.rawQuery(
+            "SELECT id,title,goal_type,started_at,duration_days,created_at,updated_at,archived " +
+                "FROM journeys WHERE id=? LIMIT 1",
+            arrayOf(cleanId),
+        ).use { cursor ->
+            if (cursor.moveToFirst()) readJourneyRow(cursor) else null
+        }
+    }
+
+    fun createJourney(
+        db: SQLiteDatabase,
+        title: String,
+        goalType: String,
+        startedAt: Long,
+        durationDays: Int?,
+        enforceSingleActive: Boolean,
+    ): Map<String, Any?> {
+        val cleanTitle = cleanText(title, 80)
+        if (goalType !in goalTypes) fail("invalidMedia")
+        val cleanStarted = requireTimestamp(startedAt)
+        if (durationDays != null && durationDays !in 1..3650) fail("invalidMedia")
+        val now = System.currentTimeMillis()
+        val id = newOpaqueId()
+        MediaCatalog.transaction(db) {
+            if (enforceSingleActive && activeJourneyCount(db) >= 1) fail("limit")
+            db.execSQL(
+                "INSERT INTO journeys(id,title,goal_type,started_at,duration_days,created_at,updated_at,archived) " +
+                    "VALUES(?,?,?,?,?,?,?,0)",
+                arrayOf<Any?>(id, cleanTitle, goalType, cleanStarted, durationDays, now, now),
+            )
+            syncTimelineEvent(
+                db = db,
+                journeyId = id,
+                eventType = "journey_started",
+                occurredAt = cleanStarted,
+                referenceId = id,
+                summary = cleanTitle,
+                createdAt = now,
+            )
+        }
+        return getJourney(db, id) ?: fail("recovery")
+    }
+
+    fun updateJourney(
+        db: SQLiteDatabase,
+        id: String,
+        title: String,
+        goalType: String,
+        durationDays: Int?,
+    ): Map<String, Any?> {
+        val cleanId = requireJourneyExists(db, id)
+        val cleanTitle = cleanText(title, 80)
+        if (goalType !in goalTypes) fail("invalidMedia")
+        if (durationDays != null && durationDays !in 1..3650) fail("invalidMedia")
+        val now = System.currentTimeMillis()
+        MediaCatalog.transaction(db) {
+            db.execSQL(
+                "UPDATE journeys SET title=?, goal_type=?, duration_days=?, updated_at=? WHERE id=?",
+                arrayOf<Any?>(cleanTitle, goalType, durationDays, now, cleanId),
+            )
+            db.execSQL(
+                "UPDATE timeline_events SET summary=? WHERE journey_id=? AND event_type='journey_started' AND reference_id=?",
+                arrayOf<Any?>(cleanTitle, cleanId, cleanId),
+            )
+        }
+        return getJourney(db, cleanId) ?: fail("missing")
+    }
+
+    fun setJourneyArchived(
+        db: SQLiteDatabase,
+        id: String,
+        archived: Boolean,
+        enforceSingleActive: Boolean,
+    ): Map<String, Any?> {
+        val cleanId = requireJourneyExists(db, id)
+        val current = getJourney(db, cleanId) ?: fail("missing")
+        val currentlyArchived = current["archived"] == true
+        val now = System.currentTimeMillis()
+        MediaCatalog.transaction(db) {
+            if (!archived && currentlyArchived && enforceSingleActive && activeJourneyCount(db) >= 1) {
+                fail("limit")
+            }
+            db.execSQL(
+                "UPDATE journeys SET archived=?, updated_at=? WHERE id=?",
+                arrayOf<Any?>(if (archived) 1 else 0, now, cleanId),
+            )
+        }
+        return getJourney(db, cleanId) ?: fail("missing")
+    }
+
+    private fun readJourneyRow(cursor: Cursor): Map<String, Any?> {
+        val duration = if (cursor.isNull(4)) null else cursor.getInt(4)
+        return mapOf(
+            "id" to cursor.getString(0),
+            "title" to cursor.getString(1),
+            "goalType" to cursor.getString(2),
+            "startedAt" to cursor.getLong(3),
+            "durationDays" to duration,
+            "createdAt" to cursor.getLong(5),
+            "updatedAt" to cursor.getLong(6),
+            "archived" to (cursor.getInt(7) == 1),
+        )
+    }
+
+    // -------------------------------------------------------------------------
+    // Unified Timeline & Today
+    // -------------------------------------------------------------------------
+
+    private fun syncTimelineEvent(
+        db: SQLiteDatabase,
+        journeyId: String,
+        eventType: String,
+        occurredAt: Long,
+        referenceId: String,
+        summary: String?,
+        createdAt: Long,
+        mediaId: String? = null,
+    ) {
+        db.execSQL(
+            "DELETE FROM timeline_events WHERE journey_id=? AND event_type=? AND reference_id=?",
+            arrayOf<Any?>(journeyId, eventType, referenceId),
+        )
+        db.execSQL(
+            "INSERT INTO timeline_events(id,journey_id,event_type,occurred_at,media_id,reference_id,summary,created_at) " +
+                "VALUES(?,?,?,?,?,?,?,?)",
+            arrayOf<Any?>(
+                newOpaqueId(),
+                journeyId,
+                eventType,
+                occurredAt,
+                mediaId,
+                referenceId,
+                summary,
+                createdAt,
+            ),
+        )
+    }
+
+    private fun deleteTimelineEventByRef(db: SQLiteDatabase, eventType: String, referenceId: String) {
+        db.execSQL(
+            "DELETE FROM timeline_events WHERE event_type=? AND reference_id=?",
+            arrayOf<Any?>(eventType, referenceId),
+        )
+    }
+
+    fun listTimelineEvents(
+        db: SQLiteDatabase,
+        journeyId: String,
+        rangeStartMs: Long,
+        rangeEndMs: Long,
+        limit: Int,
+        offset: Int,
+    ): List<Map<String, Any?>> {
+        val cleanId = requireOpaque(journeyId)
+        if (limit !in 1..200 || offset !in 0..100_000) fail("invalidMedia")
+        return db.rawQuery(
+            "SELECT id,journey_id,event_type,occurred_at,media_id,reference_id,summary,created_at " +
+                "FROM timeline_events WHERE journey_id=? AND occurred_at>=? AND occurred_at<? " +
+                "ORDER BY occurred_at DESC, created_at DESC LIMIT ? OFFSET ?",
+            arrayOf(cleanId, rangeStartMs.toString(), rangeEndMs.toString(), limit.toString(), offset.toString()),
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        mapOf(
+                            "id" to cursor.getString(0),
+                            "journeyId" to cursor.getString(1),
+                            "eventType" to cursor.getString(2),
+                            "occurredAt" to cursor.getLong(3),
+                            "mediaId" to if (cursor.isNull(4)) null else cursor.getString(4),
+                            "referenceId" to if (cursor.isNull(5)) null else cursor.getString(5),
+                            "summary" to if (cursor.isNull(6)) null else cursor.getString(6),
+                            "createdAt" to cursor.getLong(7),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun loadTodaySummary(
+        db: SQLiteDatabase,
+        journeyId: String?,
+        dayStartMs: Long,
+        dayEndMs: Long,
+    ): Map<String, Any?> {
+        val journey = if (journeyId != null) {
+            getJourney(db, journeyId)
+        } else {
+            listJourneys(db, includeArchived = false).firstOrNull()
+        }
+        if (journey == null) {
+            return mapOf(
+                "journey" to null,
+                "events" to emptyList<Map<String, Any?>>(),
+                "photoCount" to 0,
+                "activeDays" to 0,
+            )
+        }
+        val activeId = journey["id"] as String
+        val events = listTimelineEvents(db, activeId, dayStartMs, dayEndMs, 100, 0)
+        val photoCount = db.rawQuery(
+            "SELECT COUNT(*) FROM capture_details c JOIN media m ON m.id=c.original " +
+                "WHERE c.journey=? AND m.pending=0 AND NOT EXISTS (SELECT 1 FROM recently_deleted rd WHERE rd.media_id=m.id)",
+            arrayOf(activeId),
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else 0 }
+        val activeDays = db.rawQuery(
+            "SELECT COUNT(DISTINCT date(occurred_at / 1000, 'unixepoch', 'localtime')) FROM timeline_events WHERE journey_id=?",
+            arrayOf(activeId),
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else 0 }
+        return mapOf(
+            "journey" to journey,
+            "events" to events,
+            "photoCount" to photoCount,
+            "activeDays" to activeDays,
+        )
+    }
+
+    // -------------------------------------------------------------------------
+    // Lifestyle (Nutrition, Sleep, Activity, Habits)
+    // -------------------------------------------------------------------------
+
+    fun listLifestyleDay(
+        db: SQLiteDatabase,
+        journeyId: String,
+        dayStartMs: Long,
+        dayEndMs: Long,
+    ): Map<String, Any?> {
+        val cleanId = requireJourneyExists(db, journeyId)
+        val nutrition = db.rawQuery(
+            "SELECT id,journey_id,logged_at,meal_slot,calories,protein_tenths_g,note FROM nutrition_entries " +
+                "WHERE journey_id=? AND logged_at>=? AND logged_at<? ORDER BY logged_at DESC",
+            arrayOf(cleanId, dayStartMs.toString(), dayEndMs.toString()),
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        mapOf(
+                            "id" to cursor.getString(0),
+                            "journeyId" to cursor.getString(1),
+                            "loggedAt" to cursor.getLong(2),
+                            "mealSlot" to cursor.getString(3),
+                            "calories" to if (cursor.isNull(4)) null else cursor.getInt(4),
+                            "proteinTenthsG" to if (cursor.isNull(5)) null else cursor.getInt(5),
+                            "note" to if (cursor.isNull(6)) null else cursor.getString(6),
+                        ),
+                    )
+                }
+            }
+        }
+        val sleep = db.rawQuery(
+            "SELECT id,journey_id,sleep_date,duration_minutes,quality,note FROM sleep_entries " +
+                "WHERE journey_id=? AND sleep_date>=? AND sleep_date<? ORDER BY sleep_date DESC",
+            arrayOf(cleanId, dayStartMs.toString(), dayEndMs.toString()),
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        mapOf(
+                            "id" to cursor.getString(0),
+                            "journeyId" to cursor.getString(1),
+                            "sleepDate" to cursor.getLong(2),
+                            "durationMinutes" to cursor.getInt(3),
+                            "quality" to cursor.getInt(4),
+                            "note" to if (cursor.isNull(5)) null else cursor.getString(5),
+                        ),
+                    )
+                }
+            }
+        }
+        val activities = db.rawQuery(
+            "SELECT id,journey_id,logged_at,activity_type,duration_minutes,calories,note FROM activity_entries " +
+                "WHERE journey_id=? AND logged_at>=? AND logged_at<? ORDER BY logged_at DESC",
+            arrayOf(cleanId, dayStartMs.toString(), dayEndMs.toString()),
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        mapOf(
+                            "id" to cursor.getString(0),
+                            "journeyId" to cursor.getString(1),
+                            "loggedAt" to cursor.getLong(2),
+                            "activityType" to cursor.getString(3),
+                            "durationMinutes" to cursor.getInt(4),
+                            "calories" to if (cursor.isNull(5)) null else cursor.getInt(5),
+                            "note" to if (cursor.isNull(6)) null else cursor.getString(6),
+                        ),
+                    )
+                }
+            }
+        }
+        val habits = db.rawQuery(
+            "SELECT h.id,h.journey_id,h.title,h.target_per_day,h.archived,h.created_at," +
+                "COALESCE((SELECT l.completed_count FROM habit_logs l WHERE l.habit_id=h.id AND l.logged_date=? LIMIT 1), 0) " +
+                "FROM habit_definitions h WHERE h.journey_id=? AND h.archived=0 ORDER BY h.created_at ASC",
+            arrayOf(dayStartMs.toString(), cleanId),
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        mapOf(
+                            "id" to cursor.getString(0),
+                            "journeyId" to cursor.getString(1),
+                            "title" to cursor.getString(2),
+                            "targetPerDay" to cursor.getInt(3),
+                            "archived" to (cursor.getInt(4) == 1),
+                            "createdAt" to cursor.getLong(5),
+                            "completedToday" to cursor.getInt(6),
+                        ),
+                    )
+                }
+            }
+        }
+        return mapOf(
+            "nutrition" to nutrition,
+            "sleep" to sleep,
+            "activities" to activities,
+            "habits" to habits,
+        )
+    }
+
+    fun listSleepRange(
+        db: SQLiteDatabase,
+        journeyId: String,
+        rangeStartMs: Long,
+        rangeEndMs: Long,
+    ): List<Map<String, Any?>> {
+        val cleanId = requireJourneyExists(db, journeyId)
+        return db.rawQuery(
+            "SELECT id,journey_id,sleep_date,duration_minutes,quality,note FROM sleep_entries " +
+                "WHERE journey_id=? AND sleep_date>=? AND sleep_date<? ORDER BY sleep_date ASC",
+            arrayOf(cleanId, rangeStartMs.toString(), rangeEndMs.toString()),
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        mapOf(
+                            "id" to cursor.getString(0),
+                            "journeyId" to cursor.getString(1),
+                            "sleepDate" to cursor.getLong(2),
+                            "durationMinutes" to cursor.getInt(3),
+                            "quality" to cursor.getInt(4),
+                            "note" to if (cursor.isNull(5)) null else cursor.getString(5),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun upsertNutrition(
+        db: SQLiteDatabase,
+        id: String?,
+        journeyId: String,
+        loggedAt: Long,
+        mealSlot: String,
+        calories: Int?,
+        proteinTenthsG: Int?,
+        note: String?,
+    ): String {
+        val cleanJourney = requireJourneyExists(db, journeyId)
+        val cleanLoggedAt = requireTimestamp(loggedAt)
+        if (mealSlot !in mealSlots) fail("invalidMedia")
+        if (calories != null && calories !in 0..20_000) fail("invalidMedia")
+        if (proteinTenthsG != null && proteinTenthsG !in 0..10_000) fail("invalidMedia")
+        val cleanNote = cleanNote(note)
+        val entryId = id?.let(::requireOpaque) ?: newOpaqueId()
+        val now = System.currentTimeMillis()
+        MediaCatalog.transaction(db) {
+            if (id == null) {
+                db.execSQL(
+                    "INSERT INTO nutrition_entries(id,journey_id,logged_at,meal_slot,calories,protein_tenths_g,note) VALUES(?,?,?,?,?,?,?)",
+                    arrayOf<Any?>(entryId, cleanJourney, cleanLoggedAt, mealSlot, calories, proteinTenthsG, cleanNote),
+                )
+            } else {
+                db.execSQL(
+                    "UPDATE nutrition_entries SET logged_at=?, meal_slot=?, calories=?, protein_tenths_g=?, note=? WHERE id=? AND journey_id=?",
+                    arrayOf<Any?>(cleanLoggedAt, mealSlot, calories, proteinTenthsG, cleanNote, entryId, cleanJourney),
+                )
+            }
+            syncTimelineEvent(db, cleanJourney, "nutrition", cleanLoggedAt, entryId, cleanNote ?: mealSlot, now)
+        }
+        return entryId
+    }
+
+    fun deleteNutrition(db: SQLiteDatabase, id: String) {
+        val cleanId = requireOpaque(id)
+        MediaCatalog.transaction(db) {
+            db.execSQL("DELETE FROM nutrition_entries WHERE id=?", arrayOf(cleanId))
+            deleteTimelineEventByRef(db, "nutrition", cleanId)
+        }
+    }
+
+    fun upsertSleep(
+        db: SQLiteDatabase,
+        id: String?,
+        journeyId: String,
+        sleepDate: Long,
+        durationMinutes: Int,
+        quality: Int,
+        note: String?,
+    ): String {
+        val cleanJourney = requireJourneyExists(db, journeyId)
+        val cleanDate = requireTimestamp(sleepDate)
+        if (durationMinutes !in 1..1440 || quality !in 1..5) fail("invalidMedia")
+        val cleanNote = cleanNote(note)
+        val entryId = id?.let(::requireOpaque) ?: newOpaqueId()
+        val now = System.currentTimeMillis()
+        MediaCatalog.transaction(db) {
+            if (id == null) {
+                db.execSQL(
+                    "INSERT INTO sleep_entries(id,journey_id,sleep_date,duration_minutes,quality,note) VALUES(?,?,?,?,?,?)",
+                    arrayOf<Any?>(entryId, cleanJourney, cleanDate, durationMinutes, quality, cleanNote),
+                )
+            } else {
+                db.execSQL(
+                    "UPDATE sleep_entries SET sleep_date=?, duration_minutes=?, quality=?, note=? WHERE id=? AND journey_id=?",
+                    arrayOf<Any?>(cleanDate, durationMinutes, quality, cleanNote, entryId, cleanJourney),
+                )
+            }
+            val summary = "${durationMinutes / 60}h ${durationMinutes % 60}m"
+            syncTimelineEvent(db, cleanJourney, "sleep", cleanDate, entryId, cleanNote ?: summary, now)
+        }
+        return entryId
+    }
+
+    fun deleteSleep(db: SQLiteDatabase, id: String) {
+        val cleanId = requireOpaque(id)
+        MediaCatalog.transaction(db) {
+            db.execSQL("DELETE FROM sleep_entries WHERE id=?", arrayOf(cleanId))
+            deleteTimelineEventByRef(db, "sleep", cleanId)
+        }
+    }
+
+    fun upsertActivity(
+        db: SQLiteDatabase,
+        id: String?,
+        journeyId: String,
+        loggedAt: Long,
+        activityType: String,
+        durationMinutes: Int,
+        calories: Int?,
+        note: String?,
+    ): String {
+        val cleanJourney = requireJourneyExists(db, journeyId)
+        val cleanLoggedAt = requireTimestamp(loggedAt)
+        if (activityType !in activityTypes || durationMinutes !in 1..1440) fail("invalidMedia")
+        if (calories != null && calories !in 0..20_000) fail("invalidMedia")
+        val cleanNote = cleanNote(note)
+        val entryId = id?.let(::requireOpaque) ?: newOpaqueId()
+        val now = System.currentTimeMillis()
+        MediaCatalog.transaction(db) {
+            if (id == null) {
+                db.execSQL(
+                    "INSERT INTO activity_entries(id,journey_id,logged_at,activity_type,duration_minutes,calories,note) VALUES(?,?,?,?,?,?,?)",
+                    arrayOf<Any?>(entryId, cleanJourney, cleanLoggedAt, activityType, durationMinutes, calories, cleanNote),
+                )
+            } else {
+                db.execSQL(
+                    "UPDATE activity_entries SET logged_at=?, activity_type=?, duration_minutes=?, calories=?, note=? WHERE id=? AND journey_id=?",
+                    arrayOf<Any?>(cleanLoggedAt, activityType, durationMinutes, calories, cleanNote, entryId, cleanJourney),
+                )
+            }
+            syncTimelineEvent(db, cleanJourney, "activity", cleanLoggedAt, entryId, cleanNote ?: "$activityType · ${durationMinutes}m", now)
+        }
+        return entryId
+    }
+
+    fun deleteActivity(db: SQLiteDatabase, id: String) {
+        val cleanId = requireOpaque(id)
+        MediaCatalog.transaction(db) {
+            db.execSQL("DELETE FROM activity_entries WHERE id=?", arrayOf(cleanId))
+            deleteTimelineEventByRef(db, "activity", cleanId)
+        }
+    }
+
+    fun createHabit(
+        db: SQLiteDatabase,
+        journeyId: String,
+        title: String,
+        targetPerDay: Int,
+    ): String {
+        val cleanJourney = requireJourneyExists(db, journeyId)
+        val cleanTitle = cleanText(title, 60)
+        if (targetPerDay !in 1..100) fail("invalidMedia")
+        val id = newOpaqueId()
+        val now = System.currentTimeMillis()
+        db.execSQL(
+            "INSERT INTO habit_definitions(id,journey_id,title,target_per_day,archived,created_at) VALUES(?,?,?,?,0,?)",
+            arrayOf<Any?>(id, cleanJourney, cleanTitle, targetPerDay, now),
+        )
+        return id
+    }
+
+    fun archiveHabit(db: SQLiteDatabase, habitId: String) {
+        val cleanId = requireOpaque(habitId)
+        db.execSQL("UPDATE habit_definitions SET archived=1 WHERE id=?", arrayOf(cleanId))
+    }
+
+    fun upsertHabitLog(
+        db: SQLiteDatabase,
+        habitId: String,
+        loggedDate: Long,
+        completedCount: Int,
+    ) {
+        val cleanId = requireOpaque(habitId)
+        val cleanDate = requireTimestamp(loggedDate)
+        if (completedCount !in 0..500) fail("invalidMedia")
+        val meta = db.rawQuery(
+            "SELECT journey_id, title FROM habit_definitions WHERE id=? LIMIT 1",
+            arrayOf(cleanId),
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) fail("missing")
+            cursor.getString(0) to cursor.getString(1)
+        }
+        val now = System.currentTimeMillis()
+        val timelineRef = "$cleanId:$cleanDate"
+        MediaCatalog.transaction(db) {
+            db.execSQL(
+                "INSERT INTO habit_logs(id,habit_id,logged_date,completed_count,created_at) VALUES(?,?,?,?,?) " +
+                    "ON CONFLICT(habit_id, logged_date) DO UPDATE SET completed_count=excluded.completed_count",
+                arrayOf<Any?>(newOpaqueId(), cleanId, cleanDate, completedCount, now),
+            )
+            if (completedCount > 0) {
+                syncTimelineEvent(db, meta.first, "habit", cleanDate, timelineRef, "${meta.second} ($completedCount)", now)
+            } else {
+                deleteTimelineEventByRef(db, "habit", timelineRef)
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Progress: Weight & Manual Body Measurements
+    // -------------------------------------------------------------------------
+
+    fun listWeightRecords(
+        db: SQLiteDatabase,
+        journeyId: String,
+        fromMs: Long?,
+        toMs: Long?,
+    ): List<Map<String, Any?>> {
+        val cleanJourney = requireJourneyExists(db, journeyId)
+        val bounds = StringBuilder("WHERE journey_id=?")
+        val args = mutableListOf<String>(cleanJourney)
+        if (fromMs != null) {
+            bounds.append(" AND recorded_at>=?")
+            args.add(fromMs.toString())
+        }
+        if (toMs != null) {
+            bounds.append(" AND recorded_at<?")
+            args.add(toMs.toString())
+        }
+        return db.rawQuery(
+            "SELECT id,journey_id,recorded_at,weight_grams,note FROM weight_records $bounds ORDER BY recorded_at ASC, id ASC",
+            args.toTypedArray(),
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        mapOf(
+                            "id" to cursor.getString(0),
+                            "journeyId" to cursor.getString(1),
+                            "recordedAt" to cursor.getLong(2),
+                            "weightGrams" to cursor.getInt(3),
+                            "note" to if (cursor.isNull(4)) null else cursor.getString(4),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun upsertWeightRecord(
+        db: SQLiteDatabase,
+        id: String?,
+        journeyId: String,
+        recordedAt: Long,
+        weightGrams: Int,
+        note: String?,
+    ): String {
+        val cleanJourney = requireJourneyExists(db, journeyId)
+        val cleanRecordedAt = requireTimestamp(recordedAt)
+        // Product Master §23.4: 20 kg to 400 kg bounds, stored losslessly in grams.
+        if (weightGrams !in 20_000..400_000) fail("invalidMedia")
+        val cleanNote = cleanNote(note)
+        val recordId = id?.let(::requireOpaque) ?: newOpaqueId()
+        val now = System.currentTimeMillis()
+        MediaCatalog.transaction(db) {
+            if (id == null) {
+                db.execSQL(
+                    "INSERT INTO weight_records(id,journey_id,recorded_at,weight_grams,note) VALUES(?,?,?,?,?)",
+                    arrayOf<Any?>(recordId, cleanJourney, cleanRecordedAt, weightGrams, cleanNote),
+                )
+            } else {
+                db.execSQL(
+                    "UPDATE weight_records SET recorded_at=?, weight_grams=?, note=? WHERE id=? AND journey_id=?",
+                    arrayOf<Any?>(cleanRecordedAt, weightGrams, cleanNote, recordId, cleanJourney),
+                )
+            }
+            val kgFormatted = String.format(java.util.Locale.US, "%.1f kg", weightGrams / 1000.0)
+            syncTimelineEvent(db, cleanJourney, "weight", cleanRecordedAt, recordId, cleanNote ?: kgFormatted, now)
+        }
+        return recordId
+    }
+
+    fun deleteWeightRecord(db: SQLiteDatabase, id: String) {
+        val cleanId = requireOpaque(id)
+        MediaCatalog.transaction(db) {
+            db.execSQL("DELETE FROM weight_records WHERE id=?", arrayOf(cleanId))
+            deleteTimelineEventByRef(db, "weight", cleanId)
+        }
+    }
+
+    fun listMeasurementRecords(
+        db: SQLiteDatabase,
+        journeyId: String,
+        metric: String?,
+        fromMs: Long?,
+        toMs: Long?,
+    ): List<Map<String, Any?>> {
+        val cleanJourney = requireJourneyExists(db, journeyId)
+        val bounds = StringBuilder("WHERE journey_id=?")
+        val args = mutableListOf<String>(cleanJourney)
+        if (metric != null) {
+            bounds.append(" AND metric=?")
+            args.add(requireMetric(metric))
+        }
+        if (fromMs != null) {
+            bounds.append(" AND recorded_at>=?")
+            args.add(fromMs.toString())
+        }
+        if (toMs != null) {
+            bounds.append(" AND recorded_at<?")
+            args.add(toMs.toString())
+        }
+        return db.rawQuery(
+            "SELECT id,journey_id,recorded_at,metric,value_millimeters,note FROM measurement_records $bounds ORDER BY recorded_at ASC, id ASC",
+            args.toTypedArray(),
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        mapOf(
+                            "id" to cursor.getString(0),
+                            "journeyId" to cursor.getString(1),
+                            "recordedAt" to cursor.getLong(2),
+                            "metric" to cursor.getString(3),
+                            "valueMillimeters" to cursor.getInt(4),
+                            "note" to if (cursor.isNull(5)) null else cursor.getString(5),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun upsertMeasurementRecord(
+        db: SQLiteDatabase,
+        id: String?,
+        journeyId: String,
+        recordedAt: Long,
+        metric: String,
+        valueMillimeters: Int,
+        note: String?,
+    ): String {
+        val cleanJourney = requireJourneyExists(db, journeyId)
+        val cleanRecordedAt = requireTimestamp(recordedAt)
+        val cleanMetric = requireMetric(metric)
+        if (valueMillimeters !in 10..3000) fail("invalidMedia")
+        val cleanNote = cleanNote(note)
+        val recordId = id?.let(::requireOpaque) ?: newOpaqueId()
+        val now = System.currentTimeMillis()
+        MediaCatalog.transaction(db) {
+            if (id == null) {
+                db.execSQL(
+                    "INSERT INTO measurement_records(id,journey_id,recorded_at,metric,value_millimeters,note) VALUES(?,?,?,?,?,?)",
+                    arrayOf<Any?>(recordId, cleanJourney, cleanRecordedAt, cleanMetric, valueMillimeters, cleanNote),
+                )
+            } else {
+                db.execSQL(
+                    "UPDATE measurement_records SET recorded_at=?, metric=?, value_millimeters=?, note=? WHERE id=? AND journey_id=?",
+                    arrayOf<Any?>(cleanRecordedAt, cleanMetric, valueMillimeters, cleanNote, recordId, cleanJourney),
+                )
+            }
+            val cmFormatted = String.format(java.util.Locale.US, "%s · %.1f cm", cleanMetric, valueMillimeters / 10.0)
+            syncTimelineEvent(db, cleanJourney, "measurement", cleanRecordedAt, recordId, cleanNote ?: cmFormatted, now)
+        }
+        return recordId
+    }
+
+    fun deleteMeasurementRecord(db: SQLiteDatabase, id: String) {
+        val cleanId = requireOpaque(id)
+        MediaCatalog.transaction(db) {
+            db.execSQL("DELETE FROM measurement_records WHERE id=?", arrayOf(cleanId))
+            deleteTimelineEventByRef(db, "measurement", cleanId)
+        }
+    }
+}

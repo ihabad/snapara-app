@@ -441,6 +441,136 @@ internal class VaultHost private constructor(
                 try {
                     when (call.method) {
                         "loadWorkspaceOverview" -> session.vault.workspaceOverview().response()
+                        "listJourneys" -> session.vault.listJourneys(call.argument<Boolean>("includeArchived") != false)
+                        "createJourney" -> session.vault.createJourney(
+                            title = arg("title"),
+                            goalType = arg("goalType"),
+                            startedAt = arg<Number>("startedAt").toLong(),
+                            durationDays = call.argument<Number>("durationDays")?.toInt(),
+                            enforceSingleActive = call.argument<Boolean>("enforceSingleActive") != false,
+                        )
+                        "updateJourney" -> session.vault.updateJourney(
+                            id = arg("id"),
+                            title = arg("title"),
+                            goalType = arg("goalType"),
+                            durationDays = call.argument<Number>("durationDays")?.toInt(),
+                        )
+                        "setJourneyArchived" -> session.vault.setJourneyArchived(
+                            id = arg("id"),
+                            archived = arg("archived"),
+                            enforceSingleActive = call.argument<Boolean>("enforceSingleActive") != false,
+                        )
+                        "loadTodaySummary" -> session.vault.loadTodaySummary(
+                            journeyId = call.argument("journeyId"),
+                            dayStartMs = arg<Number>("dayStartMs").toLong(),
+                            dayEndMs = arg<Number>("dayEndMs").toLong(),
+                        )
+                        "listTimelineEvents" -> session.vault.listTimelineEvents(
+                            journeyId = arg("journeyId"),
+                            rangeStartMs = arg<Number>("rangeStartMs").toLong(),
+                            rangeEndMs = arg<Number>("rangeEndMs").toLong(),
+                            limit = call.argument<Number>("limit")?.toInt() ?: 100,
+                            offset = call.argument<Number>("offset")?.toInt() ?: 0,
+                        )
+                        "listLifestyleDay" -> session.vault.listLifestyleDay(
+                            journeyId = arg("journeyId"),
+                            dayStartMs = arg<Number>("dayStartMs").toLong(),
+                            dayEndMs = arg<Number>("dayEndMs").toLong(),
+                        )
+                        "listSleepRange" -> session.vault.listSleepRange(
+                            journeyId = arg("journeyId"),
+                            rangeStartMs = arg<Number>("rangeStartMs").toLong(),
+                            rangeEndMs = arg<Number>("rangeEndMs").toLong(),
+                        )
+                        "upsertNutrition" -> session.vault.upsertNutrition(
+                            id = call.argument("id"),
+                            journeyId = arg("journeyId"),
+                            loggedAt = arg<Number>("loggedAt").toLong(),
+                            mealSlot = arg("mealSlot"),
+                            calories = call.argument<Number>("calories")?.toInt(),
+                            proteinTenthsG = call.argument<Number>("proteinTenthsG")?.toInt(),
+                            note = call.argument("note"),
+                        )
+                        "deleteNutrition" -> {
+                            session.vault.deleteNutrition(arg("id"))
+                            null
+                        }
+                        "upsertSleep" -> session.vault.upsertSleep(
+                            id = call.argument("id"),
+                            journeyId = arg("journeyId"),
+                            sleepDate = arg<Number>("sleepDate").toLong(),
+                            durationMinutes = arg<Number>("durationMinutes").toInt(),
+                            quality = arg<Number>("quality").toInt(),
+                            note = call.argument("note"),
+                        )
+                        "deleteSleep" -> {
+                            session.vault.deleteSleep(arg("id"))
+                            null
+                        }
+                        "upsertActivity" -> session.vault.upsertActivity(
+                            id = call.argument("id"),
+                            journeyId = arg("journeyId"),
+                            loggedAt = arg<Number>("loggedAt").toLong(),
+                            activityType = arg("activityType"),
+                            durationMinutes = arg<Number>("durationMinutes").toInt(),
+                            calories = call.argument<Number>("calories")?.toInt(),
+                            note = call.argument("note"),
+                        )
+                        "deleteActivity" -> {
+                            session.vault.deleteActivity(arg("id"))
+                            null
+                        }
+                        "createHabit" -> session.vault.createHabit(
+                            journeyId = arg("journeyId"),
+                            title = arg("title"),
+                            targetPerDay = arg<Number>("targetPerDay").toInt(),
+                        )
+                        "archiveHabit" -> {
+                            session.vault.archiveHabit(arg("id"))
+                            null
+                        }
+                        "upsertHabitLog" -> {
+                            session.vault.upsertHabitLog(
+                                habitId = arg("habitId"),
+                                loggedDate = arg<Number>("loggedDate").toLong(),
+                                completedCount = arg<Number>("completedCount").toInt(),
+                            )
+                            null
+                        }
+                        "listWeightRecords" -> session.vault.listWeightRecords(
+                            journeyId = arg("journeyId"),
+                            fromMs = call.argument<Number>("fromMs")?.toLong(),
+                            toMs = call.argument<Number>("toMs")?.toLong(),
+                        )
+                        "upsertWeightRecord" -> session.vault.upsertWeightRecord(
+                            id = call.argument("id"),
+                            journeyId = arg("journeyId"),
+                            recordedAt = arg<Number>("recordedAt").toLong(),
+                            weightGrams = arg<Number>("weightGrams").toInt(),
+                            note = call.argument("note"),
+                        )
+                        "deleteWeightRecord" -> {
+                            session.vault.deleteWeightRecord(arg("id"))
+                            null
+                        }
+                        "listMeasurementRecords" -> session.vault.listMeasurementRecords(
+                            journeyId = arg("journeyId"),
+                            metric = call.argument("metric"),
+                            fromMs = call.argument<Number>("fromMs")?.toLong(),
+                            toMs = call.argument<Number>("toMs")?.toLong(),
+                        )
+                        "upsertMeasurementRecord" -> session.vault.upsertMeasurementRecord(
+                            id = call.argument("id"),
+                            journeyId = arg("journeyId"),
+                            recordedAt = arg<Number>("recordedAt").toLong(),
+                            metric = arg("metric"),
+                            valueMillimeters = arg<Number>("valueMillimeters").toInt(),
+                            note = call.argument("note"),
+                        )
+                        "deleteMeasurementRecord" -> {
+                            session.vault.deleteMeasurementRecord(arg("id"))
+                            null
+                        }
                         "saveOriginal" -> {
                             val bytes = arg<ByteArray>("bytes")
                             try { session.vault.save(bytes, null).response() } finally { bytes.fill(0) }

@@ -23,11 +23,11 @@ final class PrivateVaultSessionController extends ChangeNotifier
   }) {
     if (observeAppLifecycle) {
       WidgetsBinding.instance.addObserver(this);
-      _presence.setVisibility(
-        _mapLifecycle(WidgetsBinding.instance.lifecycleState),
-      );
+      _visibility = _mapLifecycle(WidgetsBinding.instance.lifecycleState);
+      _presence.setVisibility(_visibility);
     } else {
-      _presence.setVisibility(PrivateAppVisibility.foreground);
+      _visibility = PrivateAppVisibility.foreground;
+      _presence.setVisibility(_visibility);
     }
   }
 
@@ -42,11 +42,13 @@ final class PrivateVaultSessionController extends ChangeNotifier
   bool _disposed = false;
   bool _vaultOpen = false;
   bool _userCanceledLastPrompt = false;
+  PrivateAppVisibility _visibility = PrivateAppVisibility.background;
   OfflineAccessDecision _lastOfflineDecision =
       OfflineAccessDecision.missingGrant;
 
   StorageIdentity? get activeIdentity => _identity;
   bool get isVaultOpen => _vaultOpen;
+  bool get isForeground => _visibility == PrivateAppVisibility.foreground;
   bool get hasPresenceLease =>
       _identity != null && _presence.permits(_identity!);
   bool get userCanceledLastPrompt => _userCanceledLastPrompt;
@@ -62,6 +64,7 @@ final class PrivateVaultSessionController extends ChangeNotifier
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (_disposed) return;
     final visibility = _mapLifecycle(state);
+    _visibility = visibility;
     _presence.setVisibility(visibility);
     if (visibility == PrivateAppVisibility.foreground) {
       final waiter = _foregroundWaiter;

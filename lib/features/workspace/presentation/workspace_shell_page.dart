@@ -7,6 +7,16 @@ import '../../../core/widgets/snapara_media.dart';
 import '../../../core/widgets/snapara_navigation.dart';
 import '../../../core/widgets/snapara_scaffold.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../authentication/domain/account_boundary.dart';
+import '../../authentication/presentation/account_boundary_controller.dart';
+import '../../journeys/presentation/journey_controller.dart';
+import '../../lifestyle/presentation/lifestyle_controller.dart';
+import '../../lifestyle/presentation/lifestyle_tab_view.dart';
+import '../../progress/presentation/progress_controller.dart';
+import '../../progress/presentation/progress_tab_view.dart';
+import '../../settings/presentation/preferences_controller.dart';
+import '../../timeline/presentation/today_controller.dart';
+import '../../timeline/presentation/today_tab_view.dart';
 import '../domain/workspace_section.dart';
 import 'workspace_controller.dart';
 
@@ -14,12 +24,26 @@ class WorkspaceShellPage extends StatelessWidget {
   const WorkspaceShellPage({
     required this.currentTab,
     required this.workspace,
+    this.preferences,
+    this.accountBoundary,
+    this.journeys,
+    this.today,
+    this.lifestyle,
+    this.progress,
+    this.onSyncDomainData,
     this.onVerifyOnline,
     super.key,
   });
 
   final SnaparaTab currentTab;
   final WorkspaceController workspace;
+  final PreferencesController? preferences;
+  final AccountBoundaryController? accountBoundary;
+  final JourneyController? journeys;
+  final TodayController? today;
+  final LifestyleController? lifestyle;
+  final ProgressController? progress;
+  final VoidCallback? onSyncDomainData;
   final VoidCallback? onVerifyOnline;
 
   @override
@@ -91,10 +115,7 @@ class WorkspaceShellPage extends StatelessWidget {
                     onPressed: workspace.retry,
                   ),
                 ),
-                WorkspaceStage.ready => _TabContent(
-                  tab: currentTab,
-                  overview: workspace.overview!,
-                ),
+                WorkspaceStage.ready => _buildReadyTab(context, workspace.overview!),
               },
             ],
           );
@@ -134,6 +155,50 @@ class WorkspaceShellPage extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Widget _buildReadyTab(BuildContext context, WorkspaceOverview overview) {
+    final hasDomainLayer =
+        overview.localVaultReady &&
+        journeys != null &&
+        today != null &&
+        lifestyle != null &&
+        progress != null &&
+        preferences != null;
+    if (!hasDomainLayer) {
+      return _TabContent(tab: currentTab, overview: overview);
+    }
+    final isPro = accountBoundary?.summary?.plan == PlanTier.pro;
+    final sync = onSyncDomainData ?? () {};
+
+    return switch (currentTab) {
+      SnaparaTab.today => TodayTabView(
+        journeys: journeys!,
+        today: today!,
+        lifestyle: lifestyle!,
+        progress: progress!,
+        preferences: preferences!,
+        isPro: isPro,
+        onSyncAll: sync,
+      ),
+      SnaparaTab.lifestyle => LifestyleTabView(
+        journeys: journeys!,
+        today: today!,
+        lifestyle: lifestyle!,
+        onSyncAll: sync,
+      ),
+      SnaparaTab.progress => ProgressTabView(
+        journeys: journeys!,
+        today: today!,
+        progress: progress!,
+        preferences: preferences!,
+        onSyncAll: sync,
+      ),
+      SnaparaTab.capture || SnaparaTab.reports => _TabContent(
+        tab: currentTab,
+        overview: overview,
+      ),
+    };
   }
 }
 

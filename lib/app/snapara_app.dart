@@ -7,10 +7,18 @@ import '../features/authentication/data/authentication_repository.dart';
 import '../features/authentication/domain/account_boundary.dart';
 import '../features/authentication/presentation/account_boundary_controller.dart';
 import '../features/authentication/presentation/authentication_controller.dart';
+import '../features/journeys/data/journey_repository.dart';
+import '../features/journeys/presentation/journey_controller.dart';
+import '../features/lifestyle/data/lifestyle_repository.dart';
+import '../features/lifestyle/presentation/lifestyle_controller.dart';
 import '../features/private_storage/data/android_private_vault.dart';
 import '../features/private_storage/presentation/private_vault_session_controller.dart';
+import '../features/progress/data/progress_repository.dart';
+import '../features/progress/presentation/progress_controller.dart';
 import '../features/settings/data/preferences_repository.dart';
 import '../features/settings/presentation/preferences_controller.dart';
+import '../features/timeline/data/timeline_repository.dart';
+import '../features/timeline/presentation/today_controller.dart';
 import '../features/workspace/data/workspace_repository.dart';
 import '../features/workspace/domain/workspace_section.dart';
 import '../features/workspace/presentation/workspace_controller.dart';
@@ -56,6 +64,23 @@ class _MyAppState extends State<MyApp> {
           widget.vaultGateway!,
           observeAppLifecycle: widget.observeAppLifecycle,
         );
+  late final PrivateCatalogGateway? _catalogGateway =
+      widget.vaultGateway is PrivateCatalogGateway
+      ? widget.vaultGateway! as PrivateCatalogGateway
+      : null;
+  late final JourneyController? _journeys = _catalogGateway == null
+      ? null
+      : JourneyController(VaultJourneyRepository(_catalogGateway));
+  late final TodayController? _today = _catalogGateway == null
+      ? null
+      : TodayController(VaultTimelineRepository(_catalogGateway));
+  late final LifestyleController? _lifestyle = _catalogGateway == null
+      ? null
+      : LifestyleController(VaultLifestyleRepository(_catalogGateway));
+  late final ProgressController? _progress = _catalogGateway == null
+      ? null
+      : ProgressController(VaultProgressRepository(_catalogGateway));
+
   late final _workspace = WorkspaceController(
     widget.workspace ??
         (_vaultSession != null
@@ -69,6 +94,7 @@ class _MyAppState extends State<MyApp> {
   final ValueNotifier<int> _offlineAccessRevision = ValueNotifier<int>(0);
   String? _lastKnownUid;
   String? _offlineAuthorizedUid;
+  String? _syncedJourneyId;
   int _offlineCheckGeneration = 0;
 
   late final _router = createAppRouter(
@@ -76,6 +102,11 @@ class _MyAppState extends State<MyApp> {
     accountBoundary: _accountBoundary,
     preferences: _preferences,
     workspace: _workspace,
+    journeys: _journeys,
+    today: _today,
+    lifestyle: _lifestyle,
+    progress: _progress,
+    onSyncDomainData: _syncDomainControllers,
     extraRefresh: _offlineAccessRevision,
     allowsOfflineAccess: () =>
         _offlineAuthorizedUid != null &&
@@ -90,6 +121,8 @@ class _MyAppState extends State<MyApp> {
     _authentication.addListener(_syncAccountState);
     _accountBoundary.addListener(_syncWorkspaceState);
     _vaultSession?.addListener(_onVaultSessionChanged);
+    _workspace.addListener(_onWorkspaceChanged);
+    _journeys?.addListener(_onJourneysChanged);
     _syncAccountState();
   }
 
@@ -120,6 +153,7 @@ class _MyAppState extends State<MyApp> {
       }
       final revokeUid = _lastKnownUid;
       _lastKnownUid = null;
+      _clearDomainControllers();
       if (_vaultSession != null && revokeUid != null) {
         unawaited(_vaultSession.revokeAndClearAccount(revokeUid));
       }
@@ -138,6 +172,7 @@ class _MyAppState extends State<MyApp> {
           _offlineAuthorizedUid = null;
           _offlineAccessRevision.value++;
         }
+        _clearDomainControllers();
         unawaited(_accountBoundary.syncForUser(null));
       }
     }
@@ -165,14 +200,50 @@ class _MyAppState extends State<MyApp> {
     unawaited(_workspace.loadForUser(effectiveUid));
   }
 
+  void _onWorkspaceChanged() {
+    if (widget.emulatorPreview || _catalogGateway == null) return;
+    if (_workspace.stage == WorkspaceStage.ready &&
+        (_workspace.overview?.localVaultReady ?? false)) {
+      unawaited(_journeys?.load());
+    } else {
+      _clearDomainControllers();
+    }
+  }
+
+  void _onJourneysChanged() {
+    if (widget.emulatorPreview || _journeys == null) return;
+    if (_workspace.stage != WorkspaceStage.ready) return;
+    final activeId = _journeys.activeJourney?.id;
+    if (activeId == _syncedJourneyId && _today?.summary != null) return;
+    _syncDomainControllers();
+  }
+
+  void _syncDomainControllers() {
+    if (_workspace.stage != WorkspaceStage.ready || _journeys == null) return;
+    final activeId = _journeys.activeJourney?.id;
+    _syncedJourneyId = activeId;
+    unawaited(_today?.load(journeyId: activeId));
+    unawaited(_lifestyle?.load(journeyId: activeId));
+    unawaited(_progress?.load(journeyId: activeId));
+  }
+
+  void _clearDomainControllers() {
+    _syncedJourneyId = null;
+    _journeys?.clear();
+    _today?.clear();
+    _lifestyle?.clear();
+    _progress?.clear();
+  }
+
   void _onVaultSessionChanged() {
     final session = _vaultSession;
     if (session == null || widget.emulatorPreview) return;
     if (!session.isVaultOpen && _workspace.stage == WorkspaceStage.ready) {
+      _clearDomainControllers();
       _workspace.lockFromLifecycle();
       return;
     }
-    if (session.hasPresenceLease &&
+    if (session.isForeground &&
         _workspace.stage == WorkspaceStage.vaultLocked &&
         !session.userCanceledLastPrompt) {
       _syncWorkspaceState();
@@ -190,8 +261,14 @@ class _MyAppState extends State<MyApp> {
     _authentication.removeListener(_syncAccountState);
     _accountBoundary.removeListener(_syncWorkspaceState);
     _vaultSession?.removeListener(_onVaultSessionChanged);
+    _workspace.removeListener(_onWorkspaceChanged);
+    _journeys?.removeListener(_onJourneysChanged);
     _router.dispose();
     _offlineAccessRevision.dispose();
+    _progress?.dispose();
+    _lifestyle?.dispose();
+    _today?.dispose();
+    _journeys?.dispose();
     _workspace.dispose();
     _vaultSession?.dispose();
     _preferences.dispose();

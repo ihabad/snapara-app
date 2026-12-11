@@ -65,7 +65,7 @@ internal data class WorkspaceOverviewCounts(
 }
 
 internal object MediaCatalog {
-    const val version = 4
+    const val version = 5
 
     fun connect(file: File, key: ByteArray, create: Boolean): SQLiteDatabase {
         System.loadLibrary("sqlcipher")
@@ -111,7 +111,12 @@ internal object MediaCatalog {
                     if (startingVersion <= 2) {
                         createCaptureTable(db)
                     }
-                    createUnifiedV4Schema(db)
+                    if (startingVersion <= 3) {
+                        createUnifiedV4Schema(db)
+                    }
+                    if (startingVersion == 4) {
+                        migrateV4ToV5(db)
+                    }
                     db.version = version
                     beforeUpgradeCommit?.invoke()
                 }
@@ -140,6 +145,8 @@ internal object MediaCatalog {
                 "id TEXT PRIMARY KEY NOT NULL," +
                 "title TEXT NOT NULL," +
                 "goal_type TEXT NOT NULL," +
+                "started_at INTEGER NOT NULL DEFAULT 0," +
+                "duration_days INTEGER CHECK(duration_days IS NULL OR duration_days > 0)," +
                 "created_at INTEGER NOT NULL," +
                 "updated_at INTEGER NOT NULL," +
                 "archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN (0,1)))"
@@ -255,6 +262,23 @@ internal object MediaCatalog {
                 "purge_at INTEGER NOT NULL CHECK(purge_at > removed_at))"
         )
         db.execSQL("CREATE INDEX IF NOT EXISTS recently_deleted_purge ON recently_deleted(purge_at ASC)")
+    }
+
+    private fun migrateV4ToV5(db: SQLiteDatabase) {
+        val existingColumns = buildSet {
+            db.rawQuery("PRAGMA table_info(journeys)", null).use { cursor ->
+                while (cursor.moveToNext()) add(cursor.getString(1))
+            }
+        }
+        if ("started_at" !in existingColumns) {
+            db.execSQL("ALTER TABLE journeys ADD COLUMN started_at INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("UPDATE journeys SET started_at = created_at WHERE started_at = 0")
+        }
+        if ("duration_days" !in existingColumns) {
+            db.execSQL(
+                "ALTER TABLE journeys ADD COLUMN duration_days INTEGER CHECK(duration_days IS NULL OR duration_days > 0)"
+            )
+        }
     }
 
     fun transaction(db: SQLiteDatabase, work: () -> Unit) {

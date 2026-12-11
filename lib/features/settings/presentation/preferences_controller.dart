@@ -17,6 +17,9 @@ final class PreferencesController extends ChangeNotifier {
 
   ThemeMode get themeMode => _preferences.themeMode;
   Locale? get locale => _preferences.locale;
+  WeightUnit get weightUnit => _preferences.weightUnit;
+  LengthUnit get lengthUnit => _preferences.lengthUnit;
+  bool get hideWeightTracking => _preferences.hideWeightTracking;
 
   Future<void> _load() async {
     final generation = ++_generation;
@@ -26,32 +29,54 @@ final class PreferencesController extends ChangeNotifier {
       _preferences = loaded;
       notifyListeners();
     } catch (_) {
-      // Keep default system appearance and device locale if local read fails.
+      // Keep default appearance and display settings if local read fails.
     }
   }
 
-  Future<void> setThemeMode(ThemeMode mode) async {
-    if (_disposed || mode == _preferences.themeMode) return;
-    final generation = ++_generation;
-    _preferences = _preferences.copyWith(themeMode: mode);
-    notifyListeners();
-    try {
-      await _repository.saveThemeMode(mode);
-    } catch (_) {
-      if (_disposed || generation != _generation) return;
-    }
-  }
+  Future<void> setThemeMode(ThemeMode mode) => _update(
+    changed: mode != _preferences.themeMode,
+    next: () => _preferences.copyWith(themeMode: mode),
+    persist: () => _repository.saveThemeMode(mode),
+  );
 
-  Future<void> setLocale(Locale? locale) async {
-    if (_disposed || locale == _preferences.locale) return;
-    final generation = ++_generation;
-    _preferences = _preferences.copyWith(
+  Future<void> setLocale(Locale? locale) => _update(
+    changed: locale != _preferences.locale,
+    next: () => _preferences.copyWith(
       locale: locale,
       clearLocale: locale == null,
-    );
+    ),
+    persist: () => _repository.saveLocale(locale),
+  );
+
+  Future<void> setWeightUnit(WeightUnit unit) => _update(
+    changed: unit != _preferences.weightUnit,
+    next: () => _preferences.copyWith(weightUnit: unit),
+    persist: () => _repository.saveWeightUnit(unit),
+  );
+
+  Future<void> setLengthUnit(LengthUnit unit) => _update(
+    changed: unit != _preferences.lengthUnit,
+    next: () => _preferences.copyWith(lengthUnit: unit),
+    persist: () => _repository.saveLengthUnit(unit),
+  );
+
+  Future<void> setHideWeightTracking(bool hidden) => _update(
+    changed: hidden != _preferences.hideWeightTracking,
+    next: () => _preferences.copyWith(hideWeightTracking: hidden),
+    persist: () => _repository.saveHideWeightTracking(hidden),
+  );
+
+  Future<void> _update({
+    required bool changed,
+    required AppPreferences Function() next,
+    required Future<void> Function() persist,
+  }) async {
+    if (_disposed || !changed) return;
+    final generation = ++_generation;
+    _preferences = next();
     notifyListeners();
     try {
-      await _repository.saveLocale(locale);
+      await persist();
     } catch (_) {
       if (_disposed || generation != _generation) return;
     }
