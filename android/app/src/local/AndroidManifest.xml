@@ -3,8 +3,6 @@
     <application
         android:name="${snaparaLocalApplication}"
         android:label="Snapara Local"
-        android:fullBackupContent="@xml/snapara_local_cloud_exclusions"
-        android:dataExtractionRules="@xml/snapara_local_transfer_exclusions"
         android:networkSecurityConfig="@xml/snapara_local_network"
         tools:replace="android:label,android:name">
         <activity

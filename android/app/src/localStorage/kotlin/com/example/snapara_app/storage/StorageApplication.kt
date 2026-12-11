@@ -68,6 +68,7 @@ private class StoragePlugin(private val host: StorageHost, private val owner: An
             io.flutter.plugin.common.StandardMethodCodec.INSTANCE, messenger.makeBackgroundTaskQueue())
         channel!!.setMethodCallHandler { call, result ->
             val epoch = host.foregroundToken()
+            fun replyError(code: String) = main.post { result.error(code, null, null) }
             try {
                 val value = host.call(owner, call, epoch)
                 main.post {
@@ -82,17 +83,17 @@ private class StoragePlugin(private val host: StorageHost, private val owner: An
                     }
                 }
             } catch (error: StorageFault) {
-                result.error(error.code, null, null)
+                replyError(error.code)
             } catch (_: SQLiteException) {
-                result.error("recovery", null, null)
+                replyError("recovery")
             } catch (_: IOException) {
-                result.error("recovery", null, null)
+                replyError("recovery")
             } catch (_: ErrnoException) {
-                result.error("recovery", null, null)
+                replyError("recovery")
             } catch (_: LinkageError) {
-                result.error("unavailable", null, null)
+                replyError("unavailable")
             } catch (_: Exception) {
-                result.error("unavailable", null, null)
+                replyError("unavailable")
             }
         }
     }

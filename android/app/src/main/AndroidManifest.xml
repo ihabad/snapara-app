@@ -2,6 +2,8 @@
     <application
         android:label="snapara_app"
         android:allowBackup="false"
+        android:fullBackupContent="@xml/snapara_cloud_exclusions"
+        android:dataExtractionRules="@xml/snapara_transfer_exclusions"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

@@ -5,6 +5,8 @@ plugins {
     id("com.google.gms.google-services") apply false
 }
 
+import java.util.Properties
+
 val localFirebase = providers.environmentVariable("SNAPARA_LOCAL_FIREBASE").orNull == "true"
 val localStorage = providers.environmentVariable("SNAPARA_LOCAL_STORAGE").orNull == "true"
 val isolatedFixture = providers.environmentVariable("SNAPARA_ISOLATED_STORAGE_FIXTURE").orNull == "true"
@@ -67,11 +69,37 @@ android {
         sourceSets.maybeCreate("localDebug").manifest.srcFile("src/nativeMedia/AndroidManifest.xml")
     }
 
+    val keystorePropertiesFile = rootProject.file("key.properties")
+    val releaseSigningConfigured = keystorePropertiesFile.isFile
+    if (releaseSigningConfigured) {
+        signingConfigs {
+            create("release") {
+                val props = Properties()
+                keystorePropertiesFile.inputStream().use { props.load(it) }
+                storeFile = rootProject.file(
+                    requireNotNull(props.getProperty("storeFile")) {
+                        "key.properties must define storeFile"
+                    },
+                )
+                storePassword = requireNotNull(props.getProperty("storePassword")) {
+                    "key.properties must define storePassword"
+                }
+                keyAlias = requireNotNull(props.getProperty("keyAlias")) {
+                    "key.properties must define keyAlias"
+                }
+                keyPassword = requireNotNull(props.getProperty("keyPassword")) {
+                    "key.properties must define keyPassword"
+                }
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Release builds require explicit signing via android/key.properties; never fall back to debug keys.
+            if (releaseSigningConfigured) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 }
