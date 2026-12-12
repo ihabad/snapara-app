@@ -10,6 +10,7 @@ enum BillingPeriod {
 
 enum BillingOutcomeStatus {
   updated,
+  pendingConfirmation,
   restoredNoActivePlan,
   pendingStoreDeployment,
   unavailable,

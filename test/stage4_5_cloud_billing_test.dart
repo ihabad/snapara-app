@@ -17,12 +17,23 @@ import 'package:snapara_app/features/billing/data/store_billing_repository.dart'
 import 'package:snapara_app/features/billing/domain/billing_plan.dart';
 import 'package:snapara_app/features/billing/presentation/billing_controller.dart';
 import 'package:snapara_app/features/billing/presentation/plan_billing_page.dart';
+import 'package:snapara_app/features/capture/data/vault_capture_repository.dart';
+import 'package:snapara_app/features/capture/presentation/capture_tab_view.dart';
+import 'package:snapara_app/features/capture/presentation/production_capture_controller.dart';
+import 'package:snapara_app/features/journeys/data/journey_repository.dart';
+import 'package:snapara_app/features/journeys/domain/journey.dart';
+import 'package:snapara_app/features/journeys/presentation/journey_controller.dart';
+import 'package:snapara_app/features/journeys/presentation/journey_sheet.dart';
 import 'package:snapara_app/features/private_storage/data/android_private_vault.dart';
 import 'package:snapara_app/features/reports/data/vault_studio_repository.dart';
 import 'package:snapara_app/features/reports/domain/studio_models.dart';
 import 'package:snapara_app/features/reports/presentation/account_deletion_helper.dart';
 import 'package:snapara_app/features/reports/presentation/vault_backup_controller.dart';
+import 'package:snapara_app/features/workspace/data/workspace_repository.dart';
+import 'package:snapara_app/features/workspace/domain/workspace_section.dart';
 import 'package:snapara_app/features/workspace/presentation/about_support_page.dart';
+import 'package:snapara_app/features/workspace/presentation/workspace_controller.dart';
+import 'package:snapara_app/features/workspace/presentation/workspace_shell_page.dart';
 import 'package:snapara_app/l10n/generated/app_localizations.dart';
 
 void main() {
@@ -378,24 +389,150 @@ void main() {
       expect(billingRepo.resolveOfflinePlan('uid-other'), PlanTier.free);
     });
 
-    test('OfflineEntitlementSnapshot expires cleanly after validUntil', () {
-      final validUntil = DateTime.utc(2026, 7, 1, 0);
+    test('OfflineEntitlementSnapshot enforces 7-day offline grace, clock rollback guard, and validUntil', () {
+      final now = DateTime.utc(2026, 6, 15, 12);
+      final validUntil = DateTime.utc(2026, 7, 15, 12);
       final snapshot = OfflineEntitlementSnapshot(
         uid: 'uid-1',
         plan: PlanTier.pro,
         validUntilUtc: validUntil,
+        verifiedAtUtc: now,
       );
       expect(
         snapshot.isEntitledFor(
           activeUid: 'uid-1',
-          nowUtc: validUntil.subtract(const Duration(seconds: 1)),
+          nowUtc: now.add(const Duration(days: 6, hours: 23)),
         ),
         isTrue,
       );
       expect(
-        snapshot.isEntitledFor(activeUid: 'uid-1', nowUtc: validUntil),
+        snapshot.isEntitledFor(
+          activeUid: 'uid-1',
+          nowUtc: now.add(const Duration(days: 7, seconds: 1)),
+        ),
         isFalse,
       );
+      // Wall-clock rollback before verifiedAt must fail closed.
+      expect(
+        snapshot.isEntitledFor(
+          activeUid: 'uid-1',
+          nowUtc: now.subtract(const Duration(minutes: 1)),
+        ),
+        isFalse,
+      );
+      expect(
+        snapshot.isEntitledFor(
+          activeUid: 'uid-1',
+          nowUtc: validUntil,
+        ),
+        isFalse,
+      );
+    });
+
+    test('FirestoreAccountBoundaryRepository offline cache fallback caps Pro at 7 days staleness and guards against clock rollback', () async {
+      final now = DateTime.utc(2026, 6, 15, 12);
+      final validUntil = DateTime.utc(2026, 12, 1, 0);
+      var verifiedAt = now.subtract(const Duration(days: 8));
+      final repo = FirestoreAccountBoundaryRepository(
+        clockUtc: () => now,
+        snapshotReader: (uid, {required bool allowCacheFallback}) async =>
+            RemoteAccountSnapshot(
+              userExists: true,
+              userData: const {'status': 'active'},
+              entitlementExists: true,
+              entitlementData: {
+                'plan': 'pro',
+                'validUntil': validUntil.toIso8601String(),
+                'verifiedAt': verifiedAt.toIso8601String(),
+              },
+              fromServer: false,
+            ),
+      );
+
+      final staleOffline = await repo.fetchAccount('uid-offline');
+      expect(staleOffline?.plan, PlanTier.free);
+      expect(staleOffline?.remoteVerified, isFalse);
+
+      verifiedAt = now.add(const Duration(hours: 1));
+      final rollbackOffline = await repo.fetchAccount('uid-offline');
+      expect(rollbackOffline?.plan, PlanTier.free);
+
+      verifiedAt = now.subtract(const Duration(days: 2));
+      final validOffline = await repo.fetchAccount('uid-offline');
+      expect(validOffline?.plan, PlanTier.pro);
+    });
+
+    test('StoreBillingRepository handles pending purchases cleanly and reconciles interrupted purchases via BillingPendingMonitor', () async {
+      final now = DateTime.utc(2026, 6, 15, 12);
+      final store = _FakeStoreClient();
+      addTearDown(store.dispose);
+      final verifyCalls = <String>[];
+
+      final repo = StoreBillingRepository(
+        readCurrentUid: () => 'uid-pending',
+        fetchObfuscatedAccountId: (uid) async => 'obf-$uid',
+        storeClient: store,
+        clockUtc: () => now,
+        pendingSettlementWait: const Duration(milliseconds: 20),
+        callableInvoker: (name, {Map<String, Object?> data = const {}}) async {
+          verifyCalls.add(data['purchaseToken'] as String);
+          return {
+            'plan': 'pro',
+            'status': 'SUBSCRIPTION_STATE_ACTIVE',
+            'validUntilMs': now.add(const Duration(days: 30)).millisecondsSinceEpoch,
+          };
+        },
+      );
+
+      var monitorRefreshes = 0;
+      final controller = BillingController(
+        repo,
+        onAccountVerifiedRefresh: () async {
+          monitorRefreshes++;
+        },
+      );
+      addTearDown(controller.dispose);
+
+      // Slow PurchaseStatus.pending returns pendingConfirmation instead of hanging.
+      final pendingFuture = controller.purchaseSelectedPlan();
+      await Future<void>.delayed(Duration.zero);
+      store.emitPurchase(
+        PurchaseDetails(
+          purchaseID: 'gpa.pend',
+          productID: StoreBillingRepository.annualProductId,
+          verificationData: PurchaseVerificationData(
+            localVerificationData: 'local',
+            serverVerificationData: 'tok-pending-late',
+            source: 'google_play',
+          ),
+          transactionDate: '1700000000000',
+          status: PurchaseStatus.pending,
+        ),
+      );
+      final pendingResult = await pendingFuture;
+      expect(pendingResult.status, BillingOutcomeStatus.pendingConfirmation);
+      expect(verifyCalls, isEmpty);
+
+      // Delayed/interrupted purchase settlement arrives outside checkout and auto-reconciles.
+      store.emitPurchase(
+        PurchaseDetails(
+          purchaseID: 'gpa.settled',
+          productID: StoreBillingRepository.annualProductId,
+          verificationData: PurchaseVerificationData(
+            localVerificationData: 'local',
+            serverVerificationData: 'tok-settled',
+            source: 'google_play',
+          ),
+          transactionDate: '1700000000000',
+          status: PurchaseStatus.purchased,
+        )..pendingCompletePurchase = true,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+
+      expect(verifyCalls, ['tok-settled']);
+      expect(store.completedPurchaseIds, ['gpa.settled']);
+      expect(monitorRefreshes, 1);
+      expect(repo.resolveOfflinePlan('uid-pending'), PlanTier.pro);
     });
 
     testWidgets('PlanBillingPage loads localized Play Store prices and refreshes AccountBoundary on verified upgrade', (tester) async {
@@ -407,6 +544,7 @@ void main() {
             uid: 'uid-1',
             status: AccountStatus.active,
             plan: refreshCalls > 1 ? PlanTier.pro : PlanTier.free,
+            validUntil: refreshCalls > 1 ? DateTime.utc(2030, 1, 1) : null,
             remoteVerified: true,
           );
         }),
@@ -476,6 +614,63 @@ void main() {
       expect(controller.lastResult?.status, BillingOutcomeStatus.updated);
       expect(boundary.summary?.plan, PlanTier.pro);
       expect(find.text('Active Plan'), findsOneWidget);
+      expect(find.textContaining('Active through'), findsOneWidget);
+    });
+
+    testWidgets('Milestone 2: WorkspaceShellPage shows offline banner with Verify online action, and CaptureTabView offers Start Journey CTA when empty', (tester) async {
+      final authRepo = _FakeAuthRepo();
+      addTearDown(authRepo.close);
+      authRepo.nextCheckError = const AuthFailure(AuthFailureReason.network);
+      final auth = AuthenticationController(authRepo);
+      addTearDown(auth.dispose);
+      authRepo.emit('uid-offline-user');
+      await Future<void>.delayed(Duration.zero);
+
+      final workspace = WorkspaceController(const _FakeReadyWorkspaceRepo());
+      addTearDown(workspace.dispose);
+      await workspace.loadForUser('uid-offline-user');
+
+      var verifyOnlineTaps = 0;
+      await tester.pumpWidget(
+        _localizedRouterApp(
+          WorkspaceShellPage(
+            currentTab: SnaparaTab.today,
+            workspace: workspace,
+            auth: auth,
+            onVerifyOnline: () => verifyOnlineTaps++,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Offline mode · On-device vault active'), findsOneWidget);
+      await tester.tap(find.text('Verify online'));
+      await tester.pumpAndSettle();
+      expect(verifyOnlineTaps, 1);
+
+      final journeys = JourneyController(_EmptyJourneyRepo());
+      addTearDown(journeys.dispose);
+      await journeys.load();
+      final capture = ProductionCaptureController(
+        VaultCaptureRepository(_FakeCatalogGateway()),
+      );
+      addTearDown(capture.dispose);
+
+      await tester.pumpWidget(
+        _localizedRouterApp(
+          Scaffold(
+            body: SingleChildScrollView(
+              child: CaptureTabView(journeys: journeys, capture: capture),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Start your first journey'), findsOneWidget);
+      await tester.tap(find.text('Start Journey'));
+      await tester.pumpAndSettle();
+      expect(find.byType(JourneySetupForm), findsOneWidget);
     });
 
     testWidgets('AboutSupportPage validates HTTPS links and falls back gracefully if browser launch returns false', (tester) async {
@@ -606,6 +801,49 @@ final class _BoundaryStub implements AccountBoundaryRepository {
   final Future<AccountSummary?> Function() _fn;
   @override
   Future<AccountSummary?> fetchAccount(String uid) => _fn();
+}
+
+final class _FakeReadyWorkspaceRepo implements WorkspaceRepository {
+  const _FakeReadyWorkspaceRepo();
+
+  @override
+  Future<WorkspaceOverview> loadOverview(String uid) async => WorkspaceOverview(
+    uid: uid,
+    localVaultReady: true,
+    journeyCount: 0,
+    photoCount: 0,
+    timelineEntryCount: 0,
+  );
+}
+
+final class _EmptyJourneyRepo implements JourneyRepository {
+  @override
+  Future<List<Journey>> listJourneys({bool includeArchived = true}) async =>
+      const [];
+
+  @override
+  Future<Journey> createJourney({
+    required String title,
+    required JourneyGoalType goalType,
+    required DateTime startedAt,
+    required int? durationDays,
+    required bool enforceSingleActive,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<Journey> setArchived({
+    required String id,
+    required bool archived,
+    required bool enforceSingleActive,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<Journey> updateJourney({
+    required String id,
+    required String title,
+    required JourneyGoalType goalType,
+    required int? durationDays,
+  }) => throw UnimplementedError();
 }
 
 final class _FakeAuthRepo

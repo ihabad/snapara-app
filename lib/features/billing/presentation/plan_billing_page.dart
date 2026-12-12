@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/snapara_tokens.dart';
@@ -40,6 +41,7 @@ class _PlanBillingPageState extends State<PlanBillingPage> {
     final billing = widget.billing;
     final s = AppLocalizations.of(context);
     final palette = context.palette;
+    final locale = Localizations.localeOf(context).toLanguageTag();
 
     return ListenableBuilder(
       listenable: Listenable.merge([accountBoundary, billing]),
@@ -60,6 +62,8 @@ class _PlanBillingPageState extends State<PlanBillingPage> {
         } else {
           statusMessage = switch (result.status) {
             BillingOutcomeStatus.updated => s.showcaseDone,
+            BillingOutcomeStatus.pendingConfirmation =>
+              s.planPaymentPendingNotice,
             BillingOutcomeStatus.restoredNoActivePlan =>
               s.planRestoredNoneNotice,
             BillingOutcomeStatus.pendingStoreDeployment =>
@@ -218,7 +222,13 @@ class _PlanBillingPageState extends State<PlanBillingPage> {
                                 ),
                               ),
                               Text(
-                                s.planCurrentLabel,
+                                summary?.validUntil != null
+                                    ? s.planValidUntilBadge(
+                                        DateFormat.yMMMd(locale).format(
+                                          summary!.validUntil!.toLocal(),
+                                        ),
+                                      )
+                                    : s.planCurrentLabel,
                                 style: context.metadata.copyWith(
                                   color: palette.primary,
                                 ),

@@ -226,12 +226,19 @@ final class FirestoreAccountBoundaryRepository
     final verifiedAt = _parseUtcDate(entData['verifiedAt']);
 
     // Fail closed: Pro requires active account, explicit 'pro' entitlement,
-    // and an unexpired future validUntil timestamp.
+    // an unexpired future validUntil timestamp, and when offline cached,
+    // bounded verification freshness <= 7 days without wall-clock rollback.
+    final offlineGraceValid =
+        snapshot.fromServer ||
+        (verifiedAt != null &&
+            !nowUtc.isBefore(verifiedAt) &&
+            nowUtc.difference(verifiedAt) <= const Duration(days: 7));
     final isProActive =
         status == AccountStatus.active &&
         rawPlan == 'pro' &&
         validUntil != null &&
-        validUntil.isAfter(nowUtc);
+        validUntil.isAfter(nowUtc) &&
+        offlineGraceValid;
 
     return AccountSummary(
       uid: uid,

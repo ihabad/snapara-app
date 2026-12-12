@@ -7,7 +7,9 @@ import '../../../core/widgets/snapara_media.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../capture/presentation/production_camera_page.dart';
 import '../../journeys/presentation/journey_controller.dart';
+import '../../journeys/presentation/journey_sheet.dart';
 import '../../private_storage/domain/private_storage.dart';
+import '../../settings/presentation/preferences_controller.dart';
 import '../../timeline/presentation/today_controller.dart';
 import '../../workspace/presentation/localized_domain_labels.dart';
 import '../presentation/lifestyle_controller.dart';
@@ -19,6 +21,8 @@ class LifestyleTabView extends StatelessWidget {
     required this.today,
     required this.lifestyle,
     required this.onSyncAll,
+    this.isPro = false,
+    this.preferences,
     super.key,
   });
 
@@ -26,6 +30,8 @@ class LifestyleTabView extends StatelessWidget {
   final TodayController today;
   final LifestyleController lifestyle;
   final VoidCallback onSyncAll;
+  final bool isPro;
+  final PreferencesController? preferences;
 
   @override
   Widget build(BuildContext context) {
@@ -41,6 +47,19 @@ class LifestyleTabView extends StatelessWidget {
             kind: SnaparaStateKind.empty,
             title: s.startFirstJourneyTitle,
             message: s.startFirstJourneyBody,
+            action: SnaparaAction(
+              label: s.journeyStartAction,
+              icon: Icons.add_rounded,
+              onPressed: () async {
+                await showJourneyEditorSheet(
+                  context,
+                  controller: journeys,
+                  isPro: isPro,
+                  preferences: preferences,
+                );
+                onSyncAll();
+              },
+            ),
           );
         }
         if (lifestyle.loading && lifestyle.dayData.isEmpty) {

@@ -10,6 +10,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../capture/presentation/production_capture_controller.dart';
 import '../../capture/presentation/production_compare_page.dart';
 import '../../journeys/presentation/journey_controller.dart';
+import '../../journeys/presentation/journey_sheet.dart';
 import '../../private_storage/domain/private_storage.dart';
 import '../../settings/domain/app_preferences.dart';
 import '../../settings/presentation/preferences_controller.dart';
@@ -29,6 +30,7 @@ class ProgressTabView extends StatefulWidget {
     required this.progress,
     required this.preferences,
     required this.onSyncAll,
+    this.isPro = false,
     this.capture,
     super.key,
   });
@@ -38,6 +40,7 @@ class ProgressTabView extends StatefulWidget {
   final ProgressController progress;
   final PreferencesController preferences;
   final VoidCallback onSyncAll;
+  final bool isPro;
   final ProductionCaptureController? capture;
 
   @override
@@ -136,6 +139,19 @@ class _ProgressTabViewState extends State<ProgressTabView> {
                 kind: SnaparaStateKind.empty,
                 title: s.startFirstJourneyTitle,
                 message: s.startFirstJourneyBody,
+                action: SnaparaAction(
+                  label: s.journeyStartAction,
+                  icon: Icons.add_rounded,
+                  onPressed: () async {
+                    await showJourneyEditorSheet(
+                      context,
+                      controller: widget.journeys,
+                      isPro: widget.isPro,
+                      preferences: widget.preferences,
+                    );
+                    widget.onSyncAll();
+                  },
+                ),
               ),
             ],
           );

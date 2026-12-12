@@ -93,9 +93,14 @@ class WorkspaceShellPage extends StatelessWidget {
             currentTab != SnaparaTab.reports);
 
     return ListenableBuilder(
-      listenable: workspace,
+      listenable: auth == null
+          ? workspace
+          : Listenable.merge([workspace, auth!]),
       builder: (context, _) {
         final isLocked = workspace.stage == WorkspaceStage.vaultLocked;
+        final isOfflineActive =
+            workspace.stage == WorkspaceStage.ready &&
+            auth?.stage == AuthenticationStage.unavailable;
         return SnaparaScaffold(
           header: isLocked
               ? null
@@ -117,6 +122,55 @@ class WorkspaceShellPage extends StatelessWidget {
           content: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (isOfflineActive) ...[
+                Padding(
+                  padding: const EdgeInsets.only(bottom: SnaparaSpace.sm),
+                  child: SnaparaSurface(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: SnaparaSpace.md,
+                      vertical: SnaparaSpace.xs,
+                    ),
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: SnaparaSpace.sm,
+                      runSpacing: SnaparaSpace.xs,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.cloud_off_rounded,
+                              size: 16,
+                              color: context.palette.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                s.workspaceOfflineActiveNotice,
+                                style: context.metadata.copyWith(
+                                  color: context.palette.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (onVerifyOnline != null)
+                          TextButton(
+                            onPressed: onVerifyOnline,
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(
+                                SnaparaSpace.minTarget,
+                                SnaparaSpace.minTarget,
+                              ),
+                            ),
+                            child: Text(s.workspaceVerifyOnline),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
               if (!isLocked && showTabHeading) ...[
                 SnaparaHeading(tabTitle, page: true),
                 const SizedBox(height: SnaparaSpace.lg),
@@ -226,6 +280,8 @@ class WorkspaceShellPage extends StatelessWidget {
         today: today!,
         lifestyle: lifestyle!,
         onSyncAll: sync,
+        isPro: isPro,
+        preferences: preferences,
       ),
       SnaparaTab.progress => ProgressTabView(
         journeys: journeys!,
@@ -233,11 +289,18 @@ class WorkspaceShellPage extends StatelessWidget {
         progress: progress!,
         preferences: preferences!,
         onSyncAll: sync,
+        isPro: isPro,
         capture: capture,
       ),
       SnaparaTab.capture => capture == null
           ? _TabContent(tab: currentTab, overview: overview)
-          : CaptureTabView(journeys: journeys!, capture: capture!),
+          : CaptureTabView(
+              journeys: journeys!,
+              capture: capture!,
+              isPro: isPro,
+              preferences: preferences,
+              onSyncAll: sync,
+            ),
       SnaparaTab.reports => reports == null || capture == null
           ? _TabContent(tab: currentTab, overview: overview)
           : ReportsTabView(
@@ -246,6 +309,7 @@ class WorkspaceShellPage extends StatelessWidget {
               reports: reports!,
               preferences: preferences!,
               isPro: isPro,
+              onSyncAll: sync,
             ),
     };
   }

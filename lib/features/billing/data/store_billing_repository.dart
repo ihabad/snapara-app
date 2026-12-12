@@ -70,7 +70,10 @@ final class PluginStorePurchaseClient implements StorePurchaseClient {
 }
 
 final class StoreBillingRepository
-    implements BillingRepository, BillingCatalogLookup {
+    implements
+        BillingRepository,
+        BillingCatalogLookup,
+        BillingPendingMonitor {
   StoreBillingRepository({
     required this._readCurrentUid,
     required this._fetchObfuscatedAccountId,
@@ -82,6 +85,7 @@ final class StoreBillingRepository
     DateTime Function()? clockUtc,
     this._requestTimeout = const Duration(seconds: 25),
     this._restoreWindow = const Duration(seconds: 6),
+    this._pendingSettlementWait = const Duration(milliseconds: 1500),
   }) : _storeClient = storeClient ?? PluginStorePurchaseClient(),
        _packageName = packageName ?? defaultPackageName(),
        _clockUtc = clockUtc ?? (() => DateTime.now().toUtc());
@@ -109,8 +113,78 @@ final class StoreBillingRepository
   final DateTime Function() _clockUtc;
   final Duration _requestTimeout;
   final Duration _restoreWindow;
+  final Duration _pendingSettlementWait;
 
   OfflineEntitlementSnapshot? _offlineSnapshot;
+  StreamSubscription<List<PurchaseDetails>>? _monitorSub;
+  void Function()? _onVerifiedEntitlement;
+  bool _disposedMonitor = false;
+  int _activeForegroundFlows = 0;
+  final Set<String> _inFlightTokens = <String>{};
+
+  @override
+  void startMonitoring({void Function()? onVerifiedEntitlement}) {
+    _onVerifiedEntitlement = onVerifiedEntitlement;
+    if (_disposedMonitor || _monitorSub != null) return;
+    _monitorSub = _storeClient.purchaseStream.listen(
+      (purchases) {
+        if (_activeForegroundFlows > 0 ||
+            _disposedMonitor ||
+            !_purchasesEnabled) {
+          return;
+        }
+        unawaited(_handleBackgroundUpdates(purchases));
+      },
+      onError: (_) {},
+    );
+  }
+
+  @override
+  Future<void> disposeMonitor() async {
+    _disposedMonitor = true;
+    _onVerifiedEntitlement = null;
+    final sub = _monitorSub;
+    _monitorSub = null;
+    await sub?.cancel();
+  }
+
+  Future<void> _handleBackgroundUpdates(List<PurchaseDetails> purchases) async {
+    final uid = _readCurrentUid()?.trim();
+    if (uid == null || uid.isEmpty) return;
+    for (final purchase in purchases) {
+      if (_disposedMonitor || _activeForegroundFlows > 0) return;
+      if (!allowedProductIds.contains(purchase.productID)) continue;
+      if (purchase.status == PurchaseStatus.canceled ||
+          purchase.status == PurchaseStatus.error) {
+        if (purchase.pendingCompletePurchase) {
+          try {
+            await _storeClient.completePurchase(purchase);
+          } catch (_) {}
+        }
+        continue;
+      }
+      if (purchase.status != PurchaseStatus.purchased &&
+          purchase.status != PurchaseStatus.restored) {
+        continue;
+      }
+      final token = purchase.verificationData.serverVerificationData.trim();
+      if (token.isEmpty || !_inFlightTokens.add(token)) continue;
+      try {
+        if (_readCurrentUid()?.trim() != uid) continue;
+        final res = await _verifySinglePurchase(uid: uid, purchase: purchase);
+        if (purchase.pendingCompletePurchase && res.verifiedPlan != null) {
+          await _storeClient.completePurchase(purchase);
+        }
+        if (res.status == BillingOutcomeStatus.updated && !_disposedMonitor) {
+          _onVerifiedEntitlement?.call();
+        }
+      } catch (_) {
+        // Leave pendingCompletePurchase incomplete so store retries safely later.
+      } finally {
+        _inFlightTokens.remove(token);
+      }
+    }
+  }
 
   OfflineEntitlementSnapshot? readOfflineSnapshotForUid(String uid) {
     final snapshot = _offlineSnapshot;
@@ -167,6 +241,7 @@ final class StoreBillingRepository
       );
     }
 
+    _activeForegroundFlows++;
     try {
       final available = await _storeClient.isAvailable().timeout(_requestTimeout);
       if (!available) {
@@ -208,14 +283,25 @@ final class StoreBillingRepository
       }
 
       final completer = Completer<BillingOperationResult>();
+      Timer? pendingTimer;
       StreamSubscription<List<PurchaseDetails>>? sub;
       sub = _storeClient.purchaseStream.listen(
         (purchases) async {
           for (final purchase in purchases) {
             if (purchase.productID != targetProductId) continue;
             if (purchase.status == PurchaseStatus.pending) {
+              pendingTimer ??= Timer(_pendingSettlementWait, () {
+                if (!completer.isCompleted) {
+                  completer.complete(
+                    const BillingOperationResult(
+                      status: BillingOutcomeStatus.pendingConfirmation,
+                    ),
+                  );
+                }
+              });
               continue;
             }
+            pendingTimer?.cancel();
             if (purchase.status == PurchaseStatus.canceled ||
                 purchase.status == PurchaseStatus.error) {
               if (purchase.pendingCompletePurchase) {
@@ -270,6 +356,7 @@ final class StoreBillingRepository
           }
         },
         onError: (_) {
+          pendingTimer?.cancel();
           if (!completer.isCompleted) {
             completer.complete(
               const BillingOperationResult(
@@ -299,12 +386,15 @@ final class StoreBillingRepository
           ),
         );
       } finally {
+        pendingTimer?.cancel();
         await sub.cancel();
       }
     } catch (_) {
       return const BillingOperationResult(
         status: BillingOutcomeStatus.unavailable,
       );
+    } finally {
+      _activeForegroundFlows--;
     }
   }
 
@@ -322,6 +412,7 @@ final class StoreBillingRepository
       );
     }
 
+    _activeForegroundFlows++;
     try {
       final available = await _storeClient.isAvailable().timeout(_requestTimeout);
       if (!available) {
@@ -443,6 +534,8 @@ final class StoreBillingRepository
       return const BillingOperationResult(
         status: BillingOutcomeStatus.unavailable,
       );
+    } finally {
+      _activeForegroundFlows--;
     }
   }
 
@@ -477,16 +570,18 @@ final class StoreBillingRepository
     final validUntilUtc = rawExpiry is num
         ? DateTime.fromMillisecondsSinceEpoch(rawExpiry.toInt(), isUtc: true)
         : null;
+    final now = _clockUtc();
     final isPro =
         rawPlan == 'pro' &&
         validUntilUtc != null &&
-        validUntilUtc.isAfter(_clockUtc());
+        validUntilUtc.isAfter(now);
     final plan = isPro ? PlanTier.pro : PlanTier.free;
 
     _offlineSnapshot = OfflineEntitlementSnapshot(
       uid: uid,
       plan: plan,
       validUntilUtc: isPro ? validUntilUtc : null,
+      verifiedAtUtc: now,
     );
 
     if (isPro) {

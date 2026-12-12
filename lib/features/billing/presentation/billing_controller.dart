@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../data/billing_repository.dart';
@@ -7,7 +9,17 @@ final class BillingController extends ChangeNotifier {
   BillingController(
     this._repository, {
     this.onAccountVerifiedRefresh,
-  });
+  }) {
+    if (_repository case final BillingPendingMonitor monitor) {
+      monitor.startMonitoring(
+        onVerifiedEntitlement: () {
+          if (!_disposed && onAccountVerifiedRefresh != null) {
+            unawaited(onAccountVerifiedRefresh!());
+          }
+        },
+      );
+    }
+  }
 
   final BillingRepository _repository;
   final Future<void> Function()? onAccountVerifiedRefresh;
@@ -109,6 +121,9 @@ final class BillingController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _generation++;
+    if (_repository case final BillingPendingMonitor monitor) {
+      unawaited(monitor.disposeMonitor());
+    }
     super.dispose();
   }
 }

@@ -14,6 +14,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../capture/domain/capture_media.dart';
 import '../../capture/presentation/production_capture_controller.dart';
 import '../../journeys/presentation/journey_controller.dart';
+import '../../journeys/presentation/journey_sheet.dart';
 import '../../progress/domain/unit_converter.dart';
 import '../../settings/domain/app_preferences.dart';
 import '../../settings/presentation/preferences_controller.dart';
@@ -28,6 +29,7 @@ class ReportsTabView extends StatefulWidget {
     required this.reports,
     required this.preferences,
     required this.isPro,
+    this.onSyncAll,
     super.key,
   });
 
@@ -36,6 +38,7 @@ class ReportsTabView extends StatefulWidget {
   final ReportsController reports;
   final PreferencesController preferences;
   final bool isPro;
+  final VoidCallback? onSyncAll;
 
   @override
   State<ReportsTabView> createState() => _ReportsTabViewState();
@@ -379,6 +382,19 @@ class _ReportsTabViewState extends State<ReportsTabView> {
                 kind: SnaparaStateKind.empty,
                 title: s.startFirstJourneyTitle,
                 message: s.startFirstJourneyBody,
+                action: SnaparaAction(
+                  label: s.journeyStartAction,
+                  icon: Icons.add_rounded,
+                  onPressed: () async {
+                    await showJourneyEditorSheet(
+                      context,
+                      controller: widget.journeys,
+                      isPro: widget.isPro,
+                      preferences: widget.preferences,
+                    );
+                    widget.onSyncAll?.call();
+                  },
+                ),
               ),
             ],
           );

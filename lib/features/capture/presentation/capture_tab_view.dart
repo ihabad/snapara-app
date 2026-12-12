@@ -8,6 +8,8 @@ import '../../../core/widgets/snapara_media.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../authentication/presentation/auth_pages.dart';
 import '../../journeys/presentation/journey_controller.dart';
+import '../../journeys/presentation/journey_sheet.dart';
+import '../../settings/presentation/preferences_controller.dart';
 import '../../workspace/presentation/localized_domain_labels.dart';
 import '../domain/capture_media.dart';
 import '../presentation/production_capture_controller.dart';
@@ -17,11 +19,17 @@ class CaptureTabView extends StatefulWidget {
   const CaptureTabView({
     required this.journeys,
     required this.capture,
+    this.isPro = false,
+    this.preferences,
+    this.onSyncAll,
     super.key,
   });
 
   final JourneyController journeys;
   final ProductionCaptureController capture;
+  final bool isPro;
+  final PreferencesController? preferences;
+  final VoidCallback? onSyncAll;
 
   @override
   State<CaptureTabView> createState() => _CaptureTabViewState();
@@ -51,6 +59,19 @@ class _CaptureTabViewState extends State<CaptureTabView> {
                 kind: SnaparaStateKind.empty,
                 title: s.startFirstJourneyTitle,
                 message: s.startFirstJourneyBody,
+                action: SnaparaAction(
+                  label: s.journeyStartAction,
+                  icon: Icons.add_rounded,
+                  onPressed: () async {
+                    await showJourneyEditorSheet(
+                      context,
+                      controller: widget.journeys,
+                      isPro: widget.isPro,
+                      preferences: widget.preferences,
+                    );
+                    widget.onSyncAll?.call();
+                  },
+                ),
               ),
             ],
           );

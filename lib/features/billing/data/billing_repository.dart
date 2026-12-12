@@ -13,20 +13,41 @@ final class OfflineEntitlementSnapshot {
     required this.uid,
     required this.plan,
     this.validUntilUtc,
+    this.verifiedAtUtc,
   });
+
+  static const Duration defaultMaxOfflineGrace = Duration(days: 7);
 
   final String uid;
   final PlanTier plan;
   final DateTime? validUntilUtc;
+  final DateTime? verifiedAtUtc;
 
   bool isEntitledFor({
     required String activeUid,
     required DateTime nowUtc,
-  }) =>
-      uid == activeUid &&
-      plan == PlanTier.pro &&
-      validUntilUtc != null &&
-      validUntilUtc!.isAfter(nowUtc);
+    Duration maxOfflineGrace = defaultMaxOfflineGrace,
+  }) {
+    if (uid != activeUid || plan != PlanTier.pro || validUntilUtc == null) {
+      return false;
+    }
+    if (!validUntilUtc!.isAfter(nowUtc)) {
+      return false;
+    }
+    final verified = verifiedAtUtc;
+    if (verified != null) {
+      // Fail closed on device clock rollback or offline grace older than 7 days.
+      if (nowUtc.isBefore(verified)) return false;
+      if (nowUtc.difference(verified) > maxOfflineGrace) return false;
+    }
+    return true;
+  }
+}
+
+abstract interface class BillingPendingMonitor {
+  void startMonitoring({void Function()? onVerifiedEntitlement});
+
+  Future<void> disposeMonitor();
 }
 
 abstract interface class BillingCatalogLookup {
