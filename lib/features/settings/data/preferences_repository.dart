@@ -23,10 +23,32 @@ abstract interface class BackupAndPrivacyPreferencesStore
   });
 }
 
+abstract interface class NotificationPreferencesStore
+    implements PreferencesRepository {
+  Future<void> saveDailyCheckInReminder({
+    required bool enabled,
+    required int hour,
+    required int minute,
+  });
+
+  Future<void> saveNotificationSettings({
+    required bool dailyCheckInEnabled,
+    required int dailyCheckInHour,
+    required int dailyCheckInMinute,
+    required bool backupReminderEnabled,
+    required bool weeklyProgressEnabled,
+    required bool milestoneAlertsEnabled,
+    required bool securityNotificationsEnabled,
+  });
+}
+
 /// Device-local persistent adapter via `app.snapara/preferences`.
 /// Keeps non-sensitive theme, language, and display unit settings on-device.
 final class AndroidPreferencesRepository
-    implements PreferencesRepository, BackupAndPrivacyPreferencesStore {
+    implements
+        PreferencesRepository,
+        BackupAndPrivacyPreferencesStore,
+        NotificationPreferencesStore {
   AndroidPreferencesRepository({MethodChannel? channel})
     : _channel = channel ?? const MethodChannel('app.snapara/preferences');
 
@@ -53,6 +75,15 @@ final class AndroidPreferencesRepository
         ),
         hideIdentityOnExport: raw['hideIdentityOnExport'] as bool? ?? false,
         hideDatesOnExport: raw['hideDatesOnExport'] as bool? ?? false,
+        dailyCheckInEnabled: raw['dailyCheckInEnabled'] as bool? ?? true,
+        dailyCheckInHour: ((raw['dailyCheckInHour'] as num?)?.toInt() ?? 8)
+            .clamp(0, 23),
+        dailyCheckInMinute: ((raw['dailyCheckInMinute'] as num?)?.toInt() ?? 0)
+            .clamp(0, 59),
+        weeklyProgressEnabled: raw['weeklyProgressEnabled'] as bool? ?? true,
+        milestoneAlertsEnabled: raw['milestoneAlertsEnabled'] as bool? ?? true,
+        securityNotificationsEnabled:
+            raw['securityNotificationsEnabled'] as bool? ?? true,
       );
     } on MissingPluginException {
       return const AppPreferences();
@@ -102,6 +133,36 @@ final class AndroidPreferencesRepository
     'hideDatesOnExport': hideDatesOnExport,
   });
 
+  @override
+  Future<void> saveDailyCheckInReminder({
+    required bool enabled,
+    required int hour,
+    required int minute,
+  }) => _invokeIgnoreMissing('saveDailyCheckInReminder', {
+    'enabled': enabled,
+    'hour': hour.clamp(0, 23),
+    'minute': minute.clamp(0, 59),
+  });
+
+  @override
+  Future<void> saveNotificationSettings({
+    required bool dailyCheckInEnabled,
+    required int dailyCheckInHour,
+    required int dailyCheckInMinute,
+    required bool backupReminderEnabled,
+    required bool weeklyProgressEnabled,
+    required bool milestoneAlertsEnabled,
+    required bool securityNotificationsEnabled,
+  }) => _invokeIgnoreMissing('saveNotificationSettings', {
+    'dailyCheckInEnabled': dailyCheckInEnabled,
+    'dailyCheckInHour': dailyCheckInHour.clamp(0, 23),
+    'dailyCheckInMinute': dailyCheckInMinute.clamp(0, 59),
+    'backupReminderEnabled': backupReminderEnabled,
+    'weeklyProgressEnabled': weeklyProgressEnabled,
+    'milestoneAlertsEnabled': milestoneAlertsEnabled,
+    'securityNotificationsEnabled': securityNotificationsEnabled,
+  });
+
   Future<void> _invokeIgnoreMissing(
     String method,
     Map<String, Object?> arguments,
@@ -138,7 +199,10 @@ final class AndroidPreferencesRepository
 
 /// In-memory adapter for unit/widget tests that do not supply a mock channel.
 final class LocalMemoryPreferencesRepository
-    implements PreferencesRepository, BackupAndPrivacyPreferencesStore {
+    implements
+        PreferencesRepository,
+        BackupAndPrivacyPreferencesStore,
+        NotificationPreferencesStore {
   AppPreferences _current = const AppPreferences();
 
   @override
@@ -192,6 +256,40 @@ final class LocalMemoryPreferencesRepository
       facePrivacyMode: facePrivacyMode,
       hideIdentityOnExport: hideIdentityOnExport,
       hideDatesOnExport: hideDatesOnExport,
+    );
+  }
+
+  @override
+  Future<void> saveDailyCheckInReminder({
+    required bool enabled,
+    required int hour,
+    required int minute,
+  }) async {
+    _current = _current.copyWith(
+      dailyCheckInEnabled: enabled,
+      dailyCheckInHour: hour.clamp(0, 23),
+      dailyCheckInMinute: minute.clamp(0, 59),
+    );
+  }
+
+  @override
+  Future<void> saveNotificationSettings({
+    required bool dailyCheckInEnabled,
+    required int dailyCheckInHour,
+    required int dailyCheckInMinute,
+    required bool backupReminderEnabled,
+    required bool weeklyProgressEnabled,
+    required bool milestoneAlertsEnabled,
+    required bool securityNotificationsEnabled,
+  }) async {
+    _current = _current.copyWith(
+      dailyCheckInEnabled: dailyCheckInEnabled,
+      dailyCheckInHour: dailyCheckInHour.clamp(0, 23),
+      dailyCheckInMinute: dailyCheckInMinute.clamp(0, 59),
+      backupReminderEnabled: backupReminderEnabled,
+      weeklyProgressEnabled: weeklyProgressEnabled,
+      milestoneAlertsEnabled: milestoneAlertsEnabled,
+      securityNotificationsEnabled: securityNotificationsEnabled,
     );
   }
 }

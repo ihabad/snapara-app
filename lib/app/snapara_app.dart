@@ -7,6 +7,8 @@ import '../features/authentication/data/authentication_repository.dart';
 import '../features/authentication/domain/account_boundary.dart';
 import '../features/authentication/presentation/account_boundary_controller.dart';
 import '../features/authentication/presentation/authentication_controller.dart';
+import '../features/billing/data/billing_repository.dart';
+import '../features/billing/presentation/billing_controller.dart';
 import '../features/capture/data/vault_capture_repository.dart';
 import '../features/capture/domain/capture_media.dart';
 import '../features/capture/presentation/production_capture_controller.dart';
@@ -36,6 +38,7 @@ class MyApp extends StatefulWidget {
   const MyApp({
     required this.authentication,
     this.accountBoundary = const PendingRemoteAccountBoundaryRepository(),
+    this.billing = const PendingBillingRepository(),
     this.preferences,
     this.workspace,
     this.vaultGateway,
@@ -50,6 +53,7 @@ class MyApp extends StatefulWidget {
 
   final AuthenticationRepository authentication;
   final AccountBoundaryRepository accountBoundary;
+  final BillingRepository billing;
   final PreferencesRepository? preferences;
   final WorkspaceRepository? workspace;
   final PrivateVaultGateway? vaultGateway;
@@ -69,6 +73,7 @@ class _MyAppState extends State<MyApp> {
   late final _accountBoundary = AccountBoundaryController(
     widget.accountBoundary,
   );
+  late final _billing = BillingController(widget.billing);
   late final _preferences = PreferencesController(
     widget.preferences ?? AndroidPreferencesRepository(),
   );
@@ -140,6 +145,7 @@ class _MyAppState extends State<MyApp> {
   late final _router = createAppRouter(
     authentication: _authentication,
     accountBoundary: _accountBoundary,
+    billing: _billing,
     preferences: _preferences,
     workspace: _workspace,
     journeys: _journeys,
@@ -358,6 +364,7 @@ class _MyAppState extends State<MyApp> {
     _workspace.dispose();
     _vaultSession?.dispose();
     _preferences.dispose();
+    _billing.dispose();
     _accountBoundary.dispose();
     _authentication.dispose();
     super.dispose();

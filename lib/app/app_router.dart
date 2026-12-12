@@ -9,6 +9,8 @@ import '../features/authentication/presentation/account_boundary_controller.dart
 import '../features/authentication/presentation/auth_pages.dart';
 import '../features/authentication/presentation/authentication_controller.dart';
 import '../features/authentication/presentation/local_authentication_page.dart';
+import '../features/billing/presentation/billing_controller.dart';
+import '../features/billing/presentation/plan_billing_page.dart';
 import '../features/capture/domain/capture_media.dart';
 import '../features/capture/presentation/production_archive_page.dart';
 import '../features/capture/presentation/production_camera_page.dart';
@@ -23,9 +25,11 @@ import '../features/reports/presentation/reports_controller.dart';
 import '../features/reports/presentation/storage_backup_page.dart';
 import '../features/reports/presentation/studio_movie_page.dart';
 import '../features/reports/presentation/vault_backup_controller.dart';
+import '../features/settings/presentation/notifications_page.dart';
 import '../features/settings/presentation/preferences_controller.dart';
 import '../features/timeline/presentation/today_controller.dart';
 import '../features/workspace/domain/workspace_section.dart';
+import '../features/workspace/presentation/about_support_page.dart';
 import '../features/workspace/presentation/profile_page.dart';
 import '../features/workspace/presentation/workspace_controller.dart';
 import '../features/workspace/presentation/workspace_shell_page.dart';
@@ -34,6 +38,7 @@ import '../l10n/generated/app_localizations.dart';
 GoRouter createAppRouter({
   required AuthenticationController authentication,
   required AccountBoundaryController accountBoundary,
+  BillingController? billing,
   required PreferencesController preferences,
   required WorkspaceController workspace,
   JourneyController? journeys,
@@ -153,6 +158,8 @@ GoRouter createAppRouter({
             workspace: workspace,
             preferences: preferences,
             accountBoundary: accountBoundary,
+            auth: authentication,
+            backup: backup,
             journeys: journeys,
             today: today,
             lifestyle: lifestyle,
@@ -174,9 +181,13 @@ GoRouter createAppRouter({
           final rawTimer = int.tryParse(
             state.uri.queryParameters['timer'] ?? '',
           );
-          final initialTimer = const [0, 3, 10].contains(rawTimer)
+          final initialTimer = const [0, 3, 5, 10].contains(rawTimer)
               ? rawTimer!
               : 0;
+          final facingParam = state.uri.queryParameters['facing'];
+          final initialFacing = facingParam == CameraFacing.front.name
+              ? CameraFacing.front
+              : CameraFacing.rear;
           return _guardedCaptureRoute(
             context,
             workspace: workspace,
@@ -191,6 +202,7 @@ GoRouter createAppRouter({
                     journeyId: journey.id,
                     initialPose: initialPose,
                     initialTimer: initialTimer,
+                    initialFacing: initialFacing,
                     onPhotoSaved: onSyncDomainData ?? () {},
                   ),
           );
@@ -265,11 +277,20 @@ GoRouter createAppRouter({
         builder: (context, state) => ProfilePage(
           auth: authentication,
           accountBoundary: accountBoundary,
+          billing: billing,
           preferences: preferences,
           backup: backup,
           onVaultDataChanged: onVaultErased ?? onSyncDomainData,
         ),
       ),
+      if (billing != null)
+        GoRoute(
+          path: '/profile/plan-billing',
+          builder: (context, state) => PlanBillingPage(
+            accountBoundary: accountBoundary,
+            billing: billing,
+          ),
+        ),
       GoRoute(
         path: '/profile/storage-backup',
         builder: (context, state) => ListenableBuilder(
@@ -281,6 +302,8 @@ GoRouter createAppRouter({
               return WorkspaceShellPage(
                 currentTab: SnaparaTab.today,
                 workspace: workspace,
+                auth: authentication,
+                backup: backup,
                 onVerifyOnline: onVerifyOnline,
               );
             }
@@ -296,7 +319,18 @@ GoRouter createAppRouter({
       ),
       GoRoute(
         path: '/profile/privacy',
-        builder: (context, state) => const PrivacyTransparencyPage(),
+        builder: (context, state) => PrivacyTransparencyPage(
+          backup: backup,
+          onVaultDataChanged: onVaultErased ?? onSyncDomainData,
+        ),
+      ),
+      GoRoute(
+        path: '/profile/notifications',
+        builder: (context, state) => NotificationsPage(preferences: preferences),
+      ),
+      GoRoute(
+        path: '/profile/about',
+        builder: (context, state) => const AboutSupportPage(),
       ),
     ],
   );

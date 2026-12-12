@@ -10,6 +10,7 @@ import '../../../core/widgets/snapara_interactions.dart';
 import '../../../core/widgets/snapara_media.dart';
 import '../../../core/widgets/snapara_scaffold.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../authentication/presentation/auth_pages.dart';
 import '../../workspace/presentation/localized_domain_labels.dart';
 import '../domain/alignment.dart';
 import '../domain/capture_media.dart';
@@ -404,6 +405,7 @@ class ProductionCameraPage extends StatefulWidget {
     required this.onPhotoSaved,
     this.initialPose = CapturePose.front,
     this.initialTimer = 0,
+    this.initialFacing = CameraFacing.rear,
     super.key,
   });
 
@@ -413,6 +415,7 @@ class ProductionCameraPage extends StatefulWidget {
   final VoidCallback onPhotoSaved;
   final CapturePose initialPose;
   final int initialTimer;
+  final CameraFacing initialFacing;
 
   @override
   State<ProductionCameraPage> createState() => _ProductionCameraPageState();
@@ -446,6 +449,10 @@ class _ProductionCameraPageState extends State<ProductionCameraPage>
   Future<void> _initSession() async {
     await _session.initialize();
     _session.choosePose(widget.initialPose);
+    if (_session.facing != widget.initialFacing &&
+        _session.stage == CaptureStage.preview) {
+      await _session.flip();
+    }
   }
 
   @override
@@ -845,13 +852,16 @@ class _ProductionCameraPageState extends State<ProductionCameraPage>
                     },
               style: IconButton.styleFrom(
                 fixedSize: const Size.square(68),
-                side: BorderSide(color: context.palette.onSurface, width: 2.5),
+                backgroundColor: context.palette.primary,
+                side: BorderSide(color: context.palette.primary, width: 2.5),
                 shape: const CircleBorder(),
               ),
-              icon: Icon(
-                Icons.circle,
-                color: context.palette.primary,
-                size: 50,
+              icon: ColorFiltered(
+                colorFilter: ColorFilter.mode(
+                  context.palette.onPrimary,
+                  BlendMode.srcIn,
+                ),
+                child: const SnaparaBrandMark(size: 30),
               ),
             ),
             Row(

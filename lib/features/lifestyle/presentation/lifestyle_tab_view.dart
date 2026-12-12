@@ -5,6 +5,7 @@ import '../../../core/theme/snapara_tokens.dart';
 import '../../../core/widgets/snapara_components.dart';
 import '../../../core/widgets/snapara_media.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../capture/presentation/production_camera_page.dart';
 import '../../journeys/presentation/journey_controller.dart';
 import '../../timeline/presentation/today_controller.dart';
 import '../../workspace/presentation/localized_domain_labels.dart';
@@ -72,24 +73,49 @@ class LifestyleTabView extends StatelessWidget {
           0,
           (sum, e) => sum + (e.calories ?? 0),
         );
+        final totalProteinG =
+            data.nutrition.fold<int>(
+              0,
+              (sum, e) => sum + (e.proteinTenthsG ?? 0),
+            ) ~/
+            10;
         final totalSleepMin = data.sleep.fold<int>(
           0,
           (sum, e) => sum + e.durationMinutes,
         );
+        final avgSleepScore = data.sleep.isEmpty
+            ? 0.0
+            : data.sleep.fold<int>(0, (sum, e) => sum + e.quality) /
+                  data.sleep.length;
         final totalActivityMin = data.activities.fold<int>(
           0,
           (sum, e) => sum + e.durationMinutes,
         );
+        final totalActivityKcal = data.activities.fold<int>(
+          0,
+          (sum, e) => sum + (e.calories ?? 0),
+        );
         final completedHabits = data.habits
             .where((h) => h.completedToday >= h.targetPerDay)
             .length;
+        final streakDays =
+            sleepWeek.where((point) => point.totalMinutes > 0).length;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              DateFormat.MMMMEEEEd(locale).format(day),
-              style: context.metadata,
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: SnaparaSpace.sm,
+              runSpacing: SnaparaSpace.xs,
+              children: [
+                Text(
+                  DateFormat.MMMMEEEEd(locale).format(day),
+                  style: context.metadata,
+                ),
+                const CaptureEncryptedPill(),
+              ],
             ),
             const SizedBox(height: SnaparaSpace.md),
             SelectableWeekStrip(
@@ -111,6 +137,11 @@ class LifestyleTabView extends StatelessWidget {
                   : (totalKcal > 0
                         ? s.lifestyleCaloriesTotal(totalKcal)
                         : '${data.nutrition.length}'),
+              detailLine: [
+                if (totalProteinG > 0)
+                  s.lifestyleProteinGrams(totalProteinG.toString()),
+                if (streakDays > 0) s.lifestyleStreakDays(streakDays),
+              ].join(' · '),
               completed: data.nutrition.isNotEmpty,
               actionLabel: s.showcaseQuickLog,
               onAdd: () async {
@@ -160,6 +191,9 @@ class LifestyleTabView extends StatelessWidget {
                       totalSleepMin ~/ 60,
                       totalSleepMin % 60,
                     ),
+              detailLine: data.sleep.isEmpty
+                  ? null
+                  : s.lifestyleQualitySummary(avgSleepScore.toStringAsFixed(1)),
               completed: data.sleep.isNotEmpty,
               actionLabel: s.showcaseQuickLog,
               onAdd: () async {
@@ -226,6 +260,9 @@ class LifestyleTabView extends StatelessWidget {
               summary: data.activities.isEmpty
                   ? null
                   : s.showcaseActivityDuration(totalActivityMin),
+              detailLine: totalActivityKcal > 0
+                  ? s.lifestyleCaloriesTotal(totalActivityKcal)
+                  : null,
               completed: data.activities.isNotEmpty,
               actionLabel: s.showcaseQuickLog,
               onAdd: () async {
@@ -273,6 +310,12 @@ class LifestyleTabView extends StatelessWidget {
               summary: data.habits.isEmpty
                   ? null
                   : '$completedHabits / ${data.habits.length}',
+              detailLine: data.habits.isEmpty
+                  ? null
+                  : s.lifestyleHabitsCompleted(
+                      completedHabits,
+                      data.habits.length,
+                    ),
               completed:
                   data.habits.isNotEmpty &&
                   completedHabits == data.habits.length,
@@ -335,12 +378,14 @@ class _LifestyleCategoryCard extends StatelessWidget {
     required this.emptyHint,
     required this.rows,
     this.summary,
+    this.detailLine,
     this.footer,
   });
 
   final IconData icon;
   final String title;
   final String? summary;
+  final String? detailLine;
   final bool completed;
   final String actionLabel;
   final VoidCallback onAdd;
@@ -373,6 +418,15 @@ class _LifestyleCategoryCard extends StatelessWidget {
                   style: context.metadata.copyWith(color: context.accentInk),
                 ),
               ],
+              if (detailLine != null && detailLine!.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  detailLine!,
+                  style: context.metadata.copyWith(
+                    color: context.palette.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -394,11 +448,48 @@ class _LifestyleCategoryCard extends StatelessWidget {
           children: [
             ResponsiveSectionHeader(
               title: headerTitle,
-              action: SnaparaAction(
-                label: actionLabel,
-                icon: Icons.add_rounded,
-                kind: SnaparaActionStyle.plain,
-                onPressed: onAdd,
+              action: Material(
+                color: context.palette.primary,
+                borderRadius: BorderRadius.circular(999),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: onAdd,
+                  splashFactory: NoSplash.splashFactory,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: SnaparaSpace.minTarget,
+                      minWidth: SnaparaSpace.minTarget,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: SnaparaSpace.md,
+                        vertical: SnaparaSpace.xs,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.add_rounded,
+                            size: 16,
+                            color: context.palette.onPrimary,
+                            applyTextScaling: false,
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              actionLabel,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.metadata.copyWith(
+                                color: context.palette.onPrimary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: SnaparaSpace.sm),

@@ -137,9 +137,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Private vault locked'), findsOneWidget);
+    expect(find.text('Unlock Vault'), findsOneWidget);
     workspace.shouldThrowLocked = false;
-    await tester.tap(find.text('Unlock private vault'));
+    await tester.tap(find.text('Biometric Unlock'));
     await tester.pumpAndSettle();
     expect(find.text('No active journey yet'), findsOneWidget);
   });

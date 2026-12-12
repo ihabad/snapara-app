@@ -101,7 +101,7 @@ final class CaptureSession extends ChangeNotifier {
   }
 
   void setTimer(int value) {
-    if (!const [0, 5, 10].contains(value)) return;
+    if (!const [0, 3, 5, 10].contains(value)) return;
     timer = value;
     notifyListeners();
   }

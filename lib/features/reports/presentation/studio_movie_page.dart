@@ -10,10 +10,14 @@ import '../../../core/widgets/snapara_interactions.dart';
 import '../../../core/widgets/snapara_media.dart';
 import '../../../core/widgets/snapara_scaffold.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../authentication/presentation/auth_pages.dart';
 import '../../capture/presentation/production_capture_controller.dart';
 import '../../progress/domain/unit_converter.dart';
+import '../../settings/domain/app_preferences.dart';
 import '../../settings/presentation/preferences_controller.dart';
+import '../../workspace/domain/workspace_section.dart';
 import '../../workspace/presentation/localized_domain_labels.dart';
+import '../../workspace/presentation/snapara_tab_dock.dart';
 import '../domain/studio_models.dart';
 import 'reports_controller.dart';
 
@@ -104,7 +108,7 @@ class _ProductionStudioMoviePageState extends State<ProductionStudioMoviePage> {
     final artifact = await widget.reports.exportAutoMovie(
       isPro: widget.isPro,
       frameSpecs: frameSpecs,
-      frameDurationMs: included.first.durationMs,
+      frameDurationMs: config.resolvedFrameDurationMs,
     );
     if (artifact == null || !mounted) return;
     await showSnaparaSheet<void>(
@@ -156,12 +160,17 @@ class _ProductionStudioMoviePageState extends State<ProductionStudioMoviePage> {
     final locale = Localizations.localeOf(context).toLanguageTag();
 
     return ListenableBuilder(
-      listenable: Listenable.merge([widget.reports, widget.capture]),
+      listenable: Listenable.merge([
+        widget.reports,
+        widget.capture,
+        widget.preferences,
+      ]),
       builder: (context, _) {
         final summary = widget.reports.summary;
         final config = widget.reports.movieConfig;
         if (summary == null || config == null) {
           return SnaparaScaffold(
+            dock: const SnaparaTabDock(selectedTab: SnaparaTab.reports),
             content: SnaparaState(
               kind: SnaparaStateKind.empty,
               title: s.studioNeedTwoPhotosTitle,
@@ -186,29 +195,92 @@ class _ProductionStudioMoviePageState extends State<ProductionStudioMoviePage> {
         };
 
         return SnaparaScaffold(
+          dock: const SnaparaTabDock(selectedTab: SnaparaTab.reports),
           content: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SnaparaTopBar(
-                leading: BackButton(
-                  onPressed: () {
-                    if (context.canPop()) context.pop();
-                  },
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: SnaparaSpace.minTarget,
                 ),
-                trailing: widget.reports.exporting
-                    ? SnaparaIconButton(
-                        label: s.cancelAction,
-                        icon: Icons.stop_rounded,
-                        onPressed: widget.reports.cancelRender,
-                      )
-                    : null,
+                child: Row(
+                  children: [
+                    BackButton(
+                      onPressed: () {
+                        if (context.canPop()) {
+                          context.pop();
+                        } else {
+                          context.go(SnaparaTab.reports.path);
+                        }
+                      },
+                    ),
+                    const SnaparaBrandMark(size: 18),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: SnaparaSpace.md,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: context.accentInk.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: context.accentInk.withValues(alpha: 0.45),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.lock_rounded,
+                              size: 14,
+                              color: context.accentInk,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                s.captureEncryptedBadge,
+                                overflow: TextOverflow.ellipsis,
+                                style: context.metadata.copyWith(
+                                  color: context.accentInk,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: SnaparaSpace.xs),
+                    widget.reports.exporting
+                        ? SnaparaIconButton(
+                            label: s.cancelAction,
+                            icon: Icons.stop_rounded,
+                            onPressed: widget.reports.cancelRender,
+                          )
+                        : Semantics(
+                            button: true,
+                            label: s.showcaseProfile,
+                            child: IconButton(
+                              onPressed: () => context.push('/profile'),
+                              icon: const Icon(Icons.person_outline_rounded),
+                              tooltip: s.showcaseProfile,
+                            ),
+                          ),
+                  ],
+                ),
               ),
+              const SizedBox(height: SnaparaSpace.sm),
               SnaparaHeading(
                 config.lifeMovieMode ? s.showcaseLifeMovie : s.showcaseAutoMovie,
                 page: true,
               ),
+              const SizedBox(height: SnaparaSpace.xs),
+              Text(s.studioDescriptionSubtitle, style: context.secondaryText),
               const SizedBox(height: SnaparaSpace.md),
-              if (previewFrame != null)
+              if (previewFrame != null) ...[
                 Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxHeight: 340),
@@ -264,6 +336,13 @@ class _ProductionStudioMoviePageState extends State<ProductionStudioMoviePage> {
                     ),
                   ),
                 ),
+                const SizedBox(height: SnaparaSpace.xs),
+                Text(
+                  s.studioPreviewLabel,
+                  textAlign: TextAlign.center,
+                  style: context.metadata,
+                ),
+              ],
               const SizedBox(height: SnaparaSpace.md),
               Wrap(
                 spacing: SnaparaSpace.sm,
@@ -278,7 +357,7 @@ class _ProductionStudioMoviePageState extends State<ProductionStudioMoviePage> {
                     onPressed: () => _togglePreview(included.length),
                   ),
                   SnaparaAction(
-                    label: s.studioExportVideo,
+                    label: s.studioRenderMp4Action,
                     icon: Icons.movie_creation_outlined,
                     onPressed: included.length < 2 || widget.reports.exporting
                         ? null
@@ -286,37 +365,39 @@ class _ProductionStudioMoviePageState extends State<ProductionStudioMoviePage> {
                   ),
                 ],
               ),
-              const SizedBox(height: SnaparaSpace.md),
+              const SizedBox(height: SnaparaSpace.sm),
               Text(
                 '${included.length} · ~${(config.estimatedDurationMs / 1000).toStringAsFixed(1)}s · '
                 '~${(config.estimatedBytes / (1024 * 1024)).toStringAsFixed(1)} MB',
                 style: context.metadata,
               ),
+              const SizedBox(height: SnaparaSpace.xs),
+              Text(s.studioRendersLocallyFooter, style: context.metadata),
               const SizedBox(height: SnaparaSpace.lg),
+              Text(s.studioStyleTitle, style: context.sectionTitle),
+              const SizedBox(height: SnaparaSpace.xs),
               SnaparaSegments<StudioStyle>(
                 choices: {
                   StudioStyle.cinematic: s.studioStyleCinematic,
-                  StudioStyle.social: s.studioStyleSocial,
+                  StudioStyle.social: s.reportsStyleRevealChip,
                   StudioStyle.minimal: s.studioStyleMinimal,
                 },
                 value: config.style,
-                onChanged: (next) => widget.reports.updateMovieConfig(
-                  AutoMovieConfig(
-                    title: config.title,
-                    style: next,
-                    aspectRatio: config.aspectRatio,
-                    lifeMovieMode: config.lifeMovieMode,
-                    includeIntroCard: config.includeIntroCard,
-                    includeClosingComparison: config.includeClosingComparison,
-                    includeDayCounters: config.includeDayCounters,
-                    includeDates: config.includeDates,
-                    includeWeightOverlay: config.includeWeightOverlay,
-                    includeLifestyleHighlights:
-                        config.includeLifestyleHighlights,
-                    safeZoneOverlay: config.safeZoneOverlay,
-                    frames: config.frames,
-                  ),
-                ),
+                onChanged: (next) =>
+                    widget.reports.updateMovieConfig(config.copyWith(style: next)),
+              ),
+              const SizedBox(height: SnaparaSpace.md),
+              Text(s.studioDurationTitle, style: context.sectionTitle),
+              const SizedBox(height: SnaparaSpace.xs),
+              SnaparaSegments<int?>(
+                choices: const {15: '15s', 30: '30s', 60: '60s'},
+                value: config.targetDurationSeconds,
+                onChanged: (next) {
+                  if (next == null) return;
+                  widget.reports.updateMovieConfig(
+                    config.copyWith(targetDurationSeconds: next),
+                  );
+                },
               ),
               const SizedBox(height: SnaparaSpace.md),
               SnaparaSegments<StudioAspectRatio>(
@@ -327,42 +408,80 @@ class _ProductionStudioMoviePageState extends State<ProductionStudioMoviePage> {
                 },
                 value: config.aspectRatio,
                 onChanged: (next) => widget.reports.updateMovieConfig(
-                  AutoMovieConfig(
-                    title: config.title,
-                    style: config.style,
-                    aspectRatio: next,
-                    lifeMovieMode: config.lifeMovieMode,
-                    includeIntroCard: config.includeIntroCard,
-                    includeClosingComparison: config.includeClosingComparison,
-                    includeDayCounters: config.includeDayCounters,
-                    includeDates: config.includeDates,
-                    includeWeightOverlay: config.includeWeightOverlay,
-                    includeLifestyleHighlights:
-                        config.includeLifestyleHighlights,
-                    safeZoneOverlay: config.safeZoneOverlay,
-                    frames: config.frames,
-                  ),
+                  config.copyWith(aspectRatio: next),
                 ),
+              ),
+              const SizedBox(height: SnaparaSpace.md),
+              SnaparaSurface(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: SnaparaSpace.lg,
+                  vertical: SnaparaSpace.xs,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SnaparaSwitchRow(
+                      label: s.studioIncludeTitleCard,
+                      value: config.includeIntroCard,
+                      onChanged: (v) => widget.reports.updateMovieConfig(
+                        config.copyWith(includeIntroCard: v),
+                      ),
+                    ),
+                    const SnaparaDivider(),
+                    SnaparaSwitchRow(
+                      label: s.studioTransitionAudio,
+                      value: config.transitionAudio,
+                      onChanged: (v) => widget.reports.updateMovieConfig(
+                        config.copyWith(transitionAudio: v),
+                      ),
+                    ),
+                    if (config.transitionAudio) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: SnaparaSpace.sm),
+                        child: Text(
+                          s.studioAudioSilentNote,
+                          style: context.metadata,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: SnaparaSpace.md),
+              Text(s.studioFaceMaskTitle, style: context.sectionTitle),
+              const SizedBox(height: 2),
+              Text(s.studioFaceMaskSubtitle, style: context.metadata),
+              const SizedBox(height: SnaparaSpace.xs),
+              SnaparaSegments<FacePrivacyMode>(
+                choices: {
+                  FacePrivacyMode.none: s.reportsFaceMaskShortNone,
+                  FacePrivacyMode.blur: s.reportsFaceMaskShortBlur,
+                  FacePrivacyMode.pixelate: s.reportsFaceMaskShortPixelate,
+                  FacePrivacyMode.mask: s.reportsFaceMaskShortMask,
+                },
+                value: widget.reports.privacy.facePrivacyMode,
+                onChanged: (mode) {
+                  final nextPrivacy = widget.reports.privacy.copyWith(
+                    facePrivacyMode: mode,
+                  );
+                  widget.reports.updatePrivacy(nextPrivacy);
+                  widget.preferences.setExportPrivacyDefaults(
+                    facePrivacyMode: mode,
+                    hideIdentityOnExport:
+                        widget.preferences.hideIdentityOnExport,
+                    hideDatesOnExport: widget.preferences.hideDatesOnExport,
+                  );
+                },
               ),
               const SizedBox(height: SnaparaSpace.md),
               SnaparaSwitchRow(
                 label: s.studioLifeMovieMode,
                 value: config.lifeMovieMode,
                 onChanged: (v) => widget.reports.updateMovieConfig(
-                  AutoMovieConfig(
-                    title: config.title,
-                    style: config.style,
-                    aspectRatio: config.aspectRatio,
+                  config.copyWith(
                     lifeMovieMode: v,
-                    includeIntroCard: config.includeIntroCard,
-                    includeClosingComparison: config.includeClosingComparison,
-                    includeDayCounters: config.includeDayCounters,
-                    includeDates: config.includeDates,
-                    includeWeightOverlay: config.includeWeightOverlay,
                     includeLifestyleHighlights:
                         v && summary.totalLifestyleEntries > 0,
-                    safeZoneOverlay: config.safeZoneOverlay,
-                    frames: config.frames,
                   ),
                 ),
               ),
@@ -370,21 +489,10 @@ class _ProductionStudioMoviePageState extends State<ProductionStudioMoviePage> {
                 label: s.studioSafeZonesLabel,
                 value: config.safeZoneOverlay != SafeZoneOverlay.none,
                 onChanged: (v) => widget.reports.updateMovieConfig(
-                  AutoMovieConfig(
-                    title: config.title,
-                    style: config.style,
-                    aspectRatio: config.aspectRatio,
-                    lifeMovieMode: config.lifeMovieMode,
-                    includeIntroCard: config.includeIntroCard,
-                    includeClosingComparison: config.includeClosingComparison,
-                    includeDayCounters: config.includeDayCounters,
-                    includeDates: config.includeDates,
-                    includeWeightOverlay: config.includeWeightOverlay,
-                    includeLifestyleHighlights:
-                        config.includeLifestyleHighlights,
-                    safeZoneOverlay:
-                        v ? SafeZoneOverlay.tiktok : SafeZoneOverlay.none,
-                    frames: config.frames,
+                  config.copyWith(
+                    safeZoneOverlay: v
+                        ? SafeZoneOverlay.tiktok
+                        : SafeZoneOverlay.none,
                   ),
                 ),
               ),
@@ -393,21 +501,7 @@ class _ProductionStudioMoviePageState extends State<ProductionStudioMoviePage> {
                   label: s.includeWeightOverlayLabel,
                   value: config.includeWeightOverlay,
                   onChanged: (v) => widget.reports.updateMovieConfig(
-                    AutoMovieConfig(
-                      title: config.title,
-                      style: config.style,
-                      aspectRatio: config.aspectRatio,
-                      lifeMovieMode: config.lifeMovieMode,
-                      includeIntroCard: config.includeIntroCard,
-                      includeClosingComparison: config.includeClosingComparison,
-                      includeDayCounters: config.includeDayCounters,
-                      includeDates: config.includeDates,
-                      includeWeightOverlay: v,
-                      includeLifestyleHighlights:
-                          config.includeLifestyleHighlights,
-                      safeZoneOverlay: config.safeZoneOverlay,
-                      frames: config.frames,
-                    ),
+                    config.copyWith(includeWeightOverlay: v),
                   ),
                 ),
               const SizedBox(height: SnaparaSpace.lg),

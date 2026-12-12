@@ -41,6 +41,12 @@ internal class PreferencesBridge(context: Context) : MethodChannel.MethodCallHan
                 val facePrivacy = prefs.getString(KEY_FACE_PRIVACY, "none") ?: "none"
                 val hideIdentityOnExport = prefs.getBoolean(KEY_HIDE_IDENTITY_EXPORT, false)
                 val hideDatesOnExport = prefs.getBoolean(KEY_HIDE_DATES_EXPORT, false)
+                val dailyCheckInEnabled = prefs.getBoolean(KEY_DAILY_CHECK_IN_ENABLED, true)
+                val dailyCheckInHour = prefs.getInt(KEY_DAILY_CHECK_IN_HOUR, 8).coerceIn(0, 23)
+                val dailyCheckInMinute = prefs.getInt(KEY_DAILY_CHECK_IN_MINUTE, 0).coerceIn(0, 59)
+                val weeklyProgressEnabled = prefs.getBoolean(KEY_WEEKLY_PROGRESS_ENABLED, true)
+                val milestoneAlertsEnabled = prefs.getBoolean(KEY_MILESTONE_ALERTS_ENABLED, true)
+                val securityNotificationsEnabled = prefs.getBoolean(KEY_SECURITY_NOTIFICATIONS_ENABLED, true)
                 result.success(
                     mapOf(
                         "themeMode" to if (themeMode in allowedThemeModes) themeMode else "system",
@@ -53,6 +59,12 @@ internal class PreferencesBridge(context: Context) : MethodChannel.MethodCallHan
                         "facePrivacyMode" to if (facePrivacy in allowedFacePrivacyModes) facePrivacy else "none",
                         "hideIdentityOnExport" to hideIdentityOnExport,
                         "hideDatesOnExport" to hideDatesOnExport,
+                        "dailyCheckInEnabled" to dailyCheckInEnabled,
+                        "dailyCheckInHour" to dailyCheckInHour,
+                        "dailyCheckInMinute" to dailyCheckInMinute,
+                        "weeklyProgressEnabled" to weeklyProgressEnabled,
+                        "milestoneAlertsEnabled" to milestoneAlertsEnabled,
+                        "securityNotificationsEnabled" to securityNotificationsEnabled,
                     ),
                 )
             }
@@ -134,6 +146,48 @@ internal class PreferencesBridge(context: Context) : MethodChannel.MethodCallHan
                     .apply()
                 result.success(null)
             }
+            "saveDailyCheckInReminder" -> {
+                val enabled = call.argument<Boolean>("enabled")
+                val hour = call.argument<Number>("hour")?.toInt()
+                val minute = call.argument<Number>("minute")?.toInt()
+                if (enabled == null || hour == null || hour !in 0..23 || minute == null || minute !in 0..59) {
+                    result.error("invalidArgs", "Valid daily check-in reminder arguments required.", null)
+                    return
+                }
+                prefs.edit()
+                    .putBoolean(KEY_DAILY_CHECK_IN_ENABLED, enabled)
+                    .putInt(KEY_DAILY_CHECK_IN_HOUR, hour)
+                    .putInt(KEY_DAILY_CHECK_IN_MINUTE, minute)
+                    .apply()
+                result.success(null)
+            }
+            "saveNotificationSettings" -> {
+                val dailyEnabled = call.argument<Boolean>("dailyCheckInEnabled")
+                val dailyHour = call.argument<Number>("dailyCheckInHour")?.toInt()
+                val dailyMinute = call.argument<Number>("dailyCheckInMinute")?.toInt()
+                val backupEnabled = call.argument<Boolean>("backupReminderEnabled")
+                val weeklyEnabled = call.argument<Boolean>("weeklyProgressEnabled")
+                val milestoneEnabled = call.argument<Boolean>("milestoneAlertsEnabled")
+                val securityEnabled = call.argument<Boolean>("securityNotificationsEnabled")
+                if (dailyEnabled == null || dailyHour == null || dailyHour !in 0..23 ||
+                    dailyMinute == null || dailyMinute !in 0..59 ||
+                    backupEnabled == null || weeklyEnabled == null ||
+                    milestoneEnabled == null || securityEnabled == null
+                ) {
+                    result.error("invalidArgs", "Valid notification settings required.", null)
+                    return
+                }
+                prefs.edit()
+                    .putBoolean(KEY_DAILY_CHECK_IN_ENABLED, dailyEnabled)
+                    .putInt(KEY_DAILY_CHECK_IN_HOUR, dailyHour)
+                    .putInt(KEY_DAILY_CHECK_IN_MINUTE, dailyMinute)
+                    .putBoolean(KEY_BACKUP_REMINDER, backupEnabled)
+                    .putBoolean(KEY_WEEKLY_PROGRESS_ENABLED, weeklyEnabled)
+                    .putBoolean(KEY_MILESTONE_ALERTS_ENABLED, milestoneEnabled)
+                    .putBoolean(KEY_SECURITY_NOTIFICATIONS_ENABLED, securityEnabled)
+                    .apply()
+                result.success(null)
+            }
             else -> result.notImplemented()
         }
     }
@@ -150,6 +204,12 @@ internal class PreferencesBridge(context: Context) : MethodChannel.MethodCallHan
         private const val KEY_FACE_PRIVACY = "face_privacy_mode"
         private const val KEY_HIDE_IDENTITY_EXPORT = "hide_identity_on_export"
         private const val KEY_HIDE_DATES_EXPORT = "hide_dates_on_export"
+        private const val KEY_DAILY_CHECK_IN_ENABLED = "daily_check_in_enabled"
+        private const val KEY_DAILY_CHECK_IN_HOUR = "daily_check_in_hour"
+        private const val KEY_DAILY_CHECK_IN_MINUTE = "daily_check_in_minute"
+        private const val KEY_WEEKLY_PROGRESS_ENABLED = "weekly_progress_enabled"
+        private const val KEY_MILESTONE_ALERTS_ENABLED = "milestone_alerts_enabled"
+        private const val KEY_SECURITY_NOTIFICATIONS_ENABLED = "security_notifications_enabled"
         private val allowedThemeModes = setOf("system", "dark", "light")
         private val allowedLocales = setOf("", "en", "es", "th", "id", "vi", "pt_BR")
         private val allowedWeightUnits = setOf("kg", "lb", "st_lb", "lb_oz")

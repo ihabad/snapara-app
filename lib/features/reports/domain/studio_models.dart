@@ -209,6 +209,8 @@ final class AutoMovieConfig {
     required this.includeLifestyleHighlights,
     required this.safeZoneOverlay,
     required this.frames,
+    this.targetDurationSeconds,
+    this.transitionAudio = false,
   });
 
   final String title;
@@ -223,13 +225,63 @@ final class AutoMovieConfig {
   final bool includeLifestyleHighlights;
   final SafeZoneOverlay safeZoneOverlay;
   final List<StudioClipFrame> frames;
+  final int? targetDurationSeconds;
+  final bool transitionAudio;
 
   List<StudioClipFrame> get includedFrames =>
       frames.where((f) => f.included).toList(growable: false);
 
-  int get estimatedDurationMs => includedFrames.fold<int>(
-    0,
-    (sum, item) => sum + item.durationMs,
+  int get resolvedFrameDurationMs {
+    final targetSec = targetDurationSeconds;
+    if (targetSec == null || includedFrames.isEmpty) {
+      return includedFrames.isEmpty ? 800 : includedFrames.first.durationMs;
+    }
+    return ((targetSec * 1000) / includedFrames.length).round().clamp(250, 4000);
+  }
+
+  int get estimatedDurationMs {
+    if (includedFrames.isEmpty) return 0;
+    if (targetDurationSeconds != null) {
+      return includedFrames.length * resolvedFrameDurationMs;
+    }
+    return includedFrames.fold<int>(0, (sum, item) => sum + item.durationMs);
+  }
+
+  AutoMovieConfig copyWith({
+    String? title,
+    StudioStyle? style,
+    StudioAspectRatio? aspectRatio,
+    bool? lifeMovieMode,
+    bool? includeIntroCard,
+    bool? includeClosingComparison,
+    bool? includeDayCounters,
+    bool? includeDates,
+    bool? includeWeightOverlay,
+    bool? includeLifestyleHighlights,
+    SafeZoneOverlay? safeZoneOverlay,
+    List<StudioClipFrame>? frames,
+    int? targetDurationSeconds,
+    bool clearTargetDuration = false,
+    bool? transitionAudio,
+  }) => AutoMovieConfig(
+    title: title ?? this.title,
+    style: style ?? this.style,
+    aspectRatio: aspectRatio ?? this.aspectRatio,
+    lifeMovieMode: lifeMovieMode ?? this.lifeMovieMode,
+    includeIntroCard: includeIntroCard ?? this.includeIntroCard,
+    includeClosingComparison:
+        includeClosingComparison ?? this.includeClosingComparison,
+    includeDayCounters: includeDayCounters ?? this.includeDayCounters,
+    includeDates: includeDates ?? this.includeDates,
+    includeWeightOverlay: includeWeightOverlay ?? this.includeWeightOverlay,
+    includeLifestyleHighlights:
+        includeLifestyleHighlights ?? this.includeLifestyleHighlights,
+    safeZoneOverlay: safeZoneOverlay ?? this.safeZoneOverlay,
+    frames: frames ?? this.frames,
+    targetDurationSeconds: clearTargetDuration
+        ? null
+        : (targetDurationSeconds ?? this.targetDurationSeconds),
+    transitionAudio: transitionAudio ?? this.transitionAudio,
   );
 
   int get estimatedBytes =>
@@ -249,6 +301,8 @@ final class AutoMovieConfig {
     'includeWeightOverlay': includeWeightOverlay,
     'includeLifestyleHighlights': includeLifestyleHighlights,
     'safeZone': safeZoneOverlay.name,
+    'targetDurationSeconds': targetDurationSeconds,
+    'transitionAudio': transitionAudio,
     'frameIds': [
       for (final f in frames)
         {

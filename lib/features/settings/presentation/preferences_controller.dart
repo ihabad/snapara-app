@@ -25,6 +25,13 @@ final class PreferencesController extends ChangeNotifier {
   FacePrivacyMode get facePrivacyMode => _preferences.facePrivacyMode;
   bool get hideIdentityOnExport => _preferences.hideIdentityOnExport;
   bool get hideDatesOnExport => _preferences.hideDatesOnExport;
+  bool get dailyCheckInEnabled => _preferences.dailyCheckInEnabled;
+  int get dailyCheckInHour => _preferences.dailyCheckInHour;
+  int get dailyCheckInMinute => _preferences.dailyCheckInMinute;
+  bool get weeklyProgressEnabled => _preferences.weeklyProgressEnabled;
+  bool get milestoneAlertsEnabled => _preferences.milestoneAlertsEnabled;
+  bool get securityNotificationsEnabled =>
+      _preferences.securityNotificationsEnabled;
 
   Future<void> _load() async {
     final generation = ++_generation;
@@ -124,6 +131,89 @@ final class PreferencesController extends ChangeNotifier {
       return Future.value();
     },
   );
+
+  Future<void> setDailyCheckInReminder({
+    required bool enabled,
+    required int hour,
+    required int minute,
+  }) {
+    final safeHour = hour.clamp(0, 23);
+    final safeMinute = minute.clamp(0, 59);
+    return _update(
+      changed:
+          enabled != _preferences.dailyCheckInEnabled ||
+          safeHour != _preferences.dailyCheckInHour ||
+          safeMinute != _preferences.dailyCheckInMinute,
+      next: () => _preferences.copyWith(
+        dailyCheckInEnabled: enabled,
+        dailyCheckInHour: safeHour,
+        dailyCheckInMinute: safeMinute,
+      ),
+      persist: () {
+        final repo = _repository;
+        if (repo is NotificationPreferencesStore) {
+          return repo.saveDailyCheckInReminder(
+            enabled: enabled,
+            hour: safeHour,
+            minute: safeMinute,
+          );
+        }
+        return Future.value();
+      },
+    );
+  }
+
+  Future<void> saveNotificationSettings({
+    required bool dailyCheckInEnabled,
+    required int dailyCheckInHour,
+    required int dailyCheckInMinute,
+    required bool backupReminderEnabled,
+    required bool weeklyProgressEnabled,
+    required bool milestoneAlertsEnabled,
+    required bool securityNotificationsEnabled,
+  }) {
+    final safeHour = dailyCheckInHour.clamp(0, 23);
+    final safeMinute = dailyCheckInMinute.clamp(0, 59);
+    final changed =
+        dailyCheckInEnabled != _preferences.dailyCheckInEnabled ||
+        safeHour != _preferences.dailyCheckInHour ||
+        safeMinute != _preferences.dailyCheckInMinute ||
+        backupReminderEnabled != _preferences.backupReminderEnabled ||
+        weeklyProgressEnabled != _preferences.weeklyProgressEnabled ||
+        milestoneAlertsEnabled != _preferences.milestoneAlertsEnabled ||
+        securityNotificationsEnabled !=
+            _preferences.securityNotificationsEnabled;
+    return _update(
+      changed: changed,
+      next: () => _preferences.copyWith(
+        dailyCheckInEnabled: dailyCheckInEnabled,
+        dailyCheckInHour: safeHour,
+        dailyCheckInMinute: safeMinute,
+        backupReminderEnabled: backupReminderEnabled,
+        weeklyProgressEnabled: weeklyProgressEnabled,
+        milestoneAlertsEnabled: milestoneAlertsEnabled,
+        securityNotificationsEnabled: securityNotificationsEnabled,
+      ),
+      persist: () {
+        final repo = _repository;
+        if (repo is NotificationPreferencesStore) {
+          return repo.saveNotificationSettings(
+            dailyCheckInEnabled: dailyCheckInEnabled,
+            dailyCheckInHour: safeHour,
+            dailyCheckInMinute: safeMinute,
+            backupReminderEnabled: backupReminderEnabled,
+            weeklyProgressEnabled: weeklyProgressEnabled,
+            milestoneAlertsEnabled: milestoneAlertsEnabled,
+            securityNotificationsEnabled: securityNotificationsEnabled,
+          );
+        }
+        if (repo is BackupAndPrivacyPreferencesStore) {
+          return repo.saveBackupReminderEnabled(backupReminderEnabled);
+        }
+        return Future.value();
+      },
+    );
+  }
 
   Future<void> _update({
     required bool changed,

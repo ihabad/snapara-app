@@ -63,12 +63,14 @@ final class TodaySummary {
     required this.events,
     required this.photoCount,
     required this.activeDays,
+    this.streakDays,
   });
 
   final Journey? journey;
   final List<TimelineEvent> events;
   final int photoCount;
   final int activeDays;
+  final int? streakDays;
 
   static TodaySummary fromMap(Map<Object?, Object?> raw) {
     final journeyRaw = raw['journey'] as Map<Object?, Object?>?;
@@ -81,6 +83,7 @@ final class TodaySummary {
       ],
       photoCount: (raw['photoCount'] as num?)?.toInt() ?? 0,
       activeDays: (raw['activeDays'] as num?)?.toInt() ?? 0,
+      streakDays: (raw['streakDays'] as num?)?.toInt(),
     );
   }
 }

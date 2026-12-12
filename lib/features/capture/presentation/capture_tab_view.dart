@@ -6,6 +6,7 @@ import '../../../core/theme/snapara_tokens.dart';
 import '../../../core/widgets/snapara_components.dart';
 import '../../../core/widgets/snapara_media.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../authentication/presentation/auth_pages.dart';
 import '../../journeys/presentation/journey_controller.dart';
 import '../../workspace/presentation/localized_domain_labels.dart';
 import '../domain/capture_media.dart';
@@ -29,6 +30,7 @@ class CaptureTabView extends StatefulWidget {
 class _CaptureTabViewState extends State<CaptureTabView> {
   CapturePose _pose = CapturePose.front;
   int _timerSeconds = 0;
+  CameraFacing _facing = CameraFacing.rear;
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +68,7 @@ class _CaptureTabViewState extends State<CaptureTabView> {
               crossAxisAlignment: WrapCrossAlignment.center,
               alignment: WrapAlignment.spaceBetween,
               children: [
-                SnaparaHeading(s.showcaseCapture, page: true),
+                SnaparaHeading(s.captureSmartTitle, page: true),
                 Wrap(
                   spacing: SnaparaSpace.xs,
                   runSpacing: SnaparaSpace.xs,
@@ -86,37 +88,19 @@ class _CaptureTabViewState extends State<CaptureTabView> {
               onSelected: (next) => setState(() => _pose = next),
             ),
             const SizedBox(height: SnaparaSpace.md),
-            CaptureTimerSegmentedBar(
-              seconds: _timerSeconds,
-              onSelected: (sec) => setState(() => _timerSeconds = sec),
-            ),
-            const SizedBox(height: SnaparaSpace.md),
-            Wrap(
-              alignment: WrapAlignment.spaceEvenly,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: SnaparaSpace.sm,
-              runSpacing: SnaparaSpace.sm,
-              children: [
-                SnaparaAction(
-                  label: s.labMagic,
-                  icon: Icons.photo_library_outlined,
-                  kind: SnaparaActionStyle.secondary,
-                  outlined: true,
-                  onPressed: () => context.push('/capture/import'),
-                ),
-                SnaparaAction(
-                  label: s.labOpen,
-                  icon: Icons.camera_alt_outlined,
-                  onPressed: () => context.push(
-                    '/capture/camera?pose=${_pose.name}&timer=$_timerSeconds',
-                  ),
-                ),
-              ],
+            SnaparaAction(
+              label: s.labOpen,
+              icon: Icons.camera_alt_outlined,
+              kind: SnaparaActionStyle.secondary,
+              outlined: true,
+              onPressed: () => context.push(
+                '/capture/camera?pose=${_pose.name}&timer=$_timerSeconds&facing=${_facing.name}',
+              ),
             ),
             const SizedBox(height: SnaparaSpace.md),
             Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 220),
+                constraints: const BoxConstraints(maxHeight: 210),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: context.palette.surfaceContainerLowest,
@@ -139,8 +123,26 @@ class _CaptureTabViewState extends State<CaptureTabView> {
                               context.palette.onSurface,
                             ),
                           ),
+                          Align(
+                            alignment: Alignment.topCenter,
+                            child: Padding(
+                              padding: const EdgeInsets.only(
+                                top: 10,
+                                left: 8,
+                                right: 8,
+                              ),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: CaptureTimerSegmentedBar(
+                                  seconds: _timerSeconds,
+                                  onSelected: (sec) =>
+                                      setState(() => _timerSeconds = sec),
+                                ),
+                              ),
+                            ),
+                          ),
                           const PositionedDirectional(
-                            top: 10,
+                            bottom: 10,
                             end: 10,
                             child: CaptureEncryptedPill(onDarkFrame: true),
                           ),
@@ -150,6 +152,73 @@ class _CaptureTabViewState extends State<CaptureTabView> {
                   ),
                 ),
               ),
+            ),
+            const SizedBox(height: SnaparaSpace.md),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: SnaparaSpace.sm,
+              runSpacing: SnaparaSpace.sm,
+              children: [
+                SnaparaAction(
+                  label: s.labMagic,
+                  icon: Icons.photo_library_outlined,
+                  kind: SnaparaActionStyle.secondary,
+                  outlined: true,
+                  onPressed: () => context.push('/capture/import'),
+                ),
+                InkWell(
+                  onTap: () => context.push(
+                    '/capture/camera?pose=${_pose.name}&timer=$_timerSeconds&facing=${_facing.name}',
+                  ),
+                  customBorder: const CircleBorder(),
+                  splashFactory: NoSplash.splashFactory,
+                  child: Semantics(
+                    button: true,
+                    label: s.labCapture,
+                    child: Container(
+                      width: 68,
+                      height: 68,
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: context.palette.primary,
+                          width: 2.5,
+                        ),
+                      ),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: context.palette.primary,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Center(
+                          child: ColorFiltered(
+                            colorFilter: ColorFilter.mode(
+                              context.palette.onPrimary,
+                              BlendMode.srcIn,
+                            ),
+                            child: const SnaparaBrandMark(size: 28),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Semantics(
+                  selected: _facing == CameraFacing.front,
+                  child: SnaparaIconButton(
+                    label: s.showcaseFlip,
+                    icon: Icons.cameraswitch_outlined,
+                    selected: _facing == CameraFacing.front,
+                    onPressed: () => setState(() {
+                      _facing = _facing == CameraFacing.rear
+                          ? CameraFacing.front
+                          : CameraFacing.rear;
+                    }),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: SnaparaSpace.xl),
             if (recent.isNotEmpty) ...[

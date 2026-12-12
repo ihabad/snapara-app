@@ -45,11 +45,11 @@ void main() {
       await tester.pumpAndSettle();
       router.go('/today');
       await tester.pumpAndSettle();
-      expect(find.text('Resend verification link'), findsOneWidget);
+      expect(find.text('Resend Verification Email'), findsOneWidget);
       expect(find.text('Today’s journey'), findsNothing);
 
       auth.checks['first-user'] = () async => true;
-      await tester.tap(find.text('Check verification'));
+      await tester.tap(find.text('I Have Verified'));
       await tester.pumpAndSettle();
       expect(find.text('Today’s journey'), findsOneWidget);
 
@@ -133,7 +133,7 @@ void main() {
       oldAuthCheck.complete(true);
       await tester.pumpAndSettle();
 
-      expect(find.text('Resend verification link'), findsOneWidget);
+      expect(find.text('Resend Verification Email'), findsOneWidget);
       expect(find.text('Today’s journey'), findsNothing);
     },
   );

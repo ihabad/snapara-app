@@ -391,7 +391,7 @@ void main() {
         expect(gateway.opened, isNull);
         tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
         await tester.pumpAndSettle();
-        expect(find.text('Unlock private vault'), findsOneWidget);
+        expect(find.text('Biometric Unlock'), findsOneWidget);
         expect(find.text('Slider'), findsNothing);
 
         await auth.close();

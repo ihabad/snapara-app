@@ -59,38 +59,9 @@ class _InlinePoseCompareCardState extends State<InlinePoseCompareCard> {
   String _modeLabel(AppLocalizations s, CompareVisualMode mode) => switch (mode) {
     CompareVisualMode.slider => s.showcaseSlider,
     CompareVisualMode.sideBySide => s.showcaseSideBySide,
-    CompareVisualMode.ghost => s.showcaseGhost,
+    CompareVisualMode.ghost => s.progressOverlayMode,
     CompareVisualMode.multiDate => s.compareMultiDateMode,
   };
-
-  Future<void> _pickMode(AppLocalizations s) async {
-    const inlineModes = [
-      CompareVisualMode.slider,
-      CompareVisualMode.sideBySide,
-      CompareVisualMode.ghost,
-    ];
-    final chosen = await showSnaparaSheet<CompareVisualMode>(
-      context,
-      title: s.progressComparePosesTitle,
-      closeLabel: s.showcaseClose,
-      builder: (sheetContext) => SnaparaGroup(
-        surface: false,
-        rows: [
-          for (final mode in inlineModes)
-            SnaparaRow(
-              icon: _mode == mode
-                  ? Icons.check_rounded
-                  : Icons.compare_outlined,
-              title: _modeLabel(s, mode),
-              onTap: () => Navigator.pop(sheetContext, mode),
-            ),
-        ],
-      ),
-    );
-    if (chosen != null && mounted) {
-      setState(() => _mode = chosen);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -125,55 +96,29 @@ class _InlinePoseCompareCardState extends State<InlinePoseCompareCard> {
               children: [
                 ResponsiveSectionHeader(
                   title: SnaparaHeading(s.progressComparePosesTitle),
-                  action: Semantics(
-                    button: true,
-                    child: Material(
-                      color: context.palette.surfaceContainerHighest,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: SnaparaShape.control,
-                        side: BorderSide(
-                          color: context.palette.outlineVariant.withValues(
-                            alpha: 0.7,
-                          ),
-                        ),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: () => _pickMode(s),
-                        splashFactory: NoSplash.splashFactory,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            minHeight: SnaparaSpace.minTarget,
-                            minWidth: SnaparaSpace.minTarget,
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: SnaparaSpace.md,
-                              vertical: SnaparaSpace.xs,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.tune_rounded,
-                                  size: 16,
-                                  color: context.palette.onSurfaceVariant,
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  _modeLabel(s, _mode),
-                                  style: context.secondaryText.copyWith(
-                                    color: context.palette.onSurface,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
+                  action: SnaparaAction(
+                    label: s.showcaseCompare,
+                    icon: Icons.open_in_full_rounded,
+                    kind: SnaparaActionStyle.plain,
+                    onPressed: widget.onOpenCompare,
                   ),
+                ),
+                const SizedBox(height: SnaparaSpace.md),
+                Wrap(
+                  spacing: SnaparaSpace.xs + 2,
+                  runSpacing: SnaparaSpace.xs + 2,
+                  children: [
+                    for (final mode in const [
+                      CompareVisualMode.slider,
+                      CompareVisualMode.sideBySide,
+                      CompareVisualMode.ghost,
+                    ])
+                      _CompareFilterPill(
+                        label: _modeLabel(s, mode),
+                        selected: _mode == mode,
+                        onTap: () => setState(() => _mode = mode),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: SnaparaSpace.md),
                 Wrap(

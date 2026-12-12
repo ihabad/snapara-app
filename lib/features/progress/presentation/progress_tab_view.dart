@@ -179,7 +179,7 @@ class _ProgressTabViewState extends State<ProgressTabView> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ResponsiveSectionHeader(
-              title: SnaparaHeading(s.showcaseProgress, page: true),
+              title: SnaparaHeading(s.progressCompareHeading, page: true),
               action: _CompareHeaderPill(
                 label: s.showcaseCompare,
                 onTap: () => context.push('/capture/compare'),

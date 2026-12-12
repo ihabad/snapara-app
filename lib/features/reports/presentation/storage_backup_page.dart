@@ -11,9 +11,11 @@ import '../../../core/widgets/snapara_interactions.dart';
 import '../../../core/widgets/snapara_media.dart';
 import '../../../core/widgets/snapara_scaffold.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../authentication/presentation/auth_pages.dart';
 import '../../authentication/presentation/authentication_controller.dart';
 import '../../journeys/presentation/journey_controller.dart';
 import '../../settings/presentation/preferences_controller.dart';
+import '../../workspace/presentation/snapara_tab_dock.dart';
 import '../domain/studio_models.dart';
 import 'vault_backup_controller.dart';
 
@@ -664,68 +666,383 @@ class _PlaintextWarningBox extends StatelessWidget {
   }
 }
 
-class PrivacyTransparencyPage extends StatelessWidget {
-  const PrivacyTransparencyPage({super.key});
+class PrivacyTransparencyPage extends StatefulWidget {
+  const PrivacyTransparencyPage({
+    this.backup,
+    this.onVaultDataChanged,
+    super.key,
+  });
+
+  final VaultBackupController? backup;
+  final VoidCallback? onVaultDataChanged;
+
+  @override
+  State<PrivacyTransparencyPage> createState() =>
+      _PrivacyTransparencyPageState();
+}
+
+class _PrivacyTransparencyPageState extends State<PrivacyTransparencyPage> {
+  String? _statusMessage;
+
+  Future<void> _handleEraseLocalVault() async {
+    final vault = widget.backup;
+    if (vault == null) return;
+    final s = AppLocalizations.of(context);
+    final confirmed = await confirmSnaparaAction(
+      context,
+      title: s.eraseLocalVaultConfirm,
+      confirm: s.eraseLocalVaultAction,
+      cancel: s.cancelAction,
+    );
+    if (!confirmed || !mounted) return;
+    final erased = await vault.eraseLocalVault();
+    if (!mounted) return;
+    if (erased) {
+      setState(() => _statusMessage = s.showcaseDone);
+      widget.onVaultDataChanged?.call();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
-    return SnaparaScaffold(
-      content: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SnaparaTopBar(
-            leading: BackButton(
-              onPressed: () {
-                if (context.canPop()) context.pop();
-              },
-            ),
-          ),
-          SnaparaHeading(s.privacyTransparencyTitle, page: true),
-          const SizedBox(height: SnaparaSpace.lg),
-          _PrivacyBoundaryCard(
-            icon: Icons.lock_outline_rounded,
-            title: s.privacyOnDeviceTitle,
-            body: s.privacyOnDeviceBody,
-            highlightAccent: true,
-          ),
-          const SizedBox(height: SnaparaSpace.md),
-          _PrivacyBoundaryCard(
-            icon: Icons.verified_user_outlined,
-            title: s.privacyCloudBoundaryTitle,
-            body: s.privacyCloudBoundaryBody,
-          ),
-          const SizedBox(height: SnaparaSpace.md),
-          _PrivacyBoundaryCard(
-            icon: Icons.folder_zip_outlined,
-            title: s.privacyUserExportsTitle,
-            body: s.privacyUserExportsBody,
-          ),
-          const SizedBox(height: SnaparaSpace.md),
-          SnaparaSurface(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(s.privacyTransparencyBody, style: context.secondaryText),
-                const SizedBox(height: SnaparaSpace.md),
-                SnaparaStatus(
-                  s.privacyGuaranteeBody,
-                  icon: Icons.shield_outlined,
+    final dangerColor = context.palette.error;
+    final listenable = widget.backup;
+    return ListenableBuilder(
+      listenable: listenable ?? ValueNotifier<int>(0),
+      builder: (context, _) {
+        final busy = widget.backup?.busy ?? false;
+        return SnaparaScaffold(
+          dock: const SnaparaTabDock(),
+          content: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: SnaparaSpace.minTarget,
                 ),
-                const SizedBox(height: SnaparaSpace.md),
-                Text(s.privacySupportLabel, style: context.metadata),
-                const SizedBox(height: 2),
-                Text(
-                  'support@snapara.app',
-                  style: context.readingText.copyWith(
-                    fontWeight: FontWeight.w500,
+                child: Row(
+                  children: [
+                    BackButton(
+                      onPressed: () {
+                        if (context.canPop()) {
+                          context.pop();
+                        } else {
+                          context.go('/profile');
+                        }
+                      },
+                    ),
+                    Expanded(
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: SnaparaSpace.md,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: context.palette.surfaceContainer,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: context.palette.outlineVariant.withValues(
+                                alpha: 0.6,
+                              ),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const SnaparaBrandMark(size: 18),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  s.showcaseBrand,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: context.secondaryText.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Semantics(
+                      button: true,
+                      label: s.showcaseProfile,
+                      child: IconButton(
+                        onPressed: () => context.go('/profile'),
+                        icon: const Icon(Icons.person_outline_rounded),
+                        tooltip: s.showcaseProfile,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: SnaparaSpace.sm),
+              SnaparaHeading(s.settingsPrivacyAndVault, page: true),
+              const SizedBox(height: SnaparaSpace.sm),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: SnaparaSpace.md,
+                    vertical: SnaparaSpace.xs,
+                  ),
+                  decoration: BoxDecoration(
+                    color: context.accentInk.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: context.accentInk.withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.lock_rounded,
+                        size: 14,
+                        color: context.accentInk,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          s.captureEncryptedBadge,
+                          style: context.metadata.copyWith(
+                            color: context.accentInk,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
+              ),
+              if (_statusMessage != null) ...[
+                const SizedBox(height: SnaparaSpace.md),
+                SnaparaStatus(
+                  _statusMessage!,
+                  icon: Icons.check_circle_outline_rounded,
+                ),
               ],
-            ),
+              const SizedBox(height: SnaparaSpace.lg),
+              _PrivacyBoundaryCard(
+                icon: Icons.lock_outline_rounded,
+                title: s.privacyLocalVaultTitle,
+                body: s.privacyLocalVaultBody,
+                highlightAccent: true,
+              ),
+              const SizedBox(height: SnaparaSpace.md),
+              _PrivacyBoundaryCard(
+                icon: Icons.cloud_off_outlined,
+                title: s.privacyZeroCloudTitle,
+                body: s.privacyZeroCloudBody,
+              ),
+              const SizedBox(height: SnaparaSpace.md),
+              SnaparaSurface(
+                padding: EdgeInsets.zero,
+                child: InkWell(
+                  onTap: () => context.push('/profile/storage-backup'),
+                  borderRadius: BorderRadius.circular(18),
+                  child: Padding(
+                    padding: const EdgeInsets.all(SnaparaSpace.lg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(top: 2),
+                              child: Icon(
+                                Icons.enhanced_encryption_outlined,
+                                size: 20,
+                                color: context.accentInk,
+                              ),
+                            ),
+                            const SizedBox(width: SnaparaSpace.md),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Wrap(
+                                    spacing: SnaparaSpace.sm,
+                                    runSpacing: SnaparaSpace.xs,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      Text(
+                                        s.encryptedBackupTitle,
+                                        style: context.sectionTitle,
+                                      ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: SnaparaSpace.sm,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: context.palette
+                                              .surfaceContainerHighest,
+                                          borderRadius: BorderRadius.circular(
+                                            999,
+                                          ),
+                                          border: Border.all(
+                                            color: context.palette
+                                                .outlineVariant,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          s.backupIncludedFreePro,
+                                          style: context.metadata.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: SnaparaSpace.xs),
+                                  Text(
+                                    s.privacyEncryptedBackupBody,
+                                    style: context.readingText,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: SnaparaSpace.xs),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              color: context.palette.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: SnaparaSpace.md),
+              Container(
+                padding: const EdgeInsets.all(SnaparaSpace.lg),
+                decoration: BoxDecoration(
+                  color: dangerColor.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: dangerColor.withValues(alpha: 0.45)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(top: 2),
+                          child: Icon(
+                            Icons.delete_forever_outlined,
+                            size: 20,
+                            color: dangerColor,
+                          ),
+                        ),
+                        const SizedBox(width: SnaparaSpace.md),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                s.privacyEraseVaultTitle,
+                                style: context.sectionTitle.copyWith(
+                                  color: dangerColor,
+                                ),
+                              ),
+                              const SizedBox(height: SnaparaSpace.xs),
+                              Text(
+                                s.privacyEraseVaultBody,
+                                style: context.readingText,
+                              ),
+                              const SizedBox(height: SnaparaSpace.xs),
+                              Text(
+                                s.privacyAccountDeletionSeparateNote,
+                                style: context.secondaryText,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: SnaparaSpace.md),
+                    SnaparaAction(
+                      label: s.eraseLocalVaultAction,
+                      icon: Icons.delete_outline_rounded,
+                      kind: SnaparaActionStyle.secondary,
+                      outlined: true,
+                      onPressed: widget.backup == null || busy
+                          ? null
+                          : _handleEraseLocalVault,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: SnaparaSpace.lg),
+              SnaparaSurface(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      s.privacyTransparencyTitle,
+                      style: context.sectionTitle,
+                    ),
+                    const SizedBox(height: SnaparaSpace.sm),
+                    Text(
+                      s.privacyOnDeviceTitle,
+                      style: context.secondaryText.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(s.privacyOnDeviceBody, style: context.secondaryText),
+                    const SizedBox(height: SnaparaSpace.sm),
+                    Text(
+                      s.privacyCloudBoundaryTitle,
+                      style: context.secondaryText.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      s.privacyCloudBoundaryBody,
+                      style: context.secondaryText,
+                    ),
+                    const SizedBox(height: SnaparaSpace.sm),
+                    Text(
+                      s.privacyUserExportsTitle,
+                      style: context.secondaryText.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(s.privacyUserExportsBody, style: context.secondaryText),
+                    const SizedBox(height: SnaparaSpace.md),
+                    Text(s.privacyTransparencyBody, style: context.secondaryText),
+                    const SizedBox(height: SnaparaSpace.md),
+                    SnaparaStatus(
+                      s.privacyGuaranteeBody,
+                      icon: Icons.shield_outlined,
+                    ),
+                    const SizedBox(height: SnaparaSpace.md),
+                    Text(s.privacySupportLabel, style: context.metadata),
+                    const SizedBox(height: 2),
+                    Text(
+                      'support@snapara.app',
+                      style: context.readingText.copyWith(
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

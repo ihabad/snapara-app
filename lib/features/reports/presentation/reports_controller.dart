@@ -199,20 +199,7 @@ final class ReportsController extends ChangeNotifier {
         else
           frame,
     ];
-    _movieConfig = AutoMovieConfig(
-      title: config.title,
-      style: config.style,
-      aspectRatio: config.aspectRatio,
-      lifeMovieMode: config.lifeMovieMode,
-      includeIntroCard: config.includeIntroCard,
-      includeClosingComparison: config.includeClosingComparison,
-      includeDayCounters: config.includeDayCounters,
-      includeDates: config.includeDates,
-      includeWeightOverlay: config.includeWeightOverlay,
-      includeLifestyleHighlights: config.includeLifestyleHighlights,
-      safeZoneOverlay: config.safeZoneOverlay,
-      frames: nextFrames,
-    );
+    _movieConfig = config.copyWith(frames: nextFrames);
     notifyListeners();
   }
 
@@ -228,20 +215,7 @@ final class ReportsController extends ChangeNotifier {
     final list = [...config.frames];
     final item = list.removeAt(oldIndex);
     list.insert(newIndex, item);
-    _movieConfig = AutoMovieConfig(
-      title: config.title,
-      style: config.style,
-      aspectRatio: config.aspectRatio,
-      lifeMovieMode: config.lifeMovieMode,
-      includeIntroCard: config.includeIntroCard,
-      includeClosingComparison: config.includeClosingComparison,
-      includeDayCounters: config.includeDayCounters,
-      includeDates: config.includeDates,
-      includeWeightOverlay: config.includeWeightOverlay,
-      includeLifestyleHighlights: config.includeLifestyleHighlights,
-      safeZoneOverlay: config.safeZoneOverlay,
-      frames: list,
-    );
+    _movieConfig = config.copyWith(frames: list);
     notifyListeners();
   }
 
@@ -274,7 +248,9 @@ final class ReportsController extends ChangeNotifier {
 
       final artifact = await _repository.renderStudioMp4(
         frames: frameSpecs,
-        title: _privacy.hideIdentity ? '' : config.title,
+        title: (!config.includeIntroCard || _privacy.hideIdentity)
+            ? ''
+            : config.title,
         style: config.style,
         aspectRatio: config.aspectRatio,
         frameDurationMs: frameDurationMs,
@@ -510,6 +486,8 @@ final class ReportsController extends ChangeNotifier {
       includeLifestyleHighlights: prior?.includeLifestyleHighlights ?? false,
       safeZoneOverlay: prior?.safeZoneOverlay ?? SafeZoneOverlay.none,
       frames: frames,
+      targetDurationSeconds: prior?.targetDurationSeconds,
+      transitionAudio: prior?.transitionAudio ?? false,
     );
   }
 

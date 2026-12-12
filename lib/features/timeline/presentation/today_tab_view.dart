@@ -14,6 +14,7 @@ import '../../journeys/presentation/journey_controller.dart';
 import '../../journeys/presentation/journey_sheet.dart';
 import '../../lifestyle/presentation/lifestyle_controller.dart';
 import '../../lifestyle/presentation/lifestyle_editors.dart';
+import '../../progress/domain/unit_converter.dart';
 import '../../progress/presentation/progress_controller.dart';
 import '../../progress/presentation/progress_editors.dart';
 import '../../settings/presentation/preferences_controller.dart';
@@ -22,7 +23,7 @@ import '../../workspace/presentation/localized_domain_labels.dart';
 import '../domain/timeline_event.dart';
 import '../presentation/today_controller.dart';
 
-class TodayTabView extends StatelessWidget {
+class TodayTabView extends StatefulWidget {
   const TodayTabView({
     required this.journeys,
     required this.today,
@@ -44,6 +45,13 @@ class TodayTabView extends StatelessWidget {
   final VoidCallback onSyncAll;
   final ProductionCaptureController? capture;
 
+  @override
+  State<TodayTabView> createState() => _TodayTabViewState();
+}
+
+class _TodayTabViewState extends State<TodayTabView> {
+  String? _lastActiveJourneyId;
+
   Future<void> _openQuickLog(BuildContext context, Journey journey) async {
     final s = AppLocalizations.of(context);
     await showSnaparaSheet<void>(
@@ -51,7 +59,7 @@ class TodayTabView extends StatelessWidget {
       title: s.showcaseQuickLog,
       closeLabel: s.showcaseClose,
       builder: (sheetContext) => ListenableBuilder(
-        listenable: preferences,
+        listenable: widget.preferences,
         builder: (innerContext, _) => SnaparaGroup(
           surface: false,
           rows: [
@@ -63,11 +71,11 @@ class TodayTabView extends StatelessWidget {
                 if (!context.mounted) return;
                 final changed = await showNutritionEditorSheet(
                   context,
-                  controller: lifestyle,
+                  controller: widget.lifestyle,
                   journeyId: journey.id,
-                  day: today.selectedDate,
+                  day: widget.today.selectedDate,
                 );
-                if (changed) onSyncAll();
+                if (changed) widget.onSyncAll();
               },
             ),
             SnaparaRow(
@@ -78,11 +86,11 @@ class TodayTabView extends StatelessWidget {
                 if (!context.mounted) return;
                 final changed = await showSleepEditorSheet(
                   context,
-                  controller: lifestyle,
+                  controller: widget.lifestyle,
                   journeyId: journey.id,
-                  day: today.selectedDate,
+                  day: widget.today.selectedDate,
                 );
-                if (changed) onSyncAll();
+                if (changed) widget.onSyncAll();
               },
             ),
             SnaparaRow(
@@ -93,11 +101,11 @@ class TodayTabView extends StatelessWidget {
                 if (!context.mounted) return;
                 final changed = await showActivityEditorSheet(
                   context,
-                  controller: lifestyle,
+                  controller: widget.lifestyle,
                   journeyId: journey.id,
-                  day: today.selectedDate,
+                  day: widget.today.selectedDate,
                 );
-                if (changed) onSyncAll();
+                if (changed) widget.onSyncAll();
               },
             ),
             SnaparaRow(
@@ -108,13 +116,13 @@ class TodayTabView extends StatelessWidget {
                 if (!context.mounted) return;
                 final changed = await showHabitCreatorSheet(
                   context,
-                  controller: lifestyle,
+                  controller: widget.lifestyle,
                   journeyId: journey.id,
                 );
-                if (changed) onSyncAll();
+                if (changed) widget.onSyncAll();
               },
             ),
-            if (!preferences.hideWeightTracking)
+            if (!widget.preferences.hideWeightTracking)
               SnaparaRow(
                 icon: Icons.monitor_weight_outlined,
                 title: s.weightAddAction,
@@ -123,12 +131,12 @@ class TodayTabView extends StatelessWidget {
                   if (!context.mounted) return;
                   final changed = await showWeightEditorSheet(
                     context,
-                    controller: progress,
+                    controller: widget.progress,
                     journeyId: journey.id,
-                    unit: preferences.weightUnit,
-                    defaultDate: today.selectedDate,
+                    unit: widget.preferences.weightUnit,
+                    defaultDate: widget.today.selectedDate,
                   );
-                  if (changed) onSyncAll();
+                  if (changed) widget.onSyncAll();
                 },
               ),
             SnaparaRow(
@@ -139,12 +147,12 @@ class TodayTabView extends StatelessWidget {
                 if (!context.mounted) return;
                 final changed = await showMeasurementEditorSheet(
                   context,
-                  controller: progress,
+                  controller: widget.progress,
                   journeyId: journey.id,
-                  unit: preferences.lengthUnit,
-                  defaultDate: today.selectedDate,
+                  unit: widget.preferences.lengthUnit,
+                  defaultDate: widget.today.selectedDate,
                 );
-                if (changed) onSyncAll();
+                if (changed) widget.onSyncAll();
               },
             ),
           ],
@@ -154,7 +162,7 @@ class TodayTabView extends StatelessWidget {
   }
 
   CapturedPhoto? _findPhoto(String? mediaId) {
-    final captures = capture?.captures;
+    final captures = widget.capture?.captures;
     if (mediaId == null || captures == null) return null;
     for (final item in captures) {
       if (item.id == mediaId) return item;
@@ -167,34 +175,53 @@ class TodayTabView extends StatelessWidget {
     final s = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context).toLanguageTag();
     final listenables = <Listenable>[
-      journeys,
-      today,
-      preferences,
-      ?capture,
+      widget.journeys,
+      widget.today,
+      widget.lifestyle,
+      widget.progress,
+      widget.preferences,
+      ?widget.capture,
     ];
 
     return ListenableBuilder(
       listenable: Listenable.merge(listenables),
       builder: (context, _) {
-        if ((journeys.loading || today.loading) && today.summary == null) {
+        if ((widget.journeys.loading || widget.today.loading) &&
+            widget.today.summary == null) {
           return SnaparaState(
             kind: SnaparaStateKind.loading,
             title: s.workspaceLoading,
           );
         }
-        if (journeys.error != null && journeys.allJourneys.isEmpty) {
+        if (widget.journeys.error != null &&
+            widget.journeys.allJourneys.isEmpty) {
           return SnaparaState(
             kind: SnaparaStateKind.error,
             title: s.workspaceErrorTitle,
             message: s.workspaceErrorBody,
             action: SnaparaAction(
               label: s.labRetry,
-              onPressed: journeys.load,
+              onPressed: widget.journeys.load,
             ),
           );
         }
 
-        final activeJourney = journeys.activeJourney;
+        final activeJourney = widget.journeys.activeJourney;
+        final transitionedToActive =
+            _lastActiveJourneyId == null && activeJourney != null;
+        _lastActiveJourneyId = activeJourney?.id;
+        if (transitionedToActive) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            final scrollable = Scrollable.maybeOf(context);
+            if (scrollable != null &&
+                scrollable.position.hasPixels &&
+                scrollable.position.pixels != 0) {
+              scrollable.position.jumpTo(0);
+            }
+          });
+        }
+
         if (activeJourney == null) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -202,11 +229,12 @@ class TodayTabView extends StatelessWidget {
               Text(s.journeySetupHeader, style: context.secondaryText),
               const SizedBox(height: SnaparaSpace.md),
               JourneySetupForm(
-                controller: journeys,
-                isPro: isPro,
-                onCompleted: onSyncAll,
+                controller: widget.journeys,
+                isPro: widget.isPro,
+                preferences: widget.preferences,
+                onCompleted: widget.onSyncAll,
               ),
-              if (journeys.archivedJourneys.isNotEmpty) ...[
+              if (widget.journeys.archivedJourneys.isNotEmpty) ...[
                 const SizedBox(height: SnaparaSpace.md),
                 SnaparaAction(
                   label: s.journeysManageTitle,
@@ -215,10 +243,10 @@ class TodayTabView extends StatelessWidget {
                   onPressed: () async {
                     await showJourneyManagerSheet(
                       context,
-                      controller: journeys,
-                      isPro: isPro,
+                      controller: widget.journeys,
+                      isPro: widget.isPro,
                     );
-                    onSyncAll();
+                    widget.onSyncAll();
                   },
                 ),
               ],
@@ -231,8 +259,8 @@ class TodayTabView extends StatelessWidget {
           );
         }
 
-        final selectedDate = today.selectedDate;
-        final summary = today.summary;
+        final selectedDate = widget.today.selectedDate;
+        final summary = widget.today.summary;
         final dayCount = activeJourney.dayNumberOn(selectedDate);
         final durationLabel = activeJourney.durationDays == null
             ? s.journeyDayOpenEnded(dayCount)
@@ -246,10 +274,124 @@ class TodayTabView extends StatelessWidget {
         );
         final events = summary?.events ?? const <TimelineEvent>[];
         final timeFmt = DateFormat.Hm(locale);
+        final streakDays = summary?.streakDays ?? summary?.activeDays ?? 0;
+
+        final capturedPosesToday = <CapturePose>{};
+        final dayCaptures =
+            widget.capture?.captures ?? const <CapturedPhoto>[];
+        for (final item in dayCaptures) {
+          if (item.journey == activeJourney.id &&
+              item.takenAt.year == selectedDate.year &&
+              item.takenAt.month == selectedDate.month &&
+              item.takenAt.day == selectedDate.day) {
+            capturedPosesToday.add(item.pose);
+          }
+        }
+        if (capturedPosesToday.isEmpty &&
+            events.any((e) => e.type == TimelineEventType.photo)) {
+          capturedPosesToday.add(CapturePose.front);
+        }
+
+        final ld = widget.lifestyle.dayData;
+        final nutritionLogged = ld.nutrition.isNotEmpty;
+        final sleepLogged = ld.sleep.isNotEmpty;
+        final activityLogged = ld.activities.isNotEmpty;
+        final completedHabits = ld.habits
+            .where((h) => h.completedToday >= h.targetPerDay)
+            .length;
+        final lifestyleDone =
+            (nutritionLogged ? 1 : 0) +
+            (sleepLogged ? 1 : 0) +
+            (activityLogged ? 1 : 0) +
+            (completedHabits > 0 ? 1 : 0);
+
+        final weights = widget.progress.allWeights;
+        final latestWeightLabel = weights.isEmpty
+            ? '--'
+            : UnitConverter.formatWeight(
+                weights.last.weightGrams,
+                widget.preferences.weightUnit,
+                locale: locale,
+              );
+        final hasWeightToday = weights.any(
+          (w) =>
+              w.recordedAt.year == selectedDate.year &&
+              w.recordedAt.month == selectedDate.month &&
+              w.recordedAt.day == selectedDate.day,
+        );
+        final hasMeasurementToday = widget.progress.allMeasurements.any(
+          (m) =>
+              m.recordedAt.year == selectedDate.year &&
+              m.recordedAt.month == selectedDate.month &&
+              m.recordedAt.day == selectedDate.day,
+        );
+        final bodyLoggedToday = widget.preferences.hideWeightTracking
+            ? hasMeasurementToday
+            : (hasWeightToday || hasMeasurementToday);
+
+        const totalDailyTasks = 4;
+        var completedDailyTasks = 0;
+        if (capturedPosesToday.isNotEmpty ||
+            ((summary?.photoCount ?? 0) > 0 &&
+                events.any((e) => e.type == TimelineEventType.photo))) {
+          completedDailyTasks++;
+        }
+        if (bodyLoggedToday) completedDailyTasks++;
+        if (nutritionLogged || sleepLogged || activityLogged) {
+          completedDailyTasks++;
+        }
+        if (completedHabits > 0 ||
+            events.any((e) => e.type == TimelineEventType.habit)) {
+          completedDailyTasks++;
+        }
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: SnaparaSpace.sm,
+              runSpacing: SnaparaSpace.xs,
+              children: [
+                SnaparaHeading(s.showcaseTodayTitle, page: true),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: SnaparaSpace.md,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: context.palette.surfaceContainer,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: context.palette.primary.withValues(alpha: 0.7),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.local_fire_department_rounded,
+                        size: 16,
+                        color: context.palette.primary,
+                      ),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          s.todayStreakBadge(streakDays),
+                          overflow: TextOverflow.ellipsis,
+                          style: context.metadata.copyWith(
+                            color: context.palette.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: SnaparaSpace.md),
             _ActiveJourneyCard(
               title: activeJourney.title,
               durationLabel: durationLabel,
@@ -261,27 +403,71 @@ class TodayTabView extends StatelessWidget {
               onSwitch: () async {
                 await showJourneyManagerSheet(
                   context,
-                  controller: journeys,
-                  isPro: isPro,
+                  controller: widget.journeys,
+                  isPro: widget.isPro,
                 );
-                onSyncAll();
+                widget.onSyncAll();
               },
+            ),
+            const SizedBox(height: SnaparaSpace.lg),
+            _PoseCheckInCard(
+              title: s.todayPoseCheckInTitle,
+              captureLabel: s.showcaseCapture,
+              capturedPoses: capturedPosesToday,
+              poseLabelBuilder: (pose) => DomainLabels.capturePose(s, pose),
+              onTapPose: (pose) {
+                if (widget.capture != null) {
+                  context.push('/capture/camera?pose=${pose.name}');
+                } else {
+                  context.go(SnaparaTab.capture.path);
+                }
+              },
+              onCapturePressed: () => context.go(SnaparaTab.capture.path),
+            ),
+            const SizedBox(height: SnaparaSpace.lg),
+            _TodayQuickLogCard(
+              title: s.showcaseQuickLog,
+              weightLabel: s.todayQuickLogWeightRow,
+              weightValue: latestWeightLabel,
+              hideWeight: widget.preferences.hideWeightTracking,
+              habitsNutritionLabel: s.todayQuickLogHabitsNutritionRow,
+              habitsNutritionValue: s.todayQuickLogLoggedCount(
+                lifestyleDone,
+                4,
+              ),
+              logCheckInLabel: s.todayLogCheckInAction,
+              onOpenQuickLog: () => _openQuickLog(context, activeJourney),
+              onTapWeight: () async {
+                final changed = await showWeightEditorSheet(
+                  context,
+                  controller: widget.progress,
+                  journeyId: activeJourney.id,
+                  unit: widget.preferences.weightUnit,
+                  defaultDate: selectedDate,
+                );
+                if (changed) widget.onSyncAll();
+              },
+              onTapLifestyle: () => context.go(SnaparaTab.lifestyle.path),
+            ),
+            const SizedBox(height: SnaparaSpace.lg),
+            _DailySummaryCard(
+              title: s.todayDailySummaryTitle,
+              progressLabel: s.todayProgressTodayLabel,
+              completed: completedDailyTasks,
+              total: totalDailyTasks,
+              tasksLabel: s.todayTasksCompleted(
+                completedDailyTasks,
+                totalDailyTasks,
+              ),
             ),
             const SizedBox(height: SnaparaSpace.lg),
             SelectableWeekStrip(
               selectedDate: selectedDate,
               anchorToday: DateTime.now(),
               onSelected: (day) {
-                today.selectDate(day, journeyId: activeJourney.id);
-                lifestyle.load(journeyId: activeJourney.id, day: day);
+                widget.today.selectDate(day, journeyId: activeJourney.id);
+                widget.lifestyle.load(journeyId: activeJourney.id, day: day);
               },
-            ),
-            const SizedBox(height: SnaparaSpace.lg),
-            _TodayPrimaryActions(
-              captureLabel: s.showcaseCapture,
-              quickLogLabel: s.showcaseQuickLog,
-              onCapture: () => context.go(SnaparaTab.capture.path),
-              onQuickLog: () => _openQuickLog(context, activeJourney),
             ),
             const SizedBox(height: SnaparaSpace.lg),
             DecoratedBox(
@@ -351,7 +537,7 @@ class TodayTabView extends StatelessWidget {
                               subtitle:
                                   '${DomainLabels.timelineTitle(s, event)} · ${timeFmt.format(event.occurredAt)}',
                               isLast: index == events.length - 1,
-                              capture: capture,
+                              capture: widget.capture,
                               photo: event.type == TimelineEventType.photo
                                   ? _findPhoto(event.mediaId)
                                   : null,
@@ -492,93 +678,428 @@ class _ActiveJourneyCard extends StatelessWidget {
   );
 }
 
-class _TodayPrimaryActions extends StatelessWidget {
-  const _TodayPrimaryActions({
+class _PoseCheckInCard extends StatelessWidget {
+  const _PoseCheckInCard({
+    required this.title,
     required this.captureLabel,
-    required this.quickLogLabel,
-    required this.onCapture,
-    required this.onQuickLog,
+    required this.capturedPoses,
+    required this.poseLabelBuilder,
+    required this.onTapPose,
+    required this.onCapturePressed,
   });
 
+  final String title;
   final String captureLabel;
-  final String quickLogLabel;
-  final VoidCallback onCapture;
-  final VoidCallback onQuickLog;
+  final Set<CapturePose> capturedPoses;
+  final String Function(CapturePose) poseLabelBuilder;
+  final ValueChanged<CapturePose> onTapPose;
+  final VoidCallback onCapturePressed;
 
   @override
   Widget build(BuildContext context) {
-    final captureBtn = SnaparaAction(
-      label: captureLabel,
-      icon: Icons.camera_alt_outlined,
-      onPressed: onCapture,
-    );
-    final quickLogBtn = Semantics(
-      button: true,
-      child: Material(
-        color: context.palette.surfaceContainerLow,
-        shape: RoundedRectangleBorder(
-          borderRadius: SnaparaShape.control,
-          side: BorderSide(color: context.accentInk, width: 1.2),
+    final palette = context.palette;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: palette.surfaceContainerLow,
+        borderRadius: SnaparaShape.surface,
+        border: Border.all(
+          color: palette.outlineVariant.withValues(alpha: 0.65),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onQuickLog,
-          splashFactory: NoSplash.splashFactory,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: SnaparaSpace.minTarget,
-              minWidth: SnaparaSpace.minTarget,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(SnaparaSpace.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(title, style: context.sectionTitle),
+            const SizedBox(height: SnaparaSpace.md),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final twoColumns =
+                    context.expandedText || constraints.maxWidth < 310;
+                final tiles = [
+                  for (final pose in CapturePose.values)
+                    _PoseCheckInTile(
+                      pose: pose,
+                      label: poseLabelBuilder(pose),
+                      captured: capturedPoses.contains(pose),
+                      onTap: () => onTapPose(pose),
+                    ),
+                ];
+                if (twoColumns) {
+                  final tileWidth = (constraints.maxWidth - SnaparaSpace.sm) / 2;
+                  return Wrap(
+                    spacing: SnaparaSpace.sm,
+                    runSpacing: SnaparaSpace.sm,
+                    children: [
+                      for (final tile in tiles)
+                        SizedBox(width: tileWidth, child: tile),
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    for (var i = 0; i < tiles.length; i++) ...[
+                      Expanded(child: tiles[i]),
+                      if (i < tiles.length - 1)
+                        const SizedBox(width: SnaparaSpace.sm),
+                    ],
+                  ],
+                );
+              },
             ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: SnaparaSpace.lg,
-                vertical: SnaparaSpace.md,
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.add_circle_outline_rounded,
-                    size: 19,
-                    color: context.accentInk,
-                    applyTextScaling: false,
-                  ),
-                  const SizedBox(width: SnaparaSpace.sm),
-                  Flexible(
-                    child: Text(
-                      quickLogLabel,
-                      textAlign: TextAlign.center,
-                      style: context.readingText.copyWith(
-                        color: context.palette.onSurface,
-                        fontWeight: FontWeight.w500,
-                      ),
+            const SizedBox(height: SnaparaSpace.md),
+            SnaparaAction(
+              label: captureLabel,
+              onPressed: onCapturePressed,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PoseCheckInTile extends StatelessWidget {
+  const _PoseCheckInTile({
+    required this.pose,
+    required this.label,
+    required this.captured,
+    required this.onTap,
+  });
+
+  final CapturePose pose;
+  final String label;
+  final bool captured;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Semantics(
+      button: true,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: SnaparaShape.control,
+        splashFactory: NoSplash.splashFactory,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: SnaparaSpace.minTarget),
+          child: Column(
+            children: [
+              AspectRatio(
+                aspectRatio: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: captured
+                        ? palette.surfaceContainer
+                        : palette.surfaceContainerLowest,
+                    borderRadius: SnaparaShape.control,
+                    border: Border.all(
+                      color: captured
+                          ? palette.outlineVariant
+                          : palette.outlineVariant.withValues(alpha: 0.55),
                     ),
                   ),
-                ],
+                  child: Stack(
+                    children: [
+                      Center(
+                        child: Icon(
+                          pose == CapturePose.left || pose == CapturePose.right
+                              ? Icons.accessibility_new_rounded
+                              : Icons.person_outline_rounded,
+                          size: 30,
+                          color: captured
+                              ? palette.onSurface
+                              : palette.onSurfaceVariant,
+                        ),
+                      ),
+                      PositionedDirectional(
+                        top: 5,
+                        end: 5,
+                        child: Icon(
+                          captured
+                              ? Icons.check_circle_rounded
+                              : Icons.add_rounded,
+                          size: 16,
+                          color: captured
+                              ? palette.primary
+                              : palette.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.metadata.copyWith(
+                  color: captured
+                      ? palette.onSurface
+                      : palette.onSurfaceVariant,
+                  fontWeight: captured ? FontWeight.w600 : FontWeight.w400,
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
+  }
+}
 
-    if (context.expandedText) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          captureBtn,
-          const SizedBox(height: SnaparaSpace.sm),
-          quickLogBtn,
-        ],
-      );
-    }
+class _TodayQuickLogCard extends StatelessWidget {
+  const _TodayQuickLogCard({
+    required this.title,
+    required this.weightLabel,
+    required this.weightValue,
+    required this.hideWeight,
+    required this.habitsNutritionLabel,
+    required this.habitsNutritionValue,
+    required this.logCheckInLabel,
+    required this.onOpenQuickLog,
+    required this.onTapWeight,
+    required this.onTapLifestyle,
+  });
 
-    return Row(
-      children: [
-        Expanded(child: captureBtn),
-        const SizedBox(width: SnaparaSpace.md),
-        Expanded(child: quickLogBtn),
-      ],
+  final String title;
+  final String weightLabel;
+  final String weightValue;
+  final bool hideWeight;
+  final String habitsNutritionLabel;
+  final String habitsNutritionValue;
+  final String logCheckInLabel;
+  final VoidCallback onOpenQuickLog;
+  final VoidCallback onTapWeight;
+  final VoidCallback onTapLifestyle;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: palette.surfaceContainerLow,
+        borderRadius: SnaparaShape.surface,
+        border: Border.all(
+          color: palette.outlineVariant.withValues(alpha: 0.65),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(SnaparaSpace.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InkWell(
+              onTap: onOpenQuickLog,
+              borderRadius: SnaparaShape.control,
+              splashFactory: NoSplash.splashFactory,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: SnaparaSpace.minTarget,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(title, style: context.sectionTitle)),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: palette.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (!hideWeight) ...[
+              _QuickLogNavRow(
+                icon: Icons.monitor_weight_outlined,
+                label: weightLabel,
+                value: weightValue,
+                tabularValue: true,
+                onTap: onTapWeight,
+              ),
+              const SnaparaDivider(),
+            ],
+            _QuickLogNavRow(
+              icon: Icons.check_box_outlined,
+              label: habitsNutritionLabel,
+              value: habitsNutritionValue,
+              onTap: onTapLifestyle,
+            ),
+            const SizedBox(height: SnaparaSpace.sm),
+            SnaparaAction(
+              label: logCheckInLabel,
+              kind: SnaparaActionStyle.secondary,
+              outlined: true,
+              onPressed: onOpenQuickLog,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickLogNavRow extends StatelessWidget {
+  const _QuickLogNavRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.onTap,
+    this.tabularValue = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final VoidCallback onTap;
+  final bool tabularValue;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final valueStyle = context.secondaryText.copyWith(
+      color: palette.onSurfaceVariant,
+      fontFeatures: tabularValue ? context.metadata.fontFeatures : null,
+    );
+    return InkWell(
+      onTap: onTap,
+      borderRadius: SnaparaShape.control,
+      splashFactory: NoSplash.splashFactory,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: SnaparaSpace.minTarget),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            if (context.expandedText || constraints.maxWidth < 270) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    Icon(icon, size: 18, color: palette.onSurfaceVariant),
+                    const SizedBox(width: SnaparaSpace.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(label, style: context.readingText),
+                          const SizedBox(height: 2),
+                          Text(value, style: valueStyle),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: palette.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+              );
+            }
+            return Row(
+              children: [
+                Icon(icon, size: 18, color: palette.onSurfaceVariant),
+                const SizedBox(width: SnaparaSpace.sm),
+                Expanded(child: Text(label, style: context.readingText)),
+                const SizedBox(width: SnaparaSpace.sm),
+                Flexible(
+                  child: Text(
+                    value,
+                    textAlign: TextAlign.end,
+                    style: valueStyle,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: palette.onSurfaceVariant,
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _DailySummaryCard extends StatelessWidget {
+  const _DailySummaryCard({
+    required this.title,
+    required this.progressLabel,
+    required this.completed,
+    required this.total,
+    required this.tasksLabel,
+  });
+
+  final String title;
+  final String progressLabel;
+  final int completed;
+  final int total;
+  final String tasksLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final ratio = total <= 0 ? 0.0 : (completed / total).clamp(0.0, 1.0);
+    final pct = (ratio * 100).round();
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: palette.surfaceContainerLow,
+        borderRadius: SnaparaShape.surface,
+        border: Border.all(
+          color: palette.outlineVariant.withValues(alpha: 0.65),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(SnaparaSpace.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(title, style: context.sectionTitle),
+            const SizedBox(height: SnaparaSpace.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    progressLabel,
+                    style: context.readingText,
+                  ),
+                ),
+                Text(
+                  '$pct%',
+                  style: context.secondaryText.copyWith(
+                    color: palette.primary,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: context.metadata.fontFeatures,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: SnaparaSpace.xs),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: LinearProgressIndicator(
+                value: ratio,
+                minHeight: 8,
+                color: palette.primary,
+                backgroundColor: palette.surfaceContainerHigh,
+              ),
+            ),
+            const SizedBox(height: SnaparaSpace.xs),
+            Text(
+              tasksLabel,
+              style: context.metadata.copyWith(
+                color: palette.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

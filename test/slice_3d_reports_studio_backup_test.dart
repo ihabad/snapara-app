@@ -334,8 +334,8 @@ void main() {
         expect(find.text('LifeMovie'), findsOneWidget);
 
         // Export MP4 preview cleanly
-        await tester.ensureVisible(find.text('Export MP4 preview'));
-        await tester.tap(find.text('Export MP4 preview'));
+        await tester.ensureVisible(find.text('Render MP4'));
+        await tester.tap(find.text('Render MP4'));
         await tester.pumpAndSettle();
         expect(find.text('Share file'), findsOneWidget);
         await tester.tap(find.byTooltip('Close'));
@@ -416,7 +416,7 @@ void main() {
         expect(gateway.opened, isNull);
         tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
         await tester.pumpAndSettle();
-        expect(find.text('Unlock private vault'), findsOneWidget);
+        expect(find.text('Biometric Unlock'), findsOneWidget);
         expect(find.text('Create encrypted backup'), findsNothing);
 
         await auth.close();

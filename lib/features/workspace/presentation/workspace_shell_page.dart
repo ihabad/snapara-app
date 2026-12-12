@@ -10,6 +10,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../authentication/domain/account_boundary.dart';
 import '../../authentication/presentation/account_boundary_controller.dart';
 import '../../authentication/presentation/auth_pages.dart';
+import '../../authentication/presentation/authentication_controller.dart';
 import '../../capture/presentation/capture_tab_view.dart';
 import '../../capture/presentation/production_capture_controller.dart';
 import '../../journeys/presentation/journey_controller.dart';
@@ -19,16 +20,19 @@ import '../../progress/presentation/progress_controller.dart';
 import '../../progress/presentation/progress_tab_view.dart';
 import '../../reports/presentation/reports_controller.dart';
 import '../../reports/presentation/reports_tab_view.dart';
+import '../../reports/presentation/vault_backup_controller.dart';
 import '../../settings/presentation/preferences_controller.dart';
 import '../../timeline/presentation/today_controller.dart';
 import '../../timeline/presentation/today_tab_view.dart';
 import '../domain/workspace_section.dart';
+import 'unlock_vault_view.dart';
 import 'workspace_controller.dart';
 
 class WorkspaceShellPage extends StatelessWidget {
   const WorkspaceShellPage({
     required this.currentTab,
     required this.workspace,
+    this.auth,
     this.preferences,
     this.accountBoundary,
     this.journeys,
@@ -37,6 +41,7 @@ class WorkspaceShellPage extends StatelessWidget {
     this.progress,
     this.capture,
     this.reports,
+    this.backup,
     this.onSyncDomainData,
     this.onVerifyOnline,
     super.key,
@@ -44,6 +49,7 @@ class WorkspaceShellPage extends StatelessWidget {
 
   final SnaparaTab currentTab;
   final WorkspaceController workspace;
+  final AuthenticationController? auth;
   final PreferencesController? preferences;
   final AccountBoundaryController? accountBoundary;
   final JourneyController? journeys;
@@ -52,6 +58,7 @@ class WorkspaceShellPage extends StatelessWidget {
   final ProgressController? progress;
   final ProductionCaptureController? capture;
   final ReportsController? reports;
+  final VaultBackupController? backup;
   final VoidCallback? onSyncDomainData;
   final VoidCallback? onVerifyOnline;
 
@@ -85,47 +92,46 @@ class WorkspaceShellPage extends StatelessWidget {
             currentTab != SnaparaTab.capture &&
             currentTab != SnaparaTab.reports);
 
-    return SnaparaScaffold(
-      header: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(20, 4, 12, 0),
-        child: SnaparaTopBar(
-          leading: const Padding(
-            padding: EdgeInsetsDirectional.only(end: 10),
-            child: SnaparaBrandMark(size: 28),
-          ),
-          title: s.showcaseBrand,
-          trailing: SnaparaIconButton(
-            label: s.showcaseProfile,
-            icon: Icons.person_outline_rounded,
-            onPressed: () => context.push('/profile'),
-          ),
-        ),
-      ),
-      content: ListenableBuilder(
-        listenable: workspace,
-        builder: (context, _) {
-          return Column(
+    return ListenableBuilder(
+      listenable: workspace,
+      builder: (context, _) {
+        final isLocked = workspace.stage == WorkspaceStage.vaultLocked;
+        return SnaparaScaffold(
+          header: isLocked
+              ? null
+              : Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(20, 4, 12, 0),
+                  child: SnaparaTopBar(
+                    leading: const Padding(
+                      padding: EdgeInsetsDirectional.only(end: 10),
+                      child: SnaparaBrandMark(size: 28),
+                    ),
+                    title: s.showcaseBrand,
+                    trailing: SnaparaIconButton(
+                      label: s.showcaseProfile,
+                      icon: Icons.person_outline_rounded,
+                      onPressed: () => context.push('/profile'),
+                    ),
+                  ),
+                ),
+          content: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (showTabHeading) ...[
+              if (!isLocked && showTabHeading) ...[
                 SnaparaHeading(tabTitle, page: true),
                 const SizedBox(height: SnaparaSpace.lg),
-              ] else
+              ] else if (!isLocked)
                 const SizedBox(height: SnaparaSpace.sm),
               switch (workspace.stage) {
                 WorkspaceStage.empty || WorkspaceStage.loading => SnaparaState(
                   kind: SnaparaStateKind.loading,
                   title: s.workspaceLoading,
                 ),
-                WorkspaceStage.vaultLocked => SnaparaState(
-                  kind: SnaparaStateKind.error,
-                  title: s.workspaceVaultLockedTitle,
-                  message: s.workspaceVaultLockedBody,
-                  action: SnaparaAction(
-                    label: s.workspaceVaultUnlock,
-                    icon: Icons.lock_open_rounded,
-                    onPressed: workspace.unlockVault,
-                  ),
+                WorkspaceStage.vaultLocked => UnlockVaultView(
+                  onUnlockBiometric: workspace.unlockVault,
+                  backup: backup,
+                  onVaultRestored: onSyncDomainData,
+                  onSignOut: auth?.signOut,
                 ),
                 WorkspaceStage.offlineExpired => SnaparaState(
                   kind: SnaparaStateKind.error,
@@ -149,42 +155,44 @@ class WorkspaceShellPage extends StatelessWidget {
                 WorkspaceStage.ready => _buildReadyTab(context, workspace.overview!),
               },
             ],
-          );
-        },
-      ),
-      dock: SnaparaNavigation(
-        menuLabel: s.showcaseDestinations,
-        closeLabel: s.showcaseClose,
-        selectedIndex: currentTab.index,
-        prominentIndex: SnaparaTab.capture.index,
-        destinations: [
-          SnaparaDestination(
-            s.showcaseToday,
-            Icons.today_rounded,
-            () => context.go(SnaparaTab.today.path),
           ),
-          SnaparaDestination(
-            s.showcaseProgress,
-            Icons.insights_rounded,
-            () => context.go(SnaparaTab.progress.path),
-          ),
-          SnaparaDestination(
-            s.showcaseCapture,
-            Icons.camera_alt_outlined,
-            () => context.go(SnaparaTab.capture.path),
-          ),
-          SnaparaDestination(
-            s.showcaseLifestyle,
-            Icons.favorite_border_rounded,
-            () => context.go(SnaparaTab.lifestyle.path),
-          ),
-          SnaparaDestination(
-            s.showcaseReports,
-            Icons.insert_chart_outlined_rounded,
-            () => context.go(SnaparaTab.reports.path),
-          ),
-        ],
-      ),
+          dock: isLocked
+              ? null
+              : SnaparaNavigation(
+                  menuLabel: s.showcaseDestinations,
+                  closeLabel: s.showcaseClose,
+                  selectedIndex: currentTab.index,
+                  prominentIndex: SnaparaTab.capture.index,
+                  destinations: [
+                    SnaparaDestination(
+                      s.showcaseToday,
+                      Icons.today_rounded,
+                      () => context.go(SnaparaTab.today.path),
+                    ),
+                    SnaparaDestination(
+                      s.showcaseProgress,
+                      Icons.insights_rounded,
+                      () => context.go(SnaparaTab.progress.path),
+                    ),
+                    SnaparaDestination(
+                      s.showcaseCapture,
+                      Icons.camera_alt_outlined,
+                      () => context.go(SnaparaTab.capture.path),
+                    ),
+                    SnaparaDestination(
+                      s.showcaseLifestyle,
+                      Icons.favorite_border_rounded,
+                      () => context.go(SnaparaTab.lifestyle.path),
+                    ),
+                    SnaparaDestination(
+                      s.showcaseReports,
+                      Icons.insert_chart_outlined_rounded,
+                      () => context.go(SnaparaTab.reports.path),
+                    ),
+                  ],
+                ),
+        );
+      },
     );
   }
 

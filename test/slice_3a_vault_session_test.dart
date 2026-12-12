@@ -306,11 +306,11 @@ void main() {
 
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
-      expect(find.text('Unlock private vault'), findsOneWidget);
+      expect(find.text('Biometric Unlock'), findsOneWidget);
       expect(find.text('No active journey yet'), findsNothing);
 
       gateway.nextAuthResult = true;
-      await tester.tap(find.text('Unlock private vault'));
+      await tester.tap(find.text('Biometric Unlock'));
       await tester.pumpAndSettle();
       expect(find.text('No active journey yet'), findsOneWidget);
 

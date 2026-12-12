@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/snapara_tokens.dart';
@@ -7,7 +8,9 @@ import '../../../core/widgets/snapara_fields.dart';
 import '../../../core/widgets/snapara_interactions.dart';
 import '../../../core/widgets/snapara_scaffold.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../authentication/presentation/auth_pages.dart';
 import '../../private_storage/domain/private_storage.dart';
+import '../../settings/presentation/preferences_controller.dart';
 import '../../workspace/presentation/localized_domain_labels.dart';
 import '../domain/journey.dart';
 import '../presentation/journey_controller.dart';
@@ -150,6 +153,7 @@ Future<void> showJourneyEditorSheet(
   required JourneyController controller,
   required bool isPro,
   Journey? editing,
+  PreferencesController? preferences,
 }) => showSnaparaSheet<void>(
   context,
   title: editing == null
@@ -160,6 +164,7 @@ Future<void> showJourneyEditorSheet(
     controller: controller,
     isPro: isPro,
     editing: editing,
+    preferences: preferences,
     inModalSheet: true,
     onCompleted: () {
       if (sheetContext.mounted) Navigator.pop(sheetContext);
@@ -172,6 +177,7 @@ class JourneySetupForm extends StatefulWidget {
     required this.controller,
     required this.isPro,
     this.editing,
+    this.preferences,
     this.inModalSheet = false,
     this.onCompleted,
     super.key,
@@ -180,6 +186,7 @@ class JourneySetupForm extends StatefulWidget {
   final JourneyController controller;
   final bool isPro;
   final Journey? editing;
+  final PreferencesController? preferences;
   final bool inModalSheet;
   final VoidCallback? onCompleted;
 
@@ -198,6 +205,12 @@ class _JourneySetupFormState extends State<JourneySetupForm> {
   late JourneyGoalType _goal =
       widget.editing?.goalType ?? JourneyGoalType.strength;
   late _DurationPreset _durationPreset;
+  late DateTime _startDate = widget.editing?.startedAt ?? DateTime.now();
+  late bool _dailyCheckIn = widget.preferences?.dailyCheckInEnabled ?? true;
+  late TimeOfDay _checkInTime = TimeOfDay(
+    hour: widget.preferences?.dailyCheckInHour ?? 8,
+    minute: widget.preferences?.dailyCheckInMinute ?? 0,
+  );
   bool _saving = false;
 
   @override
@@ -252,7 +265,7 @@ class _JourneySetupFormState extends State<JourneySetupForm> {
       final created = await widget.controller.createJourney(
         title: _title.text.trim(),
         goalType: _goal,
-        startedAt: DateTime.now(),
+        startedAt: _startDate,
         durationDays: durationDays,
         isPro: widget.isPro,
       );
@@ -263,6 +276,13 @@ class _JourneySetupFormState extends State<JourneySetupForm> {
         title: _title.text.trim(),
         goalType: _goal,
         durationDays: durationDays,
+      );
+    }
+    if (ok && widget.preferences != null) {
+      await widget.preferences!.setDailyCheckInReminder(
+        enabled: _dailyCheckIn,
+        hour: _checkInTime.hour,
+        minute: _checkInTime.minute,
       );
     }
     if (!mounted) return;
@@ -282,12 +302,46 @@ class _JourneySetupFormState extends State<JourneySetupForm> {
       (_DurationPreset.openEnded, s.journeyDurationOpenEnded),
     ];
 
-    final cardFields = Column(
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final now = DateTime.now();
+    final isTodayStart =
+        _startDate.year == now.year &&
+        _startDate.month == now.month &&
+        _startDate.day == now.day;
+    final startDateLabel = isTodayStart
+        ? s.journeyStartDateToday
+        : DateFormat.yMMMd(locale).format(_startDate);
+    final formattedReminderTime = DateFormat.jm(locale).format(
+      DateTime(
+        now.year,
+        now.month,
+        now.day,
+        _checkInTime.hour,
+        _checkInTime.minute,
+      ),
+    );
+    final parsedCustom = int.tryParse(_customDays.text.trim());
+    final durationSummary = switch (_durationPreset) {
+      _DurationPreset.d30 => s.journeyDurationDays(30),
+      _DurationPreset.d60 => s.journeyDurationDays(60),
+      _DurationPreset.d90 => s.journeyDurationDays(90),
+      _DurationPreset.openEnded => s.journeyDurationOpenEnded,
+      _DurationPreset.custom => parsedCustom != null
+          ? s.journeyDurationDays(parsedCustom)
+          : s.journeyDurationCustom,
+    };
+
+    final detailsFields = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (!widget.inModalSheet) ...[
           SnaparaHeading(s.journeyCreateCardTitle),
-          const SizedBox(height: SnaparaSpace.lg),
+          const SizedBox(height: SnaparaSpace.xs),
+          Text(
+            s.journeyDetailsTitle,
+            style: context.secondaryText.copyWith(fontWeight: FontWeight.w500),
+          ),
+          const SizedBox(height: SnaparaSpace.md),
         ],
         SnaparaField(
           label: s.journeyTitleFieldLabel,
@@ -385,28 +439,208 @@ class _JourneySetupFormState extends State<JourneySetupForm> {
             },
           ),
         ],
-        const SizedBox(height: SnaparaSpace.lg),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      ],
+    );
+
+    final preferencesCard = DecoratedBox(
+      decoration: BoxDecoration(
+        color: context.palette.surfaceContainerLow,
+        borderRadius: SnaparaShape.surface,
+        border: Border.all(
+          color: context.palette.outlineVariant.withValues(alpha: 0.65),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(SnaparaSpace.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsetsDirectional.only(top: 2),
-              child: Icon(
-                Icons.info_outline_rounded,
-                size: 16,
-                color: context.palette.onSurfaceVariant,
+            Text(
+              s.journeySetupPreferencesTitle,
+              style: context.sectionTitle,
+            ),
+            const SizedBox(height: SnaparaSpace.sm),
+            if (widget.editing == null) ...[
+              InkWell(
+                onTap: () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: _startDate,
+                    firstDate: DateTime(now.year - 1, now.month, now.day),
+                    lastDate: DateTime(now.year, now.month + 3, now.day),
+                  );
+                  if (picked != null && mounted) {
+                    setState(() => _startDate = picked);
+                  }
+                },
+                borderRadius: SnaparaShape.control,
+                splashFactory: NoSplash.splashFactory,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: SnaparaSpace.minTarget,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          s.journeyStartDateLabel,
+                          style: context.readingText,
+                        ),
+                      ),
+                      const SizedBox(width: SnaparaSpace.sm),
+                      Text(
+                        startDateLabel,
+                        style: context.secondaryText.copyWith(
+                          color: context.palette.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(width: SnaparaSpace.xs),
+                      Icon(
+                        Icons.calendar_today_outlined,
+                        size: 16,
+                        color: context.palette.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SnaparaDivider(),
+            ],
+            ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: SnaparaSpace.minTarget,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      s.journeyTargetDurationLabel,
+                      style: context.readingText,
+                    ),
+                  ),
+                  const SizedBox(width: SnaparaSpace.sm),
+                  Text(
+                    durationSummary,
+                    style: context.secondaryText.copyWith(
+                      color: context.palette.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(width: SnaparaSpace.sm),
-            Expanded(
-              child: Text(
-                s.journeyTierComparison,
-                style: context.secondaryText.copyWith(fontSize: 12.5),
+            const SnaparaDivider(),
+            ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: SnaparaSpace.minTarget,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      s.journeyDailyCheckInLabel,
+                      style: context.readingText,
+                    ),
+                  ),
+                  if (_dailyCheckIn)
+                    InkWell(
+                      onTap: () async {
+                        final picked = await showTimePicker(
+                          context: context,
+                          initialTime: _checkInTime,
+                        );
+                        if (picked != null && mounted) {
+                          setState(() => _checkInTime = picked);
+                        }
+                      },
+                      borderRadius: SnaparaShape.control,
+                      splashFactory: NoSplash.splashFactory,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: SnaparaSpace.minTarget,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: SnaparaSpace.sm,
+                          ),
+                          child: Center(
+                            widthFactor: 1,
+                            child: Text(
+                              formattedReminderTime,
+                              style: context.secondaryText.copyWith(
+                                color: context.palette.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  Switch.adaptive(
+                    value: _dailyCheckIn,
+                    activeTrackColor: context.palette.primary,
+                    onChanged: (value) =>
+                        setState(() => _dailyCheckIn = value),
+                  ),
+                ],
               ),
             ),
           ],
         ),
-      ],
+      ),
+    );
+
+    final privacyNoteCard = DecoratedBox(
+      decoration: BoxDecoration(
+        color: context.palette.surfaceContainerLow,
+        borderRadius: SnaparaShape.surface,
+        border: Border.all(
+          color: context.palette.outlineVariant.withValues(alpha: 0.65),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(SnaparaSpace.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              s.journeyPrivacyPlanNoteTitle,
+              style: context.sectionTitle,
+            ),
+            const SizedBox(height: SnaparaSpace.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.isPro
+                            ? s.journeyProUnlimitedActive
+                            : s.journeyFreePlanOneActive,
+                        style: context.readingText,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        widget.isPro
+                            ? s.journeyTierComparison
+                            : s.journeyProFeaturesAvailable,
+                        style: context.secondaryText.copyWith(
+                          color: context.palette.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: SnaparaSpace.sm),
+                Icon(
+                  Icons.check_circle_rounded,
+                  size: 20,
+                  color: context.palette.primary,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
 
     final ctaLabel = widget.editing == null
@@ -428,8 +662,37 @@ class _JourneySetupFormState extends State<JourneySetupForm> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (!widget.inModalSheet && widget.editing == null) ...[
+                Center(
+                  child: Column(
+                    children: [
+                      const SnaparaBrandMark(size: 40),
+                      const SizedBox(height: SnaparaSpace.xs),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.lock_outline_rounded,
+                            size: 14,
+                            color: context.palette.primary,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            s.journeyEncryptedVaultLabel,
+                            style: context.metadata.copyWith(
+                              color: context.palette.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: SnaparaSpace.lg),
+              ],
               if (widget.inModalSheet)
-                cardFields
+                detailsFields
               else
                 DecoratedBox(
                   decoration: BoxDecoration(
@@ -443,9 +706,15 @@ class _JourneySetupFormState extends State<JourneySetupForm> {
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(SnaparaSpace.lg),
-                    child: cardFields,
+                    child: detailsFields,
                   ),
                 ),
+              if (!widget.inModalSheet) ...[
+                const SizedBox(height: SnaparaSpace.md),
+                preferencesCard,
+                const SizedBox(height: SnaparaSpace.md),
+                privacyNoteCard,
+              ],
               if (errorText != null) ...[
                 const SizedBox(height: SnaparaSpace.md),
                 Semantics(
@@ -460,6 +729,26 @@ class _JourneySetupFormState extends State<JourneySetupForm> {
                 label: ctaLabel,
                 onPressed: _saving ? null : _submit,
               ),
+              if (!widget.inModalSheet) ...[
+                const SizedBox(height: SnaparaSpace.sm),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.lock_outline_rounded,
+                      size: 13,
+                      color: context.palette.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      s.captureEncryptedBadge,
+                      style: context.metadata.copyWith(
+                        color: context.palette.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         );

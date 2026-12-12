@@ -290,17 +290,45 @@ internal object JournalCatalogDao {
                 "WHERE c.journey=? AND m.pending=0 AND NOT EXISTS (SELECT 1 FROM recently_deleted rd WHERE rd.media_id=m.id)",
             arrayOf(activeId),
         ).use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else 0 }
-        val activeDays = db.rawQuery(
-            "SELECT COUNT(DISTINCT date(occurred_at / 1000, 'unixepoch', 'localtime')) FROM timeline_events " +
+        val dayStrings = db.rawQuery(
+            "SELECT DISTINCT date(occurred_at / 1000, 'unixepoch', 'localtime') FROM timeline_events " +
                 "WHERE journey_id=? AND (media_id IS NULL OR NOT EXISTS (SELECT 1 FROM recently_deleted rd WHERE rd.media_id=timeline_events.media_id))",
             arrayOf(activeId),
-        ).use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else 0 }
+        ).use { cursor ->
+            buildSet {
+                while (cursor.moveToNext()) {
+                    cursor.getString(0)?.let { add(it) }
+                }
+            }
+        }
+        val activeDays = dayStrings.size
+        val streakDays = computeConsecutiveStreak(dayStrings, dayStartMs)
         return mapOf(
             "journey" to journey,
             "events" to events,
             "photoCount" to photoCount,
             "activeDays" to activeDays,
+            "streakDays" to streakDays,
         )
+    }
+
+    private fun computeConsecutiveStreak(days: Set<String>, anchorDayStartMs: Long): Int {
+        if (days.isEmpty()) return 0
+        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+        val cal = java.util.Calendar.getInstance().apply { timeInMillis = anchorDayStartMs }
+        var key = fmt.format(cal.time)
+        if (!days.contains(key)) {
+            cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
+            key = fmt.format(cal.time)
+            if (!days.contains(key)) return 0
+        }
+        var streak = 0
+        while (days.contains(key)) {
+            streak++
+            cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
+            key = fmt.format(cal.time)
+        }
+        return streak
     }
 
     // -------------------------------------------------------------------------

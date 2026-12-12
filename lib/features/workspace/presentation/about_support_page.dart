@@ -1,0 +1,389 @@
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/theme/snapara_tokens.dart';
+import '../../../core/widgets/snapara_components.dart';
+import '../../../core/widgets/snapara_scaffold.dart';
+import '../../../l10n/generated/app_localizations.dart';
+import '../../authentication/presentation/auth_pages.dart';
+import 'snapara_tab_dock.dart';
+
+class AboutSupportPage extends StatelessWidget {
+  const AboutSupportPage({super.key});
+
+  static const String appVersion = '1.0.0';
+  static const String appBuildNumber = '1';
+  static const String supportEmail = 'support@snapara.app';
+
+  Future<void> _showInfoSheet(
+    BuildContext context, {
+    required String title,
+    required String body,
+    String? copyValue,
+  }) async {
+    final s = AppLocalizations.of(context);
+    await showSnaparaSheet<void>(
+      context,
+      title: title,
+      closeLabel: s.showcaseClose,
+      builder: (sheetCtx) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(body, style: sheetCtx.readingText),
+          if (copyValue != null) ...[
+            const SizedBox(height: SnaparaSpace.md),
+            SnaparaAction(
+              label: copyValue,
+              icon: Icons.copy_rounded,
+              kind: SnaparaActionStyle.secondary,
+              outlined: true,
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: copyValue));
+                if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+              },
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppLocalizations.of(context);
+    final palette = context.palette;
+
+    return SnaparaScaffold(
+      header: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 16, 0),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: SnaparaSpace.minTarget),
+          child: Row(
+            children: [
+              BackButton(
+                onPressed: () {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go('/profile');
+                  }
+                },
+              ),
+              Expanded(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const SnaparaBrandMark(size: 20),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        s.showcaseBrand,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.readingText.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: s.showcaseProfile,
+                icon: const Icon(Icons.person_outline_rounded, size: 20),
+                style: IconButton.styleFrom(
+                  minimumSize: const Size.square(SnaparaSpace.minTarget),
+                ),
+                onPressed: () => context.go('/profile'),
+              ),
+            ],
+          ),
+        ),
+      ),
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SnaparaHeading(s.settingsAboutAndSupport, page: true),
+          const SizedBox(height: SnaparaSpace.xs),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: SnaparaSpace.md,
+                vertical: 4,
+              ),
+              decoration: BoxDecoration(
+                color: palette.primary.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: palette.primary.withValues(alpha: 0.5),
+                ),
+              ),
+              child: Text(
+                s.aboutVersionBadge(appVersion, appBuildNumber),
+                style: context.metadata.copyWith(
+                  color: palette.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: SnaparaSpace.lg),
+          Center(
+            child: Column(
+              children: [
+                Container(
+                  width: 82,
+                  height: 82,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: palette.surfaceContainer,
+                    borderRadius: SnaparaShape.surface,
+                    border: Border.all(
+                      color: palette.primary.withValues(alpha: 0.35),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: palette.primary.withValues(alpha: 0.16),
+                        blurRadius: 24,
+                        spreadRadius: 2,
+                      ),
+                    ],
+                  ),
+                  child: const SnaparaBrandMark(size: 52),
+                ),
+                const SizedBox(height: SnaparaSpace.md),
+                Text(
+                  s.showcaseBrand,
+                  style: context.sectionTitle.copyWith(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  s.showcaseWelcomeTitle,
+                  textAlign: TextAlign.center,
+                  style: context.secondaryText.copyWith(
+                    color: palette.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: SnaparaSpace.lg),
+          Text(
+            s.aboutAppLegalSection,
+            style: context.metadata.copyWith(
+              color: palette.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: SnaparaSpace.xs),
+          SnaparaSurface(
+            padding: EdgeInsets.zero,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _AboutRow(
+                  title: s.aboutVersionLabel,
+                  trailingValue: '$appVersion ($appBuildNumber)',
+                ),
+                const SnaparaDivider(indent: SnaparaSpace.lg),
+                _AboutRow(
+                  icon: Icons.lock_outline_rounded,
+                  title: s.aboutPrivacyPolicy,
+                  onTap: () => context.push('/profile/privacy'),
+                ),
+                const SnaparaDivider(indent: SnaparaSpace.lg),
+                _AboutRow(
+                  title: s.aboutTermsOfService,
+                  onTap: () => _showInfoSheet(
+                    context,
+                    title: s.aboutTermsOfService,
+                    body: s.aboutTermsBody,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: SnaparaSpace.lg),
+          Text(
+            s.aboutHelpSupportSection,
+            style: context.metadata.copyWith(
+              color: palette.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: SnaparaSpace.xs),
+          SnaparaSurface(
+            padding: EdgeInsets.zero,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _AboutRow(
+                  icon: Icons.chat_bubble_outline_rounded,
+                  title: s.aboutSupportHelpCenter,
+                  onTap: () => _showInfoSheet(
+                    context,
+                    title: s.aboutSupportHelpCenter,
+                    body: '${s.privacyTransparencyBody}\n\n${s.privacyGuaranteeBody}',
+                    copyValue: supportEmail,
+                  ),
+                ),
+                const SnaparaDivider(indent: SnaparaSpace.lg),
+                _AboutRow(
+                  title: s.aboutContactSupport,
+                  subtitle: supportEmail,
+                  onTap: () => _showInfoSheet(
+                    context,
+                    title: s.aboutContactSupport,
+                    body: '${s.privacySupportLabel}\n$supportEmail',
+                    copyValue: supportEmail,
+                  ),
+                ),
+                const SnaparaDivider(indent: SnaparaSpace.lg),
+                _AboutRow(
+                  title: s.aboutFaq,
+                  onTap: () => _showInfoSheet(
+                    context,
+                    title: s.aboutFaq,
+                    body: s.aboutFaqBody,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: SnaparaSpace.lg),
+          Text(
+            s.aboutCommunitySection,
+            style: context.metadata.copyWith(
+              color: palette.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: SnaparaSpace.xs),
+          SnaparaSurface(
+            padding: EdgeInsets.zero,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _AboutRow(
+                  title: s.aboutOpenSourceLicenses,
+                  onTap: () => showLicensePage(
+                    context: context,
+                    applicationName: s.showcaseBrand,
+                    applicationVersion: '$appVersion ($appBuildNumber)',
+                  ),
+                ),
+                const SnaparaDivider(indent: SnaparaSpace.lg),
+                _AboutRow(
+                  title: s.aboutRateSnapara,
+                  onTap: () => _showInfoSheet(
+                    context,
+                    title: s.aboutRateSnapara,
+                    body: s.aboutRatePendingBody,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: SnaparaSpace.lg),
+          Text(
+            s.weightMedicalDisclaimer,
+            textAlign: TextAlign.center,
+            style: context.metadata.copyWith(color: palette.onSurfaceVariant),
+          ),
+        ],
+      ),
+      dock: const SnaparaTabDock(),
+    );
+  }
+}
+
+class _AboutRow extends StatelessWidget {
+  const _AboutRow({
+    required this.title,
+    this.icon,
+    this.subtitle,
+    this.trailingValue,
+    this.onTap,
+  });
+
+  final String title;
+  final IconData? icon;
+  final String? subtitle;
+  final String? trailingValue;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return InkWell(
+      onTap: onTap,
+      splashFactory: NoSplash.splashFactory,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: SnaparaSpace.minTarget),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: SnaparaSpace.lg,
+            vertical: SnaparaSpace.md,
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final narrow =
+                  context.expandedText || constraints.maxWidth < 260;
+              if (narrow && trailingValue != null) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: context.readingText),
+                    const SizedBox(height: 2),
+                    Text(trailingValue!, style: context.secondaryText),
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: 18, color: palette.onSurfaceVariant),
+                    const SizedBox(width: SnaparaSpace.sm),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title, style: context.readingText),
+                        if (subtitle != null) ...[
+                          const SizedBox(height: 2),
+                          Text(subtitle!, style: context.metadata),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (trailingValue != null) ...[
+                    const SizedBox(width: SnaparaSpace.sm),
+                    Flexible(
+                      child: Text(
+                        trailingValue!,
+                        textAlign: TextAlign.end,
+                        style: context.secondaryText,
+                      ),
+                    ),
+                  ] else if (onTap != null) ...[
+                    const SizedBox(width: SnaparaSpace.xs),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: palette.onSurfaceVariant,
+                    ),
+                  ],
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}

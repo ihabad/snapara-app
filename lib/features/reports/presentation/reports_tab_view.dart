@@ -454,7 +454,7 @@ class _ReportsTabViewState extends State<ReportsTabView> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ResponsiveSectionHeader(
-              title: SnaparaHeading(s.showcaseReports, page: true),
+              title: SnaparaHeading(s.reportsAndStudioHeading, page: true),
               action: SnaparaIconButton(
                 label: s.studioRangeCustom,
                 icon: Icons.date_range_outlined,
@@ -599,6 +599,17 @@ class _ReportsTabViewState extends State<ReportsTabView> {
                           ? null
                           : () => _exportAutoMovieDirect(summary),
                     ),
+                    const SizedBox(height: SnaparaSpace.xs),
+                    Text(
+                      '${s.reportsStylePrefix} ${switch (activeStyle) {
+                        StudioStyle.cinematic => s.reportsStyleCinematicChip,
+                        StudioStyle.social => s.reportsStyleRevealChip,
+                        StudioStyle.minimal => s.reportsStyleMinimalChip,
+                      }}',
+                      style: context.metadata.copyWith(
+                        color: context.palette.onSurfaceVariant,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -658,23 +669,16 @@ class _ReportsTabViewState extends State<ReportsTabView> {
                       ],
                     ),
                     const SizedBox(height: SnaparaSpace.sm),
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Semantics(
-                        button: true,
-                        child: Material(
-                          color: context.palette.surfaceContainerLowest,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
-                            side: BorderSide(
-                              color: context.palette.outlineVariant.withValues(
-                                alpha: 0.7,
-                              ),
-                            ),
-                          ),
-                          clipBehavior: Clip.antiAlias,
+                    Wrap(
+                      spacing: SnaparaSpace.sm,
+                      runSpacing: SnaparaSpace.xs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Semantics(
+                          button: true,
                           child: InkWell(
                             onTap: () => _openPrivacyAndBmiSheet(summary),
+                            borderRadius: SnaparaShape.control,
                             splashFactory: NoSplash.splashFactory,
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(
@@ -682,49 +686,66 @@ class _ReportsTabViewState extends State<ReportsTabView> {
                               ),
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: SnaparaSpace.md,
-                                  vertical: SnaparaSpace.xs,
+                                  horizontal: SnaparaSpace.xs,
                                 ),
-                                child: Wrap(
-                                  spacing: SnaparaSpace.xs,
-                                  crossAxisAlignment:
-                                      WrapCrossAlignment.center,
-                                  children: [
-                                    Text(
-                                      s.reportsFaceMaskPrefix,
-                                      style: context.secondaryText,
+                                child: Center(
+                                  widthFactor: 1,
+                                  child: Text(
+                                    s.reportsFaceMaskPrefix,
+                                    style: context.secondaryText.copyWith(
+                                      fontWeight: FontWeight.w500,
                                     ),
-                                    DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        color: context
-                                            .palette
-                                            .surfaceContainerHighest,
-                                        borderRadius: BorderRadius.circular(14),
-                                      ),
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                          vertical: 3,
-                                        ),
-                                        child: Text(
-                                          _faceMaskShortLabel(
-                                            s,
-                                            widget.reports.privacy.facePrivacyMode,
-                                          ),
-                                          style: context.secondaryText.copyWith(
-                                            color: context.palette.onSurface,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: context.palette.surfaceContainerLowest,
+                            borderRadius: SnaparaShape.control,
+                            border: Border.all(
+                              color: context.palette.outlineVariant.withValues(
+                                alpha: 0.7,
+                              ),
+                            ),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(2),
+                            child: Wrap(
+                              spacing: 2,
+                              runSpacing: 2,
+                              children: [
+                                for (final mode in FacePrivacyMode.values)
+                                  _StyleChoicePill(
+                                    label: _faceMaskShortLabel(s, mode),
+                                    selected:
+                                        widget.reports.privacy.facePrivacyMode ==
+                                        mode,
+                                    onTap: () {
+                                      widget.reports.updatePrivacy(
+                                        widget.reports.privacy.copyWith(
+                                          facePrivacyMode: mode,
+                                        ),
+                                      );
+                                      widget.preferences
+                                          .setExportPrivacyDefaults(
+                                            facePrivacyMode: mode,
+                                            hideIdentityOnExport: widget
+                                                .preferences
+                                                .hideIdentityOnExport,
+                                            hideDatesOnExport: widget
+                                                .preferences
+                                                .hideDatesOnExport,
+                                          );
+                                    },
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: SnaparaSpace.md),
                     _LimeOutlinedActionButton(

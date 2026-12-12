@@ -61,6 +61,12 @@ final class AppPreferences {
     this.facePrivacyMode = FacePrivacyMode.none,
     this.hideIdentityOnExport = false,
     this.hideDatesOnExport = false,
+    this.dailyCheckInEnabled = true,
+    this.dailyCheckInHour = 8,
+    this.dailyCheckInMinute = 0,
+    this.weeklyProgressEnabled = true,
+    this.milestoneAlertsEnabled = true,
+    this.securityNotificationsEnabled = true,
   });
 
   final ThemeMode themeMode;
@@ -73,6 +79,12 @@ final class AppPreferences {
   final FacePrivacyMode facePrivacyMode;
   final bool hideIdentityOnExport;
   final bool hideDatesOnExport;
+  final bool dailyCheckInEnabled;
+  final int dailyCheckInHour;
+  final int dailyCheckInMinute;
+  final bool weeklyProgressEnabled;
+  final bool milestoneAlertsEnabled;
+  final bool securityNotificationsEnabled;
 
   static const supportedLocales = [
     Locale('en'),
@@ -96,6 +108,12 @@ final class AppPreferences {
     FacePrivacyMode? facePrivacyMode,
     bool? hideIdentityOnExport,
     bool? hideDatesOnExport,
+    bool? dailyCheckInEnabled,
+    int? dailyCheckInHour,
+    int? dailyCheckInMinute,
+    bool? weeklyProgressEnabled,
+    bool? milestoneAlertsEnabled,
+    bool? securityNotificationsEnabled,
   }) => AppPreferences(
     themeMode: themeMode ?? this.themeMode,
     locale: clearLocale ? null : (locale ?? this.locale),
@@ -107,6 +125,14 @@ final class AppPreferences {
     facePrivacyMode: facePrivacyMode ?? this.facePrivacyMode,
     hideIdentityOnExport: hideIdentityOnExport ?? this.hideIdentityOnExport,
     hideDatesOnExport: hideDatesOnExport ?? this.hideDatesOnExport,
+    dailyCheckInEnabled: dailyCheckInEnabled ?? this.dailyCheckInEnabled,
+    dailyCheckInHour: dailyCheckInHour ?? this.dailyCheckInHour,
+    dailyCheckInMinute: dailyCheckInMinute ?? this.dailyCheckInMinute,
+    weeklyProgressEnabled: weeklyProgressEnabled ?? this.weeklyProgressEnabled,
+    milestoneAlertsEnabled:
+        milestoneAlertsEnabled ?? this.milestoneAlertsEnabled,
+    securityNotificationsEnabled:
+        securityNotificationsEnabled ?? this.securityNotificationsEnabled,
   );
 
   @override
@@ -122,7 +148,13 @@ final class AppPreferences {
           backupReminderEnabled == other.backupReminderEnabled &&
           facePrivacyMode == other.facePrivacyMode &&
           hideIdentityOnExport == other.hideIdentityOnExport &&
-          hideDatesOnExport == other.hideDatesOnExport;
+          hideDatesOnExport == other.hideDatesOnExport &&
+          dailyCheckInEnabled == other.dailyCheckInEnabled &&
+          dailyCheckInHour == other.dailyCheckInHour &&
+          dailyCheckInMinute == other.dailyCheckInMinute &&
+          weeklyProgressEnabled == other.weeklyProgressEnabled &&
+          milestoneAlertsEnabled == other.milestoneAlertsEnabled &&
+          securityNotificationsEnabled == other.securityNotificationsEnabled;
 
   @override
   int get hashCode => Object.hash(
@@ -136,5 +168,11 @@ final class AppPreferences {
     facePrivacyMode,
     hideIdentityOnExport,
     hideDatesOnExport,
+    dailyCheckInEnabled,
+    dailyCheckInHour,
+    dailyCheckInMinute,
+    weeklyProgressEnabled,
+    milestoneAlertsEnabled,
+    securityNotificationsEnabled,
   );
 }

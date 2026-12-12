@@ -1016,48 +1016,267 @@ class VerifyAndStatusPage extends StatelessWidget {
           _ => null,
         };
 
+        final isUnverified = auth.stage == AuthenticationStage.unverified;
+        final palette = context.palette;
+
         return SnaparaScaffold(
           content: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: SnaparaSpace.lg),
-              const Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: SnaparaBrandMark(size: 46),
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: SnaparaSpace.minTarget,
+                ),
+                child: Row(
+                  children: [
+                    BackButton(onPressed: auth.working ? null : auth.signOut),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            isUnverified
+                                ? s.verifyEmailHeading
+                                : s.showcaseBrand,
+                            textAlign: TextAlign.center,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.readingText.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.lock_outline_rounded,
+                                size: 12,
+                                color: palette.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  s.captureEncryptedBadge,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: context.metadata.copyWith(
+                                    color: palette.onSurfaceVariant,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: s.authSignOut,
+                      icon: const Icon(Icons.person_outline_rounded, size: 20),
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size.square(SnaparaSpace.minTarget),
+                      ),
+                      onPressed: auth.working ? null : auth.signOut,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: SnaparaSpace.md),
+              Center(
+                child: Column(
+                  children: [
+                    const SnaparaBrandMark(size: 48),
+                    const SizedBox(height: SnaparaSpace.xs),
+                    Text(
+                      s.showcaseBrand,
+                      style: context.sectionTitle.copyWith(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      s.showcaseWelcomeTitle,
+                      textAlign: TextAlign.center,
+                      style: context.metadata.copyWith(
+                        color: palette.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: SnaparaSpace.xl),
+              _AuthCardContainer(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (isUnverified) ...[
+                      SnaparaHeading(
+                        s.verifyYourEmailCardTitle,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: SnaparaSpace.sm),
+                      Text(
+                        s.verifyEmailCardBody,
+                        textAlign: TextAlign.center,
+                        style: context.secondaryText,
+                      ),
+                      if (auth.email != null) ...[
+                        const SizedBox(height: SnaparaSpace.xs),
+                        Text(
+                          auth.email!,
+                          textAlign: TextAlign.center,
+                          style: context.metadata.copyWith(
+                            color: palette.onSurface,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: SnaparaSpace.lg),
+                      Center(
+                        child: Container(
+                          width: 72,
+                          height: 72,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: palette.surfaceContainerHigh,
+                            borderRadius: SnaparaShape.surface,
+                            boxShadow: [
+                              BoxShadow(
+                                color: palette.primary.withValues(alpha: 0.18),
+                                blurRadius: 20,
+                                spreadRadius: 2,
+                              ),
+                            ],
+                          ),
+                          child: Icon(
+                            Icons.mark_email_read_outlined,
+                            size: 38,
+                            color: palette.primary,
+                          ),
+                        ),
+                      ),
+                    ] else ...[
+                      SnaparaHeading(
+                        title,
+                        page: true,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: SnaparaSpace.md),
+                      Text(
+                        message,
+                        textAlign: TextAlign.center,
+                        style: context.readingText,
+                      ),
+                    ],
+                    const SizedBox(height: SnaparaSpace.lg),
+                    if (working) ...[
+                      LinearProgressIndicator(semanticsLabel: s.authChecking),
+                      const SizedBox(height: SnaparaSpace.md),
+                    ],
+                    if (notice != null) ...[
+                      Semantics(
+                        liveRegion: true,
+                        child: SnaparaStatus(
+                          notice,
+                          icon: auth.notice ==
+                                  AuthenticationNotice.verificationSent
+                              ? Icons.mark_email_read_outlined
+                              : Icons.info_outline_rounded,
+                        ),
+                      ),
+                      const SizedBox(height: SnaparaSpace.md),
+                    ],
+                    if (isUnverified && showResend) ...[
+                      SnaparaAction(
+                        label: s.authResendVerification,
+                        onPressed: working ? null : auth.resendVerification,
+                      ),
+                      if (retry != null) ...[
+                        const SizedBox(height: SnaparaSpace.sm),
+                        SnaparaAction(
+                          label: s.authCheckAgain,
+                          kind: SnaparaActionStyle.secondary,
+                          outlined: true,
+                          onPressed: working ? null : retry,
+                        ),
+                      ],
+                      const SizedBox(height: SnaparaSpace.md),
+                      Text(
+                        s.verifySpamHint,
+                        textAlign: TextAlign.center,
+                        style: context.metadata.copyWith(
+                          color: palette.onSurfaceVariant,
+                        ),
+                      ),
+                    ] else ...[
+                      if (retry != null)
+                        SnaparaAction(
+                          label: s.labRetry,
+                          onPressed: working ? null : retry,
+                        ),
+                      if (showResend) ...[
+                        const SizedBox(height: SnaparaSpace.sm),
+                        SnaparaAction(
+                          label: s.authResendVerification,
+                          kind: SnaparaActionStyle.secondary,
+                          onPressed: working ? null : auth.resendVerification,
+                        ),
+                      ],
+                    ],
+                  ],
+                ),
               ),
               const SizedBox(height: SnaparaSpace.lg),
-              SnaparaHeading(title, page: true),
-              const SizedBox(height: SnaparaSpace.md),
-              Text(message, style: context.readingText),
-              const SizedBox(height: SnaparaSpace.xl),
-              if (working) ...[
-                LinearProgressIndicator(semanticsLabel: s.authChecking),
-                const SizedBox(height: SnaparaSpace.lg),
-              ],
-              if (notice != null) ...[
-                Semantics(
-                  liveRegion: true,
-                  child: SnaparaSurface(
-                    child: Text(notice, style: context.readingText),
+              Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: SnaparaSpace.lg,
+                    vertical: SnaparaSpace.sm,
+                  ),
+                  decoration: BoxDecoration(
+                    color: palette.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: palette.primary.withValues(alpha: 0.55),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.lock_outline_rounded,
+                        size: 16,
+                        color: palette.primary,
+                      ),
+                      const SizedBox(width: SnaparaSpace.sm),
+                      Flexible(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              s.captureEncryptedBadge,
+                              style: context.metadata.copyWith(
+                                color: palette.primary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Text(
+                              s.authSplashLocalFirstCaption,
+                              style: context.metadata.copyWith(
+                                color: palette.onSurfaceVariant,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: SnaparaSpace.md),
-              ],
-              if (retry != null)
-                SnaparaAction(
-                  label: auth.stage == AuthenticationStage.unverified
-                      ? s.authCheckAgain
-                      : s.labRetry,
-                  onPressed: working ? null : retry,
-                ),
-              if (showResend) ...[
-                const SizedBox(height: SnaparaSpace.sm),
-                SnaparaAction(
-                  label: s.authResendVerification,
-                  kind: SnaparaActionStyle.secondary,
-                  onPressed: working ? null : auth.resendVerification,
-                ),
-              ],
+              ),
               const SizedBox(height: SnaparaSpace.sm),
               SnaparaAction(
                 label: s.authSignOut,
