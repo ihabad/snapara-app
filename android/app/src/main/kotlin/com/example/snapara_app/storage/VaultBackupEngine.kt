@@ -13,6 +13,7 @@ import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.io.EOFException
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
@@ -565,6 +566,7 @@ internal object VaultBackupEngine {
             if (slotToDelete != null) {
                 PartitionKeys.deleteKeySlot(identity.partition, slotToDelete)
             }
+            if (error is EOFException) fail("integrity")
             throw error
         } finally {
             secretBytes.fill(0)

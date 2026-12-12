@@ -240,6 +240,10 @@ internal class PartitionKeys(
             runCatching { keyStore().deleteEntry(alias(partition, synthetic = false, slot = slot)) }
         }
 
+        fun deleteUncommittedProductionAlias(partition: String) {
+            runCatching { keyStore().deleteEntry(alias(partition, synthetic = false, slot = null)) }
+        }
+
         fun deleteProductionKeys(partition: String, oldSlot: String? = null) {
             runCatching { keyStore().deleteEntry(alias(partition, synthetic = false, slot = null)) }
             if (oldSlot != null) {

@@ -417,7 +417,7 @@
   "backupNoneYetLabel": "Belum ada cadangan tercatat di perangkat ini.",
   "backupReminderLabel": "Pengingat cadangan lokal (setiap 14 hari)",
   "zipExportAction": "Ekspor foto asli (ZIP)",
-  "zipExportWarningTitle": "Ekspor ZIP berisi foto tidak terenkripsi beserta metadatanya dan mengecualikan Baru dihapus secara bawaan. Lanjutkan?",
+  "zipExportWarningTitle": "Ekspor ZIP berisi foto tidak terenkripsi beserta metadata EXIF & lokasi GPS asli, dan mengecualikan Baru dihapus secara bawaan. Lanjutkan?",
   "eraseLocalVaultAction": "Hapus data brankas lokal",
   "eraseLocalVaultConfirm": "Tindakan ini menghapus semua foto terenkripsi, catatan, dan kunci lokal di perangkat ini sambil mempertahankan akun dan langganan Anda. Lanjutkan?",
   "deleteAccountAction": "Hapus akun & semua data",

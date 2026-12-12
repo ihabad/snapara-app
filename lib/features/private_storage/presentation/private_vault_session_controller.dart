@@ -288,9 +288,16 @@ final class PrivateVaultSessionController extends ChangeNotifier
         }
       }
     } else {
-      if (observeAppLifecycle &&
-          _visibility == PrivateAppVisibility.background) {
-        throw const StorageException(StorageFailure.locked);
+      if (observeAppLifecycle) {
+        if (_visibility == PrivateAppVisibility.inactive) {
+          await _waitForForegroundResume();
+        }
+        if (_disposed || generation != _generation || _identity != identity) {
+          throw const StorageException(StorageFailure.locked);
+        }
+        if (_visibility == PrivateAppVisibility.background) {
+          throw const StorageException(StorageFailure.locked);
+        }
       }
       if (facts != null) {
         _presence.updateSecurity(
@@ -305,7 +312,29 @@ final class PrivateVaultSessionController extends ChangeNotifier
     }
 
     if (!_vaultOpen) {
-      await _gateway.open(identity);
+      try {
+        await _gateway.open(identity);
+      } on StorageException catch (error) {
+        if (!requireBiometricUnlock &&
+            error.failure == StorageFailure.locked &&
+            observeAppLifecycle &&
+            isForeground &&
+            !_disposed &&
+            generation == _generation &&
+            _identity == identity) {
+          // Allow Android ActivityLifecycleCallbacks.onActivityResumed a single settle window.
+          await Future<void>.delayed(const Duration(milliseconds: 80));
+          if (_disposed ||
+              generation != _generation ||
+              _identity != identity ||
+              !isForeground) {
+            throw const StorageException(StorageFailure.locked);
+          }
+          await _gateway.open(identity);
+        } else {
+          rethrow;
+        }
+      }
       if (_disposed || generation != _generation || _identity != identity) {
         await _gateway.close();
         throw const StorageException(StorageFailure.locked);

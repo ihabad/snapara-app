@@ -69,14 +69,59 @@ internal class PrivateVault private constructor(
             availableBytes: (File) -> Long = { StatFs(it.path).availableBytes },
         ): PrivateVault {
             val dir = File(root, identity.partition)
-            val create = dir.mkdir()
+            if (!dir.exists()) {
+                val rollbackPrefix = "${identity.partition}.prev-"
+                val rollback = root.listFiles()
+                    ?.filter {
+                        it.isDirectory &&
+                            it.name.startsWith(rollbackPrefix) &&
+                            File(it, "catalog.db").isFile &&
+                            File(it, "wrapped-keys").isFile
+                    }
+                    ?.maxByOrNull { it.lastModified() }
+                if (rollback != null) {
+                    runCatching {
+                        Os.rename(rollback.path, dir.path)
+                        syncDirectory(root)
+                    }
+                }
+            }
+            var create = dir.mkdir()
             if (create) syncDirectory(root)
             if (!dir.isDirectory) fail("recovery")
             val lock = lockPartition(dir)
             try {
                 val file = File(dir, "catalog.db")
-                if (!create && !file.isFile) fail("recovery")
-                val keys = PartitionKeys.open(dir, identity.partition, create, synthetic = identity.isSynthetic)
+                val wrappedFile = File(dir, "wrapped-keys")
+                if (!create && !file.isFile && !wrappedFile.isFile) {
+                    val mediaHasFiles = File(dir, "media").listFiles()?.isNotEmpty() == true
+                    if (mediaHasFiles) fail("recovery")
+                    // Reset only empty/uncommitted initial directories before any DB or wrapped keys exist.
+                    File(dir, "pending").deleteRecursively()
+                    File(dir, "media").deleteRecursively()
+                    File(dir, "catalog.db-wal").delete()
+                    File(dir, "catalog.db-shm").delete()
+                    File(dir, "key-slot").delete()
+                    create = true
+                }
+                if (!create && (!file.isFile || !wrappedFile.isFile)) fail("recovery")
+                if (create && !identity.isSynthetic) {
+                    val existingSlot = PartitionKeys.readKeySlot(dir)
+                    if (existingSlot != null) {
+                        PartitionKeys.deleteKeySlot(identity.partition, existingSlot)
+                    } else {
+                        PartitionKeys.deleteUncommittedProductionAlias(identity.partition)
+                    }
+                }
+                val keys = try {
+                    PartitionKeys.open(dir, identity.partition, create, synthetic = identity.isSynthetic)
+                } catch (error: Throwable) {
+                    if (create && !identity.isSynthetic) {
+                        PartitionKeys.deleteUncommittedProductionAlias(identity.partition)
+                        wrappedFile.delete()
+                    }
+                    throw error
+                }
                 try {
                     val db = MediaCatalog.connect(file, keys.database, create)
                     try {
@@ -93,11 +138,20 @@ internal class PrivateVault private constructor(
                         if (create) syncDirectory(dir)
                         return vault
                     } catch (error: Throwable) {
-                        db.close()
+                        runCatching { db.close() }
+                        if (create) {
+                            file.delete()
+                            File(dir, "catalog.db-wal").delete()
+                            File(dir, "catalog.db-shm").delete()
+                        }
                         throw error
                     }
                 } catch (error: Throwable) {
                     keys.close()
+                    if (create && !identity.isSynthetic) {
+                        wrappedFile.delete()
+                        PartitionKeys.deleteUncommittedProductionAlias(identity.partition)
+                    }
                     throw error
                 }
             } catch (error: Throwable) {

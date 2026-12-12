@@ -1305,7 +1305,7 @@
   "@backupReminderLabel": { "description": "Opt-in local reminder switch." },
   "zipExportAction": "Export original photos (ZIP)",
   "@zipExportAction": { "description": "Ordinary unencrypted ZIP export button." },
-  "zipExportWarningTitle": "Original ZIP exports contain unencrypted photos and intrinsic metadata and exclude Recently Deleted by default. Continue to choose a folder?",
+  "zipExportWarningTitle": "Original ZIP exports contain unencrypted photos with original EXIF & GPS location metadata, and exclude Recently Deleted by default. Continue to choose a folder?",
   "@zipExportWarningTitle": { "description": "D-06 plaintext ZIP disclosure confirmation." },
   "eraseLocalVaultAction": "Erase local vault data",
   "@eraseLocalVaultAction": { "description": "Destroy local keys, DB, and media while preserving account." },

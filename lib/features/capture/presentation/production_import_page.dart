@@ -455,6 +455,10 @@ class _ImportItemCard extends StatelessWidget {
                       : Image.memory(
                           native.preview,
                           fit: BoxFit.cover,
+                          cacheWidth: (96 *
+                                  MediaQuery.devicePixelRatioOf(context))
+                              .round()
+                              .clamp(96, 384),
                           semanticLabel: DomainLabels.capturePose(s, pose),
                         ),
                 ),

@@ -260,4 +260,50 @@ class VaultBackupInstrumentedTest {
         assertFalse(f1.exists())
         assertFalse(f2.exists())
     }
+
+    @Test
+    fun recoversFromEmptyPartialFirstRunDirectoryAndOrphanedKeystoreAlias() {
+        val partDir = File(vaultRoot, identityA.partition).apply { mkdirs() }
+        // Simulate an interrupted create that generated the Keystore keyset then lost wrapped-keys + catalog.
+        PartitionKeys.open(partDir, identityA.partition, create = true, synthetic = false).close()
+        File(partDir, "wrapped-keys").delete()
+        File(partDir, "pending").deleteRecursively()
+        File(partDir, "media").deleteRecursively()
+
+        PrivateVault.open(vaultRoot, identityA).use { vault ->
+            val journey = vault.createJourney("Recovered Journey", "wellness", 1_750_000_000_000L, 30, true)
+            assertNotNull(journey["id"])
+        }
+
+        // Verify real corruption (catalog.db exists without wrapped-keys) still fails closed.
+        File(partDir, "wrapped-keys").delete()
+        val fault = runCatching { PrivateVault.open(vaultRoot, identityA) }.exceptionOrNull() as? StorageFault
+        assertNotNull(fault)
+        assertEquals("recovery", fault?.code)
+    }
+
+    @Test
+    fun recoversLiveVaultFromOrphanedRollbackDirectory() {
+        val originalBytes = ByteArray(1536) { idx -> ((idx * 19 + 5) and 0xFF).toByte() }
+        val origId: String
+        PrivateVault.open(vaultRoot, identityA).use { vault ->
+            val journey = vault.createJourney("Rollback Test", "strength", 1_750_000_000_000L, 30, true)
+            val jid = journey["id"] as String
+            origId = vault.save(
+                bytes = originalBytes,
+                capture = CaptureDetails(jid, 1_750_000_002_000L, "front", 1, null),
+            ).id
+        }
+
+        val liveDir = File(vaultRoot, identityA.partition)
+        val rollbackDir = File(vaultRoot, "${identityA.partition}.prev-crash123")
+        assertTrue(liveDir.renameTo(rollbackDir))
+        assertFalse(liveDir.exists())
+
+        PrivateVault.open(vaultRoot, identityA).use { vault ->
+            assertArrayEquals(originalBytes, vault.readOriginal(origId))
+        }
+        assertFalse(rollbackDir.exists())
+        assertTrue(liveDir.isDirectory)
+    }
 }

@@ -912,7 +912,14 @@ class _ProductionCameraPageState extends State<ProductionCameraPage>
           const SizedBox(height: SnaparaSpace.md),
           if (native is NativePhoto)
             SnaparaPhotoViewer(
-              image: Image.memory(native.preview, fit: BoxFit.contain),
+              image: Image.memory(
+                native.preview,
+                fit: BoxFit.contain,
+                cacheWidth: (MediaQuery.sizeOf(context).width *
+                        MediaQuery.devicePixelRatioOf(context))
+                    .round()
+                    .clamp(480, 1280),
+              ),
               caption: DomainLabels.capturePose(s, pose),
             ),
           const SizedBox(height: SnaparaSpace.md),

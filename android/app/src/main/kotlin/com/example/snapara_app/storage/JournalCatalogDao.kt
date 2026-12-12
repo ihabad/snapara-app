@@ -28,6 +28,7 @@ internal object JournalCatalogDao {
     private val customMetricRegex = Regex("custom:[A-Za-z0-9 _-]{1,32}")
     private val derivativeKinds = setOf("archive_thumb", "aligned", "thumb")
     private val timelineEventTypes = setOf(
+        "journey_started",
         "photo",
         "nutrition",
         "sleep",

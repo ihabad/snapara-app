@@ -417,7 +417,7 @@
   "backupNoneYetLabel": "Nenhum backup registrado neste dispositivo.",
   "backupReminderLabel": "Lembretes locais de backup (a cada 14 dias)",
   "zipExportAction": "Exportar fotos originais (ZIP)",
-  "zipExportWarningTitle": "Exportações ZIP contêm fotos sem criptografia e metadados originais e excluem Apagadas recentemente por padrão. Continuar?",
+  "zipExportWarningTitle": "Exportações ZIP contêm fotos sem criptografia com metadados EXIF e localização GPS originais, e excluem Apagadas recentemente por padrão. Continuar?",
   "eraseLocalVaultAction": "Apagar dados locais do cofre",
   "eraseLocalVaultConfirm": "Isso apaga todas as fotos criptografadas, registros e chaves neste dispositivo, mantendo sua conta e assinatura. Continuar?",
   "deleteAccountAction": "Excluir conta e todos os dados",

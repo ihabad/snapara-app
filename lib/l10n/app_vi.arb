@@ -417,7 +417,7 @@
   "backupNoneYetLabel": "Chưa có bản sao lưu nào trên thiết bị này.",
   "backupReminderLabel": "Nhắc nhở sao lưu cục bộ (mỗi 14 ngày)",
   "zipExportAction": "Xuất ảnh gốc (ZIP)",
-  "zipExportWarningTitle": "Tệp ZIP chứa ảnh không mã hóa cùng siêu dữ liệu và mặc định loại trừ ảnh Đã xóa gần đây. Tiếp tục?",
+  "zipExportWarningTitle": "Tệp ZIP chứa ảnh không mã hóa cùng siêu dữ liệu EXIF & vị trí GPS gốc và mặc định loại trừ ảnh Đã xóa gần đây. Tiếp tục?",
   "eraseLocalVaultAction": "Xóa dữ liệu két cục bộ",
   "eraseLocalVaultConfirm": "Thao tác này xóa toàn bộ ảnh mã hóa, nhật ký và khóa trên thiết bị này nhưng vẫn giữ tài khoản và gói đăng ký. Tiếp tục?",
   "deleteAccountAction": "Xóa tài khoản & toàn bộ dữ liệu",

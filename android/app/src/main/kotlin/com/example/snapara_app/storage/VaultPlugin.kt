@@ -15,6 +15,7 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
 import com.example.snapara_app.PreferencesBridge
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
@@ -203,8 +204,13 @@ internal class VaultHost private constructor(
     @Synchronized
     fun registerActivityProvider(owner: Any, provider: () -> FragmentActivity?) {
         providers[owner] = provider
-        if (provider()?.hasWindowFocus() == true && foreground.get() == null) {
-            foreground.set(Any())
+        val act = provider()
+        if (act != null && !act.isFinishing && !act.isDestroyed && foreground.get() == null) {
+            if (act.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ||
+                act.hasWindowFocus()
+            ) {
+                foreground.set(Any())
+            }
         }
     }
 
@@ -300,7 +306,7 @@ internal class VaultHost private constructor(
         if (!secureScreenRequired) {
             prior?.let { updateSecureWindowFlag(providers[it.owner]?.invoke(), false) }
         }
-        prior?.vault?.close()
+        runCatching { prior?.vault?.close() }
     }
 
     fun authenticateUser(

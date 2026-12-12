@@ -166,20 +166,30 @@ class _VaultPhotoThumbnailState extends State<VaultPhotoThumbnail> {
             ),
           );
         }
-        return Image.memory(
-          bytes,
-          fit: widget.fit,
-          width: double.infinity,
-          height: double.infinity,
-          semanticLabel: widget.semanticLabel,
-          errorBuilder: (context, _, _) => ColoredBox(
-            color: context.palette.surfaceContainer,
-            child: SnaparaState(
-              kind: SnaparaStateKind.error,
-              title: s.showcasePhotoUnavailable,
-              compact: true,
-            ),
-          ),
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final dpr = MediaQuery.devicePixelRatioOf(context);
+            final logicalWidth = constraints.hasBoundedWidth && constraints.maxWidth.isFinite
+                ? constraints.maxWidth
+                : MediaQuery.sizeOf(context).width;
+            final targetCacheWidth = (logicalWidth * dpr).round().clamp(128, 1024);
+            return Image.memory(
+              bytes,
+              fit: widget.fit,
+              width: double.infinity,
+              height: double.infinity,
+              cacheWidth: targetCacheWidth,
+              semanticLabel: widget.semanticLabel,
+              errorBuilder: (context, _, _) => ColoredBox(
+                color: context.palette.surfaceContainer,
+                child: SnaparaState(
+                  kind: SnaparaStateKind.error,
+                  title: s.showcasePhotoUnavailable,
+                  compact: true,
+                ),
+              ),
+            );
+          },
         );
       },
     );

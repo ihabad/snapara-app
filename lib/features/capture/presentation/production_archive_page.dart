@@ -107,10 +107,14 @@ class _ProductionArchivePageState extends State<ProductionArchivePage> {
                   title: s.showcasePhotoUnavailable,
                 );
               }
+              final screenWidth = MediaQuery.sizeOf(context).width;
+              final dpr = MediaQuery.devicePixelRatioOf(context);
+              final targetCacheWidth = (screenWidth * dpr).round().clamp(480, 1440);
               return SnaparaPhotoViewer(
                 image: Image.memory(
                   bytes,
                   fit: BoxFit.contain,
+                  cacheWidth: targetCacheWidth,
                   semanticLabel: DomainLabels.capturePose(s, photo.pose),
                 ),
                 caption: s.showcaseOriginalFile,
