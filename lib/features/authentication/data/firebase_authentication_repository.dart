@@ -39,6 +39,14 @@ final class FirebaseAuthenticationRepository
     } on AuthFailure {
       rethrow;
     } on FirebaseAuthException catch (error) {
+      if (error.code == 'user-not-found' ||
+          error.code == 'user-disabled' ||
+          error.code == 'user-token-expired') {
+        try {
+          await _auth.signOut();
+        } catch (_) {}
+        throw const AuthFailure(AuthFailureReason.sessionInvalidated);
+      }
       throw AuthFailure(_mapError(error.code));
     } on TimeoutException {
       throw const AuthFailure(AuthFailureReason.network);
@@ -94,6 +102,14 @@ final class FirebaseAuthenticationRepository
     } on AuthFailure {
       rethrow;
     } on FirebaseAuthException catch (error) {
+      if (error.code == 'user-not-found' ||
+          error.code == 'user-disabled' ||
+          error.code == 'user-token-expired') {
+        try {
+          await _auth.signOut();
+        } catch (_) {}
+        throw const AuthFailure(AuthFailureReason.sessionInvalidated);
+      }
       throw AuthFailure(_mapError(error.code));
     } on TimeoutException {
       throw const AuthFailure(AuthFailureReason.network);
@@ -123,6 +139,14 @@ final class FirebaseAuthenticationRepository
     } on AuthFailure {
       rethrow;
     } on FirebaseAuthException catch (error) {
+      if (error.code == 'user-not-found' ||
+          error.code == 'user-disabled' ||
+          error.code == 'user-token-expired') {
+        try {
+          await _auth.signOut();
+        } catch (_) {}
+        throw const AuthFailure(AuthFailureReason.sessionInvalidated);
+      }
       throw AuthFailure(_mapError(error.code));
     } on TimeoutException {
       throw const AuthFailure(AuthFailureReason.network);
@@ -208,6 +232,7 @@ final class FirebaseAuthenticationRepository
     'email-already-in-use' => AuthFailureReason.emailInUse,
     'weak-password' => AuthFailureReason.weakPassword,
     'too-many-requests' => AuthFailureReason.tooManyRequests,
+    'user-token-expired' => AuthFailureReason.sessionInvalidated,
     'network-request-failed' => AuthFailureReason.network,
     _ => AuthFailureReason.unavailable,
   };

@@ -300,10 +300,14 @@ test('isolated Auth and Firestore account boundary', async (t) => {
     // Unauthenticated and unverified callers must be rejected.
     const unauthFn = await callFn('ensureAccountProvisioned', null, {});
     assert.ok(unauthFn.status >= 400);
+    const unauthDelete = await callFn('deleteUserAccount', null, {});
+    assert.ok(unauthDelete.status >= 400);
 
     const unverifiedFnUser = await newUser();
     const unverifiedCall = await callFn('ensureAccountProvisioned', unverifiedFnUser.token, {});
     assert.ok(unverifiedCall.status >= 400);
+    const unverifiedDelete = await callFn('deleteUserAccount', unverifiedFnUser.token, {});
+    assert.ok(unverifiedDelete.status >= 400);
 
     // Verified caller provisions allowlisted /users/{uid} and free /entitlements/{uid}.
     const provisioned = await callFn('ensureAccountProvisioned', fnUser.token, {

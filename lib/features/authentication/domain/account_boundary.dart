@@ -10,6 +10,7 @@ enum PlanTier {
 
 enum AuthFailureReason {
   invalidCredentials,
+  sessionInvalidated,
   emailInUse,
   weakPassword,
   tooManyRequests,

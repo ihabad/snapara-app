@@ -27,6 +27,27 @@ import 'package:snapara_app/l10n/generated/app_localizations.dart';
 
 void main() {
   group('Stage 4: App Check, Firestore Account Boundary & Reauth Deletion', () {
+    test('AuthenticationController invalidates session to signedOut on sessionInvalidated but preserves unavailable on transient network error', () async {
+      final authRepo = _FakeAuthRepo();
+      addTearDown(authRepo.close);
+      final controller = AuthenticationController(authRepo);
+      addTearDown(controller.dispose);
+
+      authRepo.nextCheckError = const AuthFailure(AuthFailureReason.network);
+      authRepo.emit('uid-net');
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.stage, AuthenticationStage.unavailable);
+      expect(controller.cachedUid, 'uid-net');
+
+      authRepo.nextCheckError = const AuthFailure(
+        AuthFailureReason.sessionInvalidated,
+      );
+      await controller.refresh();
+      expect(controller.stage, AuthenticationStage.signedOut);
+      expect(controller.cachedUid, isNull);
+      expect(controller.failureReason, AuthFailureReason.sessionInvalidated);
+    });
+
     test('AppCheckBootstrap picks debug provider cleanly and never crashes on error', () async {
       bool? observedDebug;
       final ok = await AppCheckBootstrap.activate(
@@ -458,18 +479,17 @@ void main() {
     });
 
     testWidgets('AboutSupportPage validates HTTPS links and falls back gracefully if browser launch returns false', (tester) async {
-      expect(
-        AboutSupportPage.isAllowedSnaparaUri(AboutSupportPage.privacyUri),
-        isTrue,
-      );
-      expect(
-        AboutSupportPage.isAllowedSnaparaUri(AboutSupportPage.termsUri),
-        isTrue,
-      );
-      expect(
-        AboutSupportPage.isAllowedSnaparaUri(AboutSupportPage.deleteAccountUri),
-        isTrue,
-      );
+      for (final uri in [
+        AboutSupportPage.privacyUri,
+        AboutSupportPage.termsUri,
+        AboutSupportPage.cookiesUri,
+        AboutSupportPage.disclaimerUri,
+        AboutSupportPage.subscriptionTermsUri,
+        AboutSupportPage.accessibilityUri,
+        AboutSupportPage.deleteAccountUri,
+      ]) {
+        expect(AboutSupportPage.isAllowedSnaparaUri(uri), isTrue);
+      }
       expect(
         AboutSupportPage.isAllowedSnaparaUri(Uri.parse('http://snapara.app/terms')),
         isFalse,
@@ -497,13 +517,68 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(launched, [AboutSupportPage.termsUri]);
+      expect(find.textContaining('Flashframe Management LLC dba Snapara'), findsOneWidget);
+      expect(find.textContaining('16. Contact: support@snapara.app'), findsOneWidget);
       expect(find.text('Open web page'), findsOneWidget);
 
       allowLaunch = true;
+      await tester.ensureVisible(find.text('Open web page'));
       await tester.tap(find.text('Open web page'));
       await tester.pumpAndSettle();
       expect(launched.length, 2);
       expect(find.text('Open web page'), findsNothing);
+    });
+
+    testWidgets('AboutSupportPage Legal section opens all 7 Flashframe Management LLC documents across compact 320x568@200% and 6 locales', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 568));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
+          child: _localizedRouterApp(const AboutSupportPage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final checks = <(String row, String snippet)>[
+        ('Privacy Policy', '15. Updates & Contact'),
+        ('Terms of Service', '16. Contact: support@snapara.app'),
+        ('Cookie Policy', 'No Advertising Profiles'),
+        ('Disclaimer', '5. Honest Photo Framing'),
+        ('Subscription Terms', 'at least 24 hours'),
+        ('Accessibility', 'WCAG 2.2 AA'),
+        ('Data Retention & Deletion', 'Delete Account & Data'),
+      ];
+
+      for (final (row, snippet) in checks) {
+        await tester.ensureVisible(find.text(row));
+        await tester.tap(find.text(row));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Flashframe Management LLC dba Snapara'), findsOneWidget);
+        expect(find.textContaining(snippet), findsOneWidget);
+        expect(find.text('support@snapara.app'), findsWidgets);
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+      }
+
+      for (final locale in const [
+        Locale('en'),
+        Locale('es'),
+        Locale('th'),
+        Locale('id'),
+        Locale('vi'),
+        Locale('pt', 'BR'),
+      ]) {
+        final l10n = await AppLocalizations.delegate.load(locale);
+        expect(l10n.aboutPrivacyPolicyBody, contains('Flashframe Management LLC dba Snapara'));
+        expect(l10n.aboutTermsBody, contains('support@snapara.app'));
+        expect(l10n.aboutCookiePolicyBody, contains('2.0'));
+        expect(l10n.aboutDisclaimerBody, contains('2.0'));
+        expect(l10n.aboutSubscriptionTermsBody, contains('\$9.99'));
+        expect(l10n.aboutAccessibilityBody, contains('WCAG 2.2 AA'));
+        expect(l10n.aboutDataRetentionBody, contains('support@snapara.app'));
+      }
     });
   });
 }
@@ -538,6 +613,7 @@ final class _FakeAuthRepo
   final _controller = StreamController<String?>.broadcast();
   final List<String> reauthPasswords = [];
   int signOutCalls = 0;
+  AuthFailure? nextCheckError;
 
   void emit(String? uid) => _controller.add(uid);
 
@@ -548,7 +624,11 @@ final class _FakeAuthRepo
   String? get currentEmail => 'user@snapara.app';
 
   @override
-  Future<bool> checkEmailVerification(String uid) async => true;
+  Future<bool> checkEmailVerification(String uid) async {
+    final err = nextCheckError;
+    if (err != null) throw err;
+    return true;
+  }
 
   @override
   Future<void> signIn(String email, String password) async {}

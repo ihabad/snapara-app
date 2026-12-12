@@ -83,17 +83,28 @@ final class AuthenticationController extends ChangeNotifier {
 
     _stage = AuthenticationStage.checking;
     notifyListeners();
-    AuthenticationStage result;
     try {
       final verified = await _repository.checkEmailVerification(uid);
-      result = verified
+      if (_disposed || check != _sessionCheck) return;
+      _stage = verified
           ? AuthenticationStage.verified
           : AuthenticationStage.unverified;
+    } on AuthFailure catch (failure) {
+      if (_disposed || check != _sessionCheck) return;
+      if (failure.reason == AuthFailureReason.sessionInvalidated ||
+          failure.reason == AuthFailureReason.invalidCredentials) {
+        _uid = null;
+        _cancelResendCooldown();
+        _notice = AuthenticationNotice.failed;
+        _failureReason = failure.reason;
+        _stage = AuthenticationStage.signedOut;
+      } else {
+        _stage = AuthenticationStage.unavailable;
+      }
     } catch (_) {
-      result = AuthenticationStage.unavailable;
+      if (_disposed || check != _sessionCheck) return;
+      _stage = AuthenticationStage.unavailable;
     }
-    if (_disposed || check != _sessionCheck) return;
-    _stage = result;
     notifyListeners();
   }
 

@@ -22,6 +22,16 @@ class AboutSupportPage extends StatelessWidget {
   static const String supportEmail = 'support@snapara.app';
   static final Uri privacyUri = Uri.https('snapara.app', '/privacy');
   static final Uri termsUri = Uri.https('snapara.app', '/terms');
+  static final Uri cookiesUri = Uri.https('snapara.app', '/cookies');
+  static final Uri disclaimerUri = Uri.https('snapara.app', '/disclaimer');
+  static final Uri subscriptionTermsUri = Uri.https(
+    'snapara.app',
+    '/subscription-terms',
+  );
+  static final Uri accessibilityUri = Uri.https(
+    'snapara.app',
+    '/accessibility',
+  );
   static final Uri deleteAccountUri = Uri.https('snapara.app', '/delete-account');
 
   static bool isAllowedSnaparaUri(Uri uri) =>
@@ -46,6 +56,8 @@ class AboutSupportPage extends StatelessWidget {
     required String body,
     String? copyValue,
     Uri? externalUri,
+    String? secondaryRoute,
+    String? secondaryRouteLabel,
   }) async {
     final s = AppLocalizations.of(context);
     await showSnaparaSheet<void>(
@@ -56,6 +68,21 @@ class AboutSupportPage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(body, style: sheetCtx.readingText),
+          if (secondaryRoute != null && secondaryRouteLabel != null) ...[
+            const SizedBox(height: SnaparaSpace.md),
+            SnaparaAction(
+              label: secondaryRouteLabel,
+              icon: Icons.verified_user_outlined,
+              kind: SnaparaActionStyle.secondary,
+              outlined: true,
+              onPressed: () {
+                Navigator.pop(sheetCtx);
+                if (context.mounted) {
+                  context.push(secondaryRoute);
+                }
+              },
+            ),
+          ],
           if (externalUri != null && isAllowedSnaparaUri(externalUri)) ...[
             const SizedBox(height: SnaparaSpace.md),
             SnaparaAction(
@@ -227,27 +254,88 @@ class AboutSupportPage extends StatelessWidget {
                   title: s.aboutVersionLabel,
                   trailingValue: '$appVersion ($appBuildNumber)',
                 ),
-                const SnaparaDivider(indent: SnaparaSpace.lg),
-                _AboutRow(
-                  icon: Icons.lock_outline_rounded,
-                  title: s.aboutPrivacyPolicy,
-                  onTap: () => context.push('/profile/privacy'),
-                ),
-                const SnaparaDivider(indent: SnaparaSpace.lg),
-                _AboutRow(
-                  title: s.aboutTermsOfService,
-                  onTap: () async {
-                    final opened = await _openValidatedUri(termsUri);
-                    if (!opened && context.mounted) {
+                for (final doc in [
+                  (
+                    icon: Icons.lock_outline_rounded,
+                    title: s.aboutPrivacyPolicy,
+                    body: s.aboutPrivacyPolicyBody,
+                    uri: privacyUri,
+                    route: '/profile/privacy',
+                    tryLaunchFirst: false,
+                  ),
+                  (
+                    icon: Icons.description_outlined,
+                    title: s.aboutTermsOfService,
+                    body: s.aboutTermsBody,
+                    uri: termsUri,
+                    route: null,
+                    tryLaunchFirst: launchExternalUri != null,
+                  ),
+                  (
+                    icon: Icons.cookie_outlined,
+                    title: s.aboutCookiePolicy,
+                    body: s.aboutCookiePolicyBody,
+                    uri: cookiesUri,
+                    route: null,
+                    tryLaunchFirst: false,
+                  ),
+                  (
+                    icon: Icons.info_outline_rounded,
+                    title: s.aboutDisclaimer,
+                    body: s.aboutDisclaimerBody,
+                    uri: disclaimerUri,
+                    route: null,
+                    tryLaunchFirst: false,
+                  ),
+                  (
+                    icon: Icons.workspace_premium_outlined,
+                    title: s.aboutSubscriptionTerms,
+                    body: s.aboutSubscriptionTermsBody,
+                    uri: subscriptionTermsUri,
+                    route: null,
+                    tryLaunchFirst: false,
+                  ),
+                  (
+                    icon: Icons.accessibility_new_rounded,
+                    title: s.aboutAccessibility,
+                    body: s.aboutAccessibilityBody,
+                    uri: accessibilityUri,
+                    route: null,
+                    tryLaunchFirst: false,
+                  ),
+                  (
+                    icon: Icons.delete_sweep_outlined,
+                    title: s.aboutDataRetentionDeletion,
+                    body: s.aboutDataRetentionBody,
+                    uri: deleteAccountUri,
+                    route: '/profile/privacy',
+                    tryLaunchFirst: false,
+                  ),
+                ]) ...[
+                  const SnaparaDivider(indent: SnaparaSpace.lg),
+                  _AboutRow(
+                    icon: doc.icon,
+                    title: doc.title,
+                    onTap: () async {
+                      if (doc.tryLaunchFirst) {
+                        final opened = await _openValidatedUri(doc.uri);
+                        if (opened) return;
+                      }
+                      if (!context.mounted) return;
                       await _showInfoSheet(
                         context,
-                        title: s.aboutTermsOfService,
-                        body: s.aboutTermsBody,
-                        externalUri: termsUri,
+                        title: doc.title,
+                        body: doc.body,
+                        copyValue: supportEmail,
+                        externalUri: doc.uri,
+                        secondaryRoute: doc.route,
+                        secondaryRouteLabel: doc.route != null
+                            ? s.aboutPrivacyVaultBoundariesButton
+                            : null,
                       );
-                    }
-                  },
-                ),
+                    },
+                  ),
+                ],
               ],
             ),
           ),
