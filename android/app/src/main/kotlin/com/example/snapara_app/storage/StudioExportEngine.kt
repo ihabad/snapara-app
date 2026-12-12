@@ -22,14 +22,31 @@ import kotlin.math.roundToInt
 
 internal object StudioExportEngine {
     const val SHARE_EXPORTS_DIR = "snapara_share_exports"
+    private val ticketFilePattern = Regex("(?:automovie|report|card)_[0-9a-f]{12}\\.(?:mp4|pdf|png)")
+    private val ticketOwners = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     fun shareExportsDir(context: Context): File =
         checkedDirectory(File(context.cacheDir, SHARE_EXPORTS_DIR))
+
+    private fun registerTicket(fileName: String, account: String) {
+        if (account.isBlank() || !ticketFilePattern.matches(fileName)) fail("invalidMedia")
+        ticketOwners[fileName] = account
+    }
+
+    fun assertTicketOwnedBy(context: Context, ticket: String, expectedAccount: String): File {
+        if (expectedAccount.isBlank() || ticketOwners[ticket] != expectedAccount) fail("missing")
+        return resolveAuthorizedRegularFile(
+            rawPath = File(shareExportsDir(context), ticket).path,
+            allowedRoot = shareExportsDir(context),
+            requiredNamePattern = ticketFilePattern,
+        )
+    }
 
     private fun pruneOldExports(dir: File, keepCount: Int = 10) {
         val files = dir.listFiles()?.filter { it.isFile }?.sortedByDescending { it.lastModified() } ?: return
         if (files.size <= keepCount) return
         for (old in files.drop(keepCount)) {
+            ticketOwners.remove(old.name)
             old.delete()
         }
     }
@@ -37,19 +54,33 @@ internal object StudioExportEngine {
     private fun sanitizeOverlayText(raw: String, maxLen: Int = 64): String =
         raw.replace(Regex("[\\p{Cntrl}]"), " ").trim().take(maxLen)
 
+    fun clearAccountExports(context: Context, account: String) {
+        val dir = File(context.cacheDir, SHARE_EXPORTS_DIR)
+        val iterator = ticketOwners.entries.iterator()
+        while (iterator.hasNext()) {
+            val entry = iterator.next()
+            if (entry.value == account) {
+                File(dir, entry.key).delete()
+                iterator.remove()
+            }
+        }
+    }
+
     fun clearAllExports(context: Context) {
+        ticketOwners.clear()
         File(context.cacheDir, SHARE_EXPORTS_DIR).listFiles()?.forEach { it.delete() }
     }
 
-    fun deleteExportTicket(context: Context, ticket: String) {
-        val safeName = File(ticket).name
-        if (safeName != ticket || safeName.contains("..")) fail("invalidMedia")
-        File(shareExportsDir(context), safeName).delete()
+    fun deleteExportTicket(context: Context, ticket: String, expectedAccount: String) {
+        val file = assertTicketOwnedBy(context, ticket, expectedAccount)
+        ticketOwners.remove(file.name)
+        file.delete()
     }
 
     fun renderStudioMp4(
         context: Context,
         vault: PrivateVault,
+        account: String,
         frameSpecs: List<Map<String, Any?>>,
         title: String,
         style: String,
@@ -199,6 +230,7 @@ internal object StudioExportEngine {
             }
             drainEncoder(endOfStream = true)
             if (!outFile.isFile || outFile.length() <= 0L) fail("recovery")
+            registerTicket(fileName, account)
             return mapOf(
                 "ticket" to fileName,
                 "byteCount" to outFile.length(),
@@ -220,6 +252,7 @@ internal object StudioExportEngine {
     fun generatePdfReport(
         context: Context,
         vault: PrivateVault,
+        account: String,
         title: String,
         rangeLabel: String,
         statsSummary: String,
@@ -292,6 +325,7 @@ internal object StudioExportEngine {
 
             doc.finishPage(page)
             FileOutputStream(outFile).use { doc.writeTo(it) }
+            registerTicket(fileName, account)
             return mapOf(
                 "ticket" to fileName,
                 "byteCount" to outFile.length(),
@@ -308,6 +342,7 @@ internal object StudioExportEngine {
     fun generateShareCardPng(
         context: Context,
         vault: PrivateVault,
+        account: String,
         title: String,
         beforePhotoId: String,
         afterPhotoId: String,
@@ -361,6 +396,7 @@ internal object StudioExportEngine {
                 bitmap.compress(Bitmap.CompressFormat.PNG, 95, out)
                 out.flush()
             }
+            registerTicket(fileName, account)
             return mapOf(
                 "ticket" to fileName,
                 "byteCount" to outFile.length(),

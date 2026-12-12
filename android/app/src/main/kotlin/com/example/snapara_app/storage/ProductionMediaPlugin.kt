@@ -46,15 +46,25 @@ internal class ProductionMediaPlugin(
     PluginRegistry.ActivityResultListener,
     Application.ActivityLifecycleCallbacks {
 
+    private data class StagedEntry(val file: File, val account: String)
+    private data class PickedEntry(val uri: Uri, val account: String)
+
     private val main = Handler(Looper.getMainLooper())
+    private val host = VaultHost.shared(activity.applicationContext)
     private val stagingRoot = File(File(activity.noBackupFilesDir, "snapara-vault"), "staging")
-    private val staged = mutableMapOf<String, File>()
-    private val picked = mutableMapOf<String, Uri>()
+    private val staged = mutableMapOf<String, StagedEntry>()
+    private val picked = mutableMapOf<String, PickedEntry>()
+    private val accountRevocationListener: (String?) -> Unit = { _ ->
+        main.post { revokeAccountScopedArtifacts() }
+    }
     private var channel: MethodChannel? = null
     private var permissionCallback: MethodChannel.Result? = null
     private var pickerCallback: MethodChannel.Result? = null
+    private var pickerAccount: String? = null
     private var documentCallback: MethodChannel.Result? = null
     private var documentMode: String? = null
+    private var documentOperation: String? = null
+    private var documentAccount: String? = null
     private var pendingPickedTokens: List<String>? = null
     private var camera: ProductionCamera? = null
     private var askingPermission = false
@@ -64,6 +74,7 @@ internal class ProductionMediaPlugin(
     fun attach(messenger: BinaryMessenger) {
         detach()
         cleanAllStagingFiles()
+        host.addAccountRevocationListener(accountRevocationListener)
         activity.application.registerActivityLifecycleCallbacks(this)
         channel = MethodChannel(messenger, CHANNEL_NAME).also {
             it.setMethodCallHandler(this)
@@ -72,13 +83,17 @@ internal class ProductionMediaPlugin(
 
     fun detach() {
         closeCamera()
+        host.removeAccountRevocationListener(accountRevocationListener)
         runCatching { permissionCallback?.error("unavailable", null, null) }
         runCatching { pickerCallback?.error("unavailable", null, null) }
         runCatching { documentCallback?.error("unavailable", null, null) }
         permissionCallback = null
         pickerCallback = null
+        pickerAccount = null
         documentCallback = null
         documentMode = null
+        documentOperation = null
+        documentAccount = null
         pendingPickedTokens = null
         picked.clear()
         VaultDocumentUris.clear()
@@ -86,6 +101,15 @@ internal class ProductionMediaPlugin(
         runCatching { activity.application.unregisterActivityLifecycleCallbacks(this) }
         channel?.setMethodCallHandler(null)
         channel = null
+    }
+
+    private fun revokeAccountScopedArtifacts() {
+        picked.clear()
+        pendingPickedTokens = null
+        pickerAccount = null
+        documentAccount = null
+        documentOperation = null
+        cleanAllStagingFiles()
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -125,13 +149,18 @@ internal class ProductionMediaPlugin(
                 "pickPhotos" -> launchPhotoPicker(result)
                 "stagePickedPhoto" -> {
                     val token = call.argument<String>("token") ?: fail("missing")
-                    val uri = picked[token] ?: fail("missing")
-                    result.success(stagePickedUri(token, uri))
+                    val account = host.boundAccount() ?: fail("locked")
+                    val entry = picked[token] ?: fail("missing")
+                    if (entry.account != account) {
+                        picked.remove(token)
+                        fail("missing")
+                    }
+                    result.success(stagePickedUri(token, entry.uri, account))
                 }
                 "discardStagedPhoto" -> {
                     val ticket = call.argument<String>("ticket")
                     if (ticket != null) {
-                        staged.remove(ticket)?.delete()
+                        staged.remove(ticket)?.file?.delete()
                     }
                     result.success(null)
                 }
@@ -143,10 +172,12 @@ internal class ProductionMediaPlugin(
                 "pickSaveDocument" -> {
                     val fileName = call.argument<String>("fileName") ?: fail("invalidMedia")
                     val mimeType = call.argument<String>("mimeType") ?: "application/octet-stream"
-                    launchDocumentCreate(fileName, mimeType, result)
+                    val operation = call.argument<String>("operation") ?: "export_save"
+                    launchDocumentCreate(fileName, mimeType, operation, result)
                 }
                 "pickOpenDocument" -> {
-                    launchDocumentOpen(result)
+                    val operation = call.argument<String>("operation") ?: "backup_restore"
+                    launchDocumentOpen(operation, result)
                 }
                 "shareExportTicket" -> {
                     val ticket = call.argument<String>("ticket") ?: fail("missing")
@@ -161,12 +192,14 @@ internal class ProductionMediaPlugin(
                     result.success(null)
                 }
                 "clearExportCache" -> {
-                    StudioExportEngine.clearAllExports(activity)
+                    val account = host.boundAccount() ?: fail("locked")
+                    StudioExportEngine.clearAccountExports(activity, account)
                     result.success(null)
                 }
                 "deleteExportTicket" -> {
+                    val account = host.boundAccount() ?: fail("locked")
                     val ticket = call.argument<String>("ticket") ?: fail("missing")
-                    StudioExportEngine.deleteExportTicket(activity, ticket)
+                    StudioExportEngine.deleteExportTicket(activity, ticket, account)
                     result.success(null)
                 }
                 "copySensitiveText" -> {
@@ -247,6 +280,7 @@ internal class ProductionMediaPlugin(
     @Suppress("DEPRECATION")
     private fun launchPhotoPicker(result: MethodChannel.Result) {
         if (pickerCallback != null) fail("unavailable")
+        val account = host.boundAccount() ?: fail("locked")
         picked.clear()
         val intent = if (Build.VERSION.SDK_INT >= 33) {
             Intent(MediaStore.ACTION_PICK_IMAGES)
@@ -260,18 +294,27 @@ internal class ProductionMediaPlugin(
         }
         intent.putExtra(Intent.EXTRA_LOCAL_ONLY, true)
         pickerCallback = result
+        pickerAccount = account
         pickingPhotos = true
         try {
             activity.startActivityForResult(intent, PICK_PHOTOS_CODE)
         } catch (error: RuntimeException) {
             pickerCallback = null
+            pickerAccount = null
             pickingPhotos = false
             throw error
         }
     }
 
-    private fun launchDocumentCreate(fileName: String, mimeType: String, result: MethodChannel.Result) {
+    private fun launchDocumentCreate(
+        fileName: String,
+        mimeType: String,
+        operation: String,
+        result: MethodChannel.Result,
+    ) {
         if (documentCallback != null) fail("unavailable")
+        val account = host.boundAccount() ?: fail("locked")
+        if (operation !in VaultDocumentUris.allowedOutputOperations) fail("invalidMedia")
         val safeName = File(fileName).name
         if (safeName.isBlank() || safeName.contains("..") || safeName.length > 120) fail("invalidMedia")
         if (mimeType.isBlank() || mimeType.contains('\n') || mimeType.contains('\r')) fail("invalidMedia")
@@ -281,40 +324,48 @@ internal class ProductionMediaPlugin(
             .putExtra(Intent.EXTRA_TITLE, safeName)
         documentCallback = result
         documentMode = "save"
+        documentOperation = operation
+        documentAccount = account
         pickingDocument = true
         try {
             activity.startActivityForResult(intent, DOCUMENT_REQUEST_CODE)
         } catch (error: RuntimeException) {
             documentCallback = null
             documentMode = null
+            documentOperation = null
+            documentAccount = null
             pickingDocument = false
             throw error
         }
     }
 
-    private fun launchDocumentOpen(result: MethodChannel.Result) {
+    private fun launchDocumentOpen(operation: String, result: MethodChannel.Result) {
         if (documentCallback != null) fail("unavailable")
+        val account = host.boundAccount() ?: fail("locked")
+        if (operation !in VaultDocumentUris.allowedInputOperations) fail("invalidMedia")
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType("*/*")
         documentCallback = result
         documentMode = "open"
+        documentOperation = operation
+        documentAccount = account
         pickingDocument = true
         try {
             activity.startActivityForResult(intent, DOCUMENT_REQUEST_CODE)
         } catch (error: RuntimeException) {
             documentCallback = null
             documentMode = null
+            documentOperation = null
+            documentAccount = null
             pickingDocument = false
             throw error
         }
     }
 
     private fun shareExportTicket(ticket: String, mimeType: String) {
-        val safeName = File(ticket).name
-        if (safeName != ticket || safeName.contains("..")) fail("invalidMedia")
-        val file = File(StudioExportEngine.shareExportsDir(activity), safeName)
-        if (!file.isFile) fail("missing")
+        val account = host.boundAccount() ?: fail("locked")
+        val file = StudioExportEngine.assertTicketOwnedBy(activity, ticket, account)
         val authority = "${activity.packageName}.shareprovider"
         val contentUri = FileProvider.getUriForFile(activity, authority, file)
         val shareIntent = Intent(Intent.ACTION_SEND)
@@ -325,11 +376,13 @@ internal class ProductionMediaPlugin(
     }
 
     private fun saveExportTicketToUri(ticket: String, uriToken: String) {
-        val safeName = File(ticket).name
-        if (safeName != ticket || safeName.contains("..")) fail("invalidMedia")
-        val file = File(StudioExportEngine.shareExportsDir(activity), safeName)
-        if (!file.isFile) fail("missing")
-        val uri = VaultDocumentUris.consumeOutput(uriToken) ?: fail("missing")
+        val account = host.boundAccount() ?: fail("locked")
+        val file = StudioExportEngine.assertTicketOwnedBy(activity, ticket, account)
+        val uri = VaultDocumentUris.consumeOutput(
+            token = uriToken,
+            expectedAccount = account,
+            expectedOperation = "export_save",
+        ) ?: fail("missing")
         val out = activity.contentResolver.openOutputStream(uri) ?: fail("unavailable")
         out.use { dst ->
             file.inputStream().use { src ->
@@ -344,17 +397,27 @@ internal class ProductionMediaPlugin(
             pickingDocument = false
             val callback = documentCallback ?: return false
             val mode = documentMode
+            val operation = documentOperation
+            val launchAccount = documentAccount
             documentCallback = null
             documentMode = null
-            if (resultCode != Activity.RESULT_OK || data?.data == null) {
+            documentOperation = null
+            documentAccount = null
+            val currentAccount = host.boundAccount()
+            if (resultCode != Activity.RESULT_OK ||
+                data?.data == null ||
+                launchAccount == null ||
+                operation == null ||
+                currentAccount != launchAccount
+            ) {
                 callback.success(null)
                 return true
             }
             val uri = data.data!!
             val token = if (mode == "open") {
-                VaultDocumentUris.registerInput(uri)
+                VaultDocumentUris.registerInput(uri, launchAccount, operation)
             } else {
-                VaultDocumentUris.registerOutput(uri)
+                VaultDocumentUris.registerOutput(uri, launchAccount, operation)
             }
             callback.success(token)
             return true
@@ -362,8 +425,15 @@ internal class ProductionMediaPlugin(
         if (requestCode != PICK_PHOTOS_CODE) return false
         pickingPhotos = false
         val callback = pickerCallback ?: return false
+        val launchAccount = pickerAccount
         pickerCallback = null
-        if (resultCode != Activity.RESULT_OK || data == null) {
+        pickerAccount = null
+        val currentAccount = host.boundAccount()
+        if (resultCode != Activity.RESULT_OK ||
+            data == null ||
+            launchAccount == null ||
+            currentAccount != launchAccount
+        ) {
             callback.success(emptyList<String>())
             return true
         }
@@ -374,7 +444,7 @@ internal class ProductionMediaPlugin(
             .distinct()
             .filter { it.scheme == "content" }
             .take(12)
-            .map { uri -> newOpaqueId().also { picked[it] = uri } }
+            .map { uri -> newOpaqueId().also { picked[it] = PickedEntry(uri, launchAccount) } }
             .toList()
         if (activity.hasWindowFocus()) {
             callback.success(tokens)
@@ -386,6 +456,7 @@ internal class ProductionMediaPlugin(
     }
 
     private fun stageCapturedBytes(bytes: ByteArray): Map<String, Any?> {
+        val account = host.boundAccount() ?: fail("locked")
         if (!stagingRoot.isDirectory && !stagingRoot.mkdirs()) fail("recovery")
         val ticket = newOpaqueId()
         val file = File(stagingRoot, ticket)
@@ -397,7 +468,7 @@ internal class ProductionMediaPlugin(
             }
             val digest = sha256(bytes).hex()
             val metadata = buildStagedMetadata(ticket, file, digest)
-            staged[ticket] = file
+            staged[ticket] = StagedEntry(file, account)
             return metadata
         } catch (error: Exception) {
             file.delete()
@@ -407,7 +478,7 @@ internal class ProductionMediaPlugin(
         }
     }
 
-    private fun stagePickedUri(token: String, uri: Uri): Map<String, Any?> {
+    private fun stagePickedUri(token: String, uri: Uri, account: String): Map<String, Any?> {
         if (uri.scheme != "content") fail("invalidMedia")
         if (!stagingRoot.isDirectory && !stagingRoot.mkdirs()) fail("recovery")
         val ticket = newOpaqueId()
@@ -418,7 +489,7 @@ internal class ProductionMediaPlugin(
             } ?: fail("invalidMedia")
             picked.remove(token)
             val metadata = buildStagedMetadata(ticket, file, measured.digest)
-            staged[ticket] = file
+            staged[ticket] = StagedEntry(file, account)
             return metadata
         } catch (error: Exception) {
             file.delete()
@@ -447,7 +518,7 @@ internal class ProductionMediaPlugin(
     }
 
     private fun cleanAllStagingFiles() {
-        staged.values.forEach { it.delete() }
+        staged.values.forEach { it.file.delete() }
         staged.clear()
         if (stagingRoot.isDirectory) {
             stagingRoot.listFiles()?.forEach { it.delete() }

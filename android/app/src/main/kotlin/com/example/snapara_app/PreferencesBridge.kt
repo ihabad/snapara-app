@@ -1,12 +1,22 @@
 package com.example.snapara_app
 
 import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.AtomicFile
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 internal class PreferencesBridge(context: Context) : MethodChannel.MethodCallHandler {
-    private val prefs = context.applicationContext.getSharedPreferences(
+    private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences(
         "snapara_preferences",
         Context.MODE_PRIVATE,
     )
@@ -47,7 +57,7 @@ internal class PreferencesBridge(context: Context) : MethodChannel.MethodCallHan
                 val weeklyProgressEnabled = prefs.getBoolean(KEY_WEEKLY_PROGRESS_ENABLED, true)
                 val milestoneAlertsEnabled = prefs.getBoolean(KEY_MILESTONE_ALERTS_ENABLED, true)
                 val securityNotificationsEnabled = prefs.getBoolean(KEY_SECURITY_NOTIFICATIONS_ENABLED, true)
-                val lockVaultOnAppOpen = prefs.getBoolean(KEY_LOCK_VAULT_ON_OPEN, false)
+                val lockVaultOnAppOpen = readLockVaultOnAppOpen(appContext, prefs)
                 result.success(
                     mapOf(
                         "themeMode" to if (themeMode in allowedThemeModes) themeMode else "system",
@@ -121,8 +131,12 @@ internal class PreferencesBridge(context: Context) : MethodChannel.MethodCallHan
                     result.error("invalidArgs", "Boolean value required.", null)
                     return
                 }
-                prefs.edit().putBoolean(KEY_LOCK_VAULT_ON_OPEN, enabled).apply()
-                result.success(null)
+                try {
+                    writeLockVaultOnAppOpen(appContext, prefs, enabled)
+                    result.success(null)
+                } catch (_: Exception) {
+                    result.error("unavailable", "Unable to seal vault lock preference.", null)
+                }
             }
             "saveLastBackupAtMs" -> {
                 val ms = call.argument<Number>("timestampMs")?.toLong()
@@ -222,15 +236,114 @@ internal class PreferencesBridge(context: Context) : MethodChannel.MethodCallHan
         private const val KEY_MILESTONE_ALERTS_ENABLED = "milestone_alerts_enabled"
         private const val KEY_SECURITY_NOTIFICATIONS_ENABLED = "security_notifications_enabled"
         private const val KEY_LOCK_VAULT_ON_OPEN = "lock_vault_on_open"
+        private const val SEALED_PREFS_ALIAS = "snapara.prefs.seal.v1"
+        private const val SEALED_PREFS_VERSION: Byte = 1
+        private const val SEALED_PREFS_IV_SIZE = 12
+        private const val SEALED_PREFS_TAG_SIZE = 16
         private val allowedThemeModes = setOf("system", "dark", "light")
         private val allowedLocales = setOf("", "en", "es", "th", "id", "vi", "pt_BR")
         private val allowedWeightUnits = setOf("kg", "lb", "st_lb", "lb_oz")
         private val allowedLengthUnits = setOf("cm", "in", "ft_in")
         private val allowedFacePrivacyModes = setOf("none", "blur", "pixelate", "mask")
 
-        fun isLockVaultOnAppOpen(context: Context): Boolean =
-            context.applicationContext
-                .getSharedPreferences("snapara_preferences", Context.MODE_PRIVATE)
-                .getBoolean(KEY_LOCK_VAULT_ON_OPEN, false)
+        private val lockPrefMutex = Any()
+
+        private fun sealedSecurityFile(context: Context): File {
+            val vaultDir = File(context.applicationContext.noBackupFilesDir, "snapara-vault")
+            if (!vaultDir.isDirectory) vaultDir.mkdirs()
+            return File(vaultDir, "security-prefs.sealed")
+        }
+
+        private fun sealAad(context: Context): ByteArray =
+            "snapara-security-prefs-v1:${context.applicationContext.packageName}".toByteArray(Charsets.UTF_8)
+
+        private fun readLockVaultOnAppOpen(
+            context: Context,
+            prefs: android.content.SharedPreferences,
+        ): Boolean = synchronized(lockPrefMutex) {
+            val file = sealedSecurityFile(context)
+            if (!file.isFile) {
+                val legacyConfigured = prefs.contains(KEY_LOCK_VAULT_ON_OPEN)
+                val legacyValue = if (legacyConfigured) prefs.getBoolean(KEY_LOCK_VAULT_ON_OPEN, false) else false
+                if (legacyConfigured) {
+                    runCatching {
+                        writeSealedLockFlag(context, legacyValue)
+                        prefs.edit().remove(KEY_LOCK_VAULT_ON_OPEN).apply()
+                    }
+                }
+                return legacyValue
+            }
+            // Tampered, truncated, or Keystore-invalidated sealed file fails safe (true = require unlock)
+            // rather than silently dropping lock protection.
+            return runCatching {
+                val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+                val key = store.getKey(SEALED_PREFS_ALIAS, null) as? SecretKey ?: return@runCatching true
+                val expectedLen = 1 + SEALED_PREFS_IV_SIZE + 1 + SEALED_PREFS_TAG_SIZE
+                val bytes = AtomicFile(file).readFully()
+                if (bytes.size != expectedLen || bytes[0] != SEALED_PREFS_VERSION) {
+                    return@runCatching true
+                }
+                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(
+                    Cipher.DECRYPT_MODE,
+                    key,
+                    GCMParameterSpec(128, bytes, 1, SEALED_PREFS_IV_SIZE),
+                )
+                cipher.updateAAD(sealAad(context))
+                val plain = cipher.doFinal(bytes, 1 + SEALED_PREFS_IV_SIZE, 1 + SEALED_PREFS_TAG_SIZE)
+                if (plain.size != 1) return@runCatching true
+                plain[0].toInt() == 1
+            }.getOrDefault(true)
+        }
+
+        private fun writeSealedLockFlag(context: Context, enabled: Boolean) {
+            val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            val key = (store.getKey(SEALED_PREFS_ALIAS, null) as? SecretKey) ?: run {
+                val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+                generator.init(
+                    KeyGenParameterSpec.Builder(
+                        SEALED_PREFS_ALIAS,
+                        KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+                    ).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                        .setRandomizedEncryptionRequired(true)
+                        .setKeySize(256)
+                        .build(),
+                )
+                generator.generateKey()
+            }
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, key)
+            if (cipher.iv.size != SEALED_PREFS_IV_SIZE) error("Invalid IV size")
+            cipher.updateAAD(sealAad(context))
+            val encrypted = cipher.doFinal(byteArrayOf(if (enabled) 1 else 0))
+            val atomic = AtomicFile(sealedSecurityFile(context))
+            val stream = atomic.startWrite()
+            try {
+                stream.write(SEALED_PREFS_VERSION.toInt())
+                stream.write(cipher.iv)
+                stream.write(encrypted)
+                stream.fd.sync()
+                atomic.finishWrite(stream)
+            } catch (error: Exception) {
+                atomic.failWrite(stream)
+                throw error
+            }
+        }
+
+        private fun writeLockVaultOnAppOpen(
+            context: Context,
+            prefs: android.content.SharedPreferences,
+            enabled: Boolean,
+        ) = synchronized(lockPrefMutex) {
+            writeSealedLockFlag(context, enabled)
+            prefs.edit().remove(KEY_LOCK_VAULT_ON_OPEN).apply()
+        }
+
+        fun isLockVaultOnAppOpen(context: Context): Boolean {
+            val app = context.applicationContext
+            val prefs = app.getSharedPreferences("snapara_preferences", Context.MODE_PRIVATE)
+            return readLockVaultOnAppOpen(app, prefs)
+        }
     }
 }

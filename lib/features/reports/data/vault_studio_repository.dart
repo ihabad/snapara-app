@@ -371,6 +371,7 @@ final class VaultStudioAndBackupRepository
     final token = await _invokeMedia<String>('pickSaveDocument', {
       'fileName': suggestedFileName,
       'mimeType': artifact.mimeType,
+      'operation': 'export_save',
     });
     if (token == null || token.isEmpty) return false;
     await _invokeMedia<void>('saveExportTicketToUri', {
@@ -435,17 +436,19 @@ final class VaultStudioAndBackupRepository
       _invokeMedia<String>('pickSaveDocument', {
         'fileName': suggestedFileName,
         'mimeType': 'application/octet-stream',
+        'operation': 'backup_save',
       });
 
   @override
   Future<String?> pickBackupOpenToken() =>
-      _invokeMedia<String>('pickOpenDocument');
+      _invokeMedia<String>('pickOpenDocument', {'operation': 'backup_restore'});
 
   @override
   Future<String?> pickZipSaveToken(String suggestedFileName) =>
       _invokeMedia<String>('pickSaveDocument', {
         'fileName': suggestedFileName,
         'mimeType': 'application/zip',
+        'operation': 'zip_export',
       });
 
   @override

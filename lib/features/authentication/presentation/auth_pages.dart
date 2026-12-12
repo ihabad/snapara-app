@@ -508,6 +508,23 @@ class _CredentialsPageState extends State<CredentialsPage> {
     );
   }
 
+  static final _letterPattern = RegExp(r'\p{L}', unicode: true);
+  static final _digitOrSymbolPattern = RegExp(r'[\d\W_]');
+
+  static String? _validateRegistrationPassword(
+    String? input,
+    AppLocalizations s,
+  ) {
+    final value = input ?? '';
+    if (value.isEmpty) return s.authPasswordRequired;
+    if (value.length < 8 ||
+        !_letterPattern.hasMatch(value) ||
+        !_digitOrSymbolPattern.hasMatch(value)) {
+      return s.authWeakPassword;
+    }
+    return null;
+  }
+
   Widget _buildSignInScaffold(
     BuildContext context, {
     required AppLocalizations s,
@@ -708,12 +725,8 @@ class _CredentialsPageState extends State<CredentialsPage> {
                   autofillHints: const [AutofillHints.newPassword],
                   action: TextInputAction.next,
                   obscure: _hidePassword,
-                  validator: (input) {
-                    final value = input ?? '';
-                    if (value.isEmpty) return s.authPasswordRequired;
-                    if (value.length < 6) return s.authWeakPassword;
-                    return null;
-                  },
+                  validator: (input) =>
+                      _validateRegistrationPassword(input, s),
                   suffix: SnaparaIconButton(
                     label: _hidePassword
                         ? s.showcaseShowPassword
@@ -1190,8 +1203,16 @@ class VerifyAndStatusPage extends StatelessWidget {
                     ],
                     if (isUnverified && showResend) ...[
                       SnaparaAction(
-                        label: s.authResendVerification,
-                        onPressed: working ? null : auth.resendVerification,
+                        label: auth.resendCooldownSecondsRemaining > 0
+                            ? s.authResendVerificationCooldown(
+                                auth.resendCooldownSecondsRemaining,
+                              )
+                            : s.authResendVerification,
+                        onPressed:
+                            (working ||
+                                auth.resendCooldownSecondsRemaining > 0)
+                            ? null
+                            : auth.resendVerification,
                       ),
                       if (retry != null) ...[
                         const SizedBox(height: SnaparaSpace.sm),
@@ -1219,9 +1240,17 @@ class VerifyAndStatusPage extends StatelessWidget {
                       if (showResend) ...[
                         const SizedBox(height: SnaparaSpace.sm),
                         SnaparaAction(
-                          label: s.authResendVerification,
+                          label: auth.resendCooldownSecondsRemaining > 0
+                              ? s.authResendVerificationCooldown(
+                                  auth.resendCooldownSecondsRemaining,
+                                )
+                              : s.authResendVerification,
                           kind: SnaparaActionStyle.secondary,
-                          onPressed: working ? null : auth.resendVerification,
+                          onPressed:
+                              (working ||
+                                  auth.resendCooldownSecondsRemaining > 0)
+                              ? null
+                              : auth.resendVerification,
                         ),
                       ],
                     ],

@@ -20,6 +20,9 @@
 # AndroidX Biometric prompt and authenticator callbacks
 -keep class androidx.biometric.** { *; }
 
+# Flutter embedding optional Play Core deferred-components references
+-dontwarn com.google.android.play.core.**
+
 # Flutter embedding & Snapara native bridge classes
 -keep class io.flutter.app.** { *; }
 -keep class io.flutter.plugin.** { *; }

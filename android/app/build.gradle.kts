@@ -127,8 +127,30 @@ dependencies {
         exclude(group = "net.java.dev.jna", module = "jna")
     }
     implementation("net.java.dev.jna:jna:5.19.1@aar")
+    testImplementation("junit:junit:4.12")
     androidTestImplementation("junit:junit:4.12")
     androidTestImplementation("androidx.test:runner:1.3.0")
+}
+
+val verifyReleaseNoDevPlugins = tasks.register("verifyReleaseNoDevPlugins") {
+    group = "verification"
+    description = "Fail fast if dev_dependency plugins (such as integration_test) remain in GeneratedPluginRegistrant for release."
+    doLast {
+        val registrant = file("src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java")
+        if (registrant.isFile) {
+            val content = registrant.readText(Charsets.UTF_8)
+            if (content.contains("dev.flutter.plugins.integration_test.IntegrationTestPlugin")) {
+                throw org.gradle.api.GradleException(
+                    "GeneratedPluginRegistrant.java contains dev-only IntegrationTestPlugin. " +
+                        "Run 'flutter build apk --release' or 'flutter build appbundle --release' without '--no-pub' so Flutter strips dev dependencies.",
+                )
+            }
+        }
+    }
+}
+
+tasks.matching { it.name.startsWith("compileRelease") }.configureEach {
+    dependsOn(verifyReleaseNoDevPlugins)
 }
 
 kotlin {

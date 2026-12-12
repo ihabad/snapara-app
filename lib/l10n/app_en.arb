@@ -52,6 +52,13 @@
   "@authCheckAgain": { "description": "Action to reload and check the current verification state." },
   "authResendVerification": "Resend Verification Email",
   "@authResendVerification": { "description": "Action to request another email verification link." },
+  "authResendVerificationCooldown": "Resend Verification Email ({seconds}s)",
+  "@authResendVerificationCooldown": {
+    "description": "Disabled verification resend button label with remaining cooldown seconds.",
+    "placeholders": {
+      "seconds": { "type": "int" }
+    }
+  },
   "authSignOut": "Sign out",
   "@authSignOut": { "description": "Action to sign out and close the verified route." },
   "authVerified": "Email verified in the Firebase emulator.",
@@ -935,7 +942,7 @@
   "@authInvalidCredentials": { "description": "Sign-in error for invalid credentials." },
   "authEmailInUse": "An account already exists with this email.",
   "@authEmailInUse": { "description": "Registration error when email is already taken." },
-  "authWeakPassword": "Choose a stronger password (at least 6 characters).",
+  "authWeakPassword": "Use at least 8 characters with a letter and a number or symbol.",
   "@authWeakPassword": { "description": "Registration error for weak password." },
   "authTooManyRequests": "Too many attempts. Wait a moment and try again.",
   "@authTooManyRequests": { "description": "Rate-limit error during auth requests." },

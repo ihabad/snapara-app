@@ -38,6 +38,60 @@ internal fun checkedDirectory(dir: File): File {
     return dir
 }
 
+internal fun rejectSymlinkChain(file: File, root: File) {
+    val canonicalRoot = root.canonicalFile
+    var cur: File? = file.absoluteFile
+    while (cur != null) {
+        val st = runCatching { Os.lstat(cur.path) }.getOrNull()
+        if (st != null && OsConstants.S_ISLNK(st.st_mode)) {
+            fail("invalidMedia")
+        }
+        if (cur.canonicalFile == canonicalRoot) break
+        cur = cur.parentFile
+    }
+}
+
+internal fun resolveAuthorizedRegularFile(
+    rawPath: String,
+    allowedRoot: File,
+    requiredNamePattern: Regex? = null,
+): File {
+    if (rawPath.isBlank() || rawPath.indexOf('\u0000') >= 0) fail("invalidMedia")
+    val candidate = File(rawPath)
+    val name = candidate.name
+    if (name.isBlank() || name == "." || name == ".." || name.contains('/') || name.contains('\\')) {
+        fail("invalidMedia")
+    }
+    if (requiredNamePattern != null && !requiredNamePattern.matches(name)) fail("invalidMedia")
+    val rootCanonical = allowedRoot.canonicalFile
+    val canonical = candidate.canonicalFile
+    if (canonical.parentFile != rootCanonical) fail("invalidMedia")
+    rejectSymlinkChain(candidate, rootCanonical)
+    if (!canonical.isFile) fail("invalidMedia")
+    return canonical
+}
+
+internal fun resolveAuthorizedNewDestination(
+    rawPath: String,
+    allowedRoot: File,
+    requiredNamePattern: Regex? = null,
+): File {
+    if (rawPath.isBlank() || rawPath.indexOf('\u0000') >= 0) fail("invalidMedia")
+    val candidate = File(rawPath)
+    val name = candidate.name
+    if (name.isBlank() || name == "." || name == ".." || name.contains('/') || name.contains('\\')) {
+        fail("invalidMedia")
+    }
+    if (requiredNamePattern != null && !requiredNamePattern.matches(name)) fail("invalidMedia")
+    val rootCanonical = checkedDirectory(allowedRoot).canonicalFile
+    val canonicalParent = candidate.parentFile?.canonicalFile ?: fail("invalidMedia")
+    if (canonicalParent != rootCanonical) fail("invalidMedia")
+    rejectSymlinkChain(candidate, rootCanonical)
+    val canonical = File(rootCanonical, name)
+    if (canonical.exists()) fail("recovery")
+    return canonical
+}
+
 internal object DevicePrivacyFacts {
     fun read(context: Context): Map<String, Any> {
         val keyguard = context.getSystemService(KeyguardManager::class.java)

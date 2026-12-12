@@ -34,7 +34,15 @@ internal object VaultDocumentUris {
     private const val TOKEN_TTL_MS = 5 * 60_000L
     private const val MAX_TOKENS = 16
 
-    private data class Entry(val uri: Uri, val createdAtElapsedMs: Long)
+    val allowedOutputOperations = setOf("backup_save", "zip_export", "export_save")
+    val allowedInputOperations = setOf("backup_restore")
+
+    private data class Entry(
+        val uri: Uri,
+        val account: String,
+        val operation: String,
+        val createdAtElapsedMs: Long,
+    )
 
     private val outputs = ConcurrentHashMap<String, Entry>()
     private val inputs = ConcurrentHashMap<String, Entry>()
@@ -52,20 +60,23 @@ internal object VaultDocumentUris {
         }
     }
 
-    fun registerOutput(uri: Uri): String {
+    fun registerOutput(uri: Uri, account: String, operation: String): String {
+        if (operation !in allowedOutputOperations || account.isBlank()) fail("invalidMedia")
         val now = SystemClock.elapsedRealtime()
         prune(outputs, now)
-        return newOpaqueId().also { outputs[it] = Entry(uri, now) }
+        return newOpaqueId().also { outputs[it] = Entry(uri, account, operation, now) }
     }
 
-    fun registerInput(uri: Uri): String {
+    fun registerInput(uri: Uri, account: String, operation: String = "backup_restore"): String {
+        if (operation !in allowedInputOperations || account.isBlank()) fail("invalidMedia")
         val now = SystemClock.elapsedRealtime()
         prune(inputs, now)
-        return newOpaqueId().also { inputs[it] = Entry(uri, now) }
+        return newOpaqueId().also { inputs[it] = Entry(uri, account, operation, now) }
     }
 
-    fun consumeOutput(token: String): Uri? {
+    fun consumeOutput(token: String, expectedAccount: String, expectedOperation: String): Uri? {
         val entry = outputs.remove(token) ?: return null
+        if (entry.account != expectedAccount || entry.operation != expectedOperation) return null
         return if (SystemClock.elapsedRealtime() - entry.createdAtElapsedMs <= TOKEN_TTL_MS) {
             entry.uri
         } else {
@@ -73,13 +84,19 @@ internal object VaultDocumentUris {
         }
     }
 
-    fun consumeInput(token: String): Uri? {
+    fun consumeInput(token: String, expectedAccount: String, expectedOperation: String = "backup_restore"): Uri? {
         val entry = inputs.remove(token) ?: return null
+        if (entry.account != expectedAccount || entry.operation != expectedOperation) return null
         return if (SystemClock.elapsedRealtime() - entry.createdAtElapsedMs <= TOKEN_TTL_MS) {
             entry.uri
         } else {
             null
         }
+    }
+
+    fun clearForAccount(account: String) {
+        outputs.entries.removeIf { it.value.account == account }
+        inputs.entries.removeIf { it.value.account == account }
     }
 
     fun clear() {
@@ -512,39 +529,24 @@ internal object VaultBackupEngine {
                             if (expected.first != size || size !in 1..identity.maxOriginalBytes) fail("integrity")
 
                             val digest = MessageDigest.getInstance("SHA-256")
-                            val tmpPlain = File(stagingDir, "tmp_$mediaId")
-                            var mediaRead = 0
-                            try {
-                                FileOutputStream(tmpPlain).use { tmpOut ->
-                                    val buf = BufferedOutputStream(tmpOut)
-                                    while (mediaRead < size) {
-                                        val (chunk, _) = pullNextFrame()
-                                        if (mediaRead + chunk.size > size) fail("integrity")
-                                        digest.update(chunk)
-                                        buf.write(chunk)
-                                        mediaRead += chunk.size
-                                    }
-                                    buf.flush()
-                                }
-                                if (digest.digest().hex() != expected.second) fail("integrity")
-                                val parentId = parentMap[mediaId]
-                                val objKey = if (parentId != null) prodKeys.thumbnail else prodKeys.original
-                                val aad = PrivateVault.mediaAad(identity.partition, mediaId, parentId)
-                                val outObj = File(stagedMediaDir, mediaId)
-                                tmpPlain.inputStream().use { inS ->
-                                    EncryptedMedia.writeStream(outObj, inS, size, objKey, aad)
-                                }
-                                EncryptedMedia.read(
-                                    outObj,
-                                    MediaRecord(mediaId, size, expected.second, parentId, false),
-                                    objKey,
-                                    aad,
-                                    materialize = false,
-                                )
-                                restoredMediaCount++
-                            } finally {
-                                tmpPlain.delete()
+                            val parentId = parentMap[mediaId]
+                            val objKey = if (parentId != null) prodKeys.thumbnail else prodKeys.original
+                            val aad = PrivateVault.mediaAad(identity.partition, mediaId, parentId)
+                            val outObj = File(stagedMediaDir, mediaId)
+                            // Stream directly from XChaCha20-Poly1305 pull chunks into EncryptedMedia
+                            // without writing plaintext photographs to flash storage.
+                            SecretStreamMediaInputStream(size, digest) { pullNextFrame().first }.use { plainStream ->
+                                EncryptedMedia.writeStream(outObj, plainStream, size, objKey, aad)
                             }
+                            if (digest.digest().hex() != expected.second) fail("integrity")
+                            EncryptedMedia.read(
+                                outObj,
+                                MediaRecord(mediaId, size, expected.second, parentId, false),
+                                objKey,
+                                aad,
+                                materialize = false,
+                            )
+                            restoredMediaCount++
                         }
                         if (!sawFinal || restoredMediaCount != expectedById.size) fail("integrity")
 
@@ -756,5 +758,65 @@ internal object VaultBackupEngine {
         } catch (_: NumberFormatException) {
             null
         }
+    }
+}
+
+internal class SecretStreamMediaInputStream(
+    expectedSize: Int,
+    private val digest: MessageDigest,
+    private val pullChunk: () -> ByteArray,
+) : InputStream() {
+    private var remaining: Int = expectedSize
+    private var currentChunk: ByteArray? = null
+    private var chunkOffset: Int = 0
+    private val singleByte = ByteArray(1)
+
+    override fun read(): Int {
+        val count = read(singleByte, 0, 1)
+        if (count < 0) return -1
+        val value = singleByte[0].toInt() and 0xFF
+        singleByte[0] = 0
+        return value
+    }
+
+    override fun read(b: ByteArray, off: Int, len: Int): Int {
+        if (off < 0 || len < 0 || off + len > b.size) fail("invalidMedia")
+        if (len == 0) return 0
+        if (remaining <= 0) {
+            releaseChunk()
+            return -1
+        }
+        var active = currentChunk
+        if (active == null || chunkOffset >= active.size) {
+            releaseChunk()
+            val pulled = pullChunk()
+            if (pulled.isEmpty() || pulled.size > remaining) {
+                pulled.fill(0)
+                fail("integrity")
+            }
+            digest.update(pulled, 0, pulled.size)
+            currentChunk = pulled
+            chunkOffset = 0
+            active = pulled
+        }
+        val toCopy = minOf(len, active.size - chunkOffset)
+        active.copyInto(b, off, chunkOffset, chunkOffset + toCopy)
+        chunkOffset += toCopy
+        remaining -= toCopy
+        if (chunkOffset >= active.size) {
+            releaseChunk()
+        }
+        return toCopy
+    }
+
+    private fun releaseChunk() {
+        currentChunk?.fill(0)
+        currentChunk = null
+        chunkOffset = 0
+    }
+
+    override fun close() {
+        singleByte[0] = 0
+        releaseChunk()
     }
 }

@@ -127,6 +127,8 @@ internal class VaultHost private constructor(
     private val main = Handler(Looper.getMainLooper())
     private val providers = mutableMapOf<Any, () -> FragmentActivity?>()
 
+    private var boundAccount: String? = null
+    private val accountRevocationListeners = java.util.concurrent.CopyOnWriteArrayList<(String?) -> Unit>()
     private var active: Session? = null
     private var completedAuth: CompletedAuth? = null
     private var verifiedForEpoch: VerifiedAuth? = null
@@ -135,6 +137,23 @@ internal class VaultHost private constructor(
     private var secureScreenRequired = false
     private var coldStartSwept = false
     private var renderCancelFlag: AtomicBoolean? = null
+
+    @Synchronized
+    fun boundAccount(): String? = boundAccount
+
+    fun addAccountRevocationListener(listener: (String?) -> Unit) {
+        accountRevocationListeners.addIfAbsent(listener)
+    }
+
+    fun removeAccountRevocationListener(listener: (String?) -> Unit) {
+        accountRevocationListeners.remove(listener)
+    }
+
+    private fun notifyAccountRevoked(account: String?) {
+        for (listener in accountRevocationListeners) {
+            runCatching { listener(account) }
+        }
+    }
 
     companion object {
         @Volatile
@@ -258,6 +277,8 @@ internal class VaultHost private constructor(
             if (noProvidersLeft) {
                 VaultDocumentUris.clear()
                 StudioExportEngine.clearAllExports(context)
+                synchronized(this) { boundAccount = null }
+                notifyAccountRevoked(null)
             }
         }
     }
@@ -428,10 +449,14 @@ internal class VaultHost private constructor(
             "clearOfflineGrant" -> {
                 val account = arg<String>("account")
                 val identity = ProductionIdentity(account)
-                VaultDocumentUris.clear()
-                StudioExportEngine.clearAllExports(context)
+                VaultDocumentUris.clearForAccount(identity.account)
+                StudioExportEngine.clearAccountExports(context, identity.account)
                 PartitionKeys.clearOfflineGrant(grantsDir, identity.partition)
                 if (active?.identity == identity) close()
+                if (boundAccount == identity.account) {
+                    boundAccount = null
+                    notifyAccountRevoked(identity.account)
+                }
                 verifiedForEpoch = null
                 completedAuth = null
                 return null
@@ -441,6 +466,8 @@ internal class VaultHost private constructor(
                 StudioExportEngine.clearAllExports(context)
                 PartitionKeys.clearAllOfflineGrants(grantsDir)
                 close()
+                boundAccount = null
+                notifyAccountRevoked(null)
                 verifiedForEpoch = null
                 completedAuth = null
                 return null
@@ -506,6 +533,12 @@ internal class VaultHost private constructor(
                     }
                 }
                 close()
+                if (boundAccount != null && boundAccount != identity.account) {
+                    VaultDocumentUris.clear()
+                    StudioExportEngine.clearAllExports(context)
+                    notifyAccountRevoked(boundAccount)
+                }
+                boundAccount = identity.account
                 if (!root.isDirectory && !root.mkdirs()) fail("recovery")
                 val lease = newOpaqueId()
                 val vault = PrivateVault.open(root, identity)
@@ -653,10 +686,11 @@ internal class VaultHost private constructor(
                             null
                         }
                         "saveStagedCapture" -> {
-                            val rawPath = arg<String>("path")
-                            val staged = File(rawPath).canonicalFile
-                            val allowedParent = stagingRoot.canonicalFile
-                            if (staged.parentFile != allowedParent || !staged.isFile) fail("invalidMedia")
+                            val staged = resolveAuthorizedRegularFile(
+                                rawPath = arg("path"),
+                                allowedRoot = stagingRoot,
+                                requiredNamePattern = opaqueId,
+                            )
                             val result = session.vault.saveStagedCaptureFile(
                                 stagedFile = staged,
                                 journey = arg("journey"),
@@ -704,8 +738,12 @@ internal class VaultHost private constructor(
                             try { session.vault.save(bytes, null).response() } finally { bytes.fill(0) }
                         }
                         "saveOriginalFile" -> {
-                            val path = arg<String>("path")
-                            session.vault.saveOriginalFile(File(path)).response()
+                            val authorizedSource = resolveAuthorizedRegularFile(
+                                rawPath = arg("path"),
+                                allowedRoot = stagingRoot,
+                                requiredNamePattern = opaqueId,
+                            )
+                            session.vault.saveOriginalFile(authorizedSource).response()
                         }
                         "saveThumbnail" -> {
                             val bytes = arg<ByteArray>("bytes")
@@ -713,7 +751,10 @@ internal class VaultHost private constructor(
                         }
                         "readMedia" -> session.vault.read(arg("id"))
                         "readOriginalToFile" -> {
-                            val dest = File(arg<String>("destinationPath"))
+                            val dest = resolveAuthorizedNewDestination(
+                                rawPath = arg("destinationPath"),
+                                allowedRoot = StudioExportEngine.shareExportsDir(context),
+                            )
                             session.vault.readOriginalToFile(arg("id"), dest)
                             true
                         }
@@ -751,7 +792,7 @@ internal class VaultHost private constructor(
                             null
                         }
                         "deleteExportTicket" -> {
-                            StudioExportEngine.deleteExportTicket(context, arg("ticket"))
+                            StudioExportEngine.deleteExportTicket(context, arg("ticket"), session.identity.account)
                             null
                         }
                         "cancelStudioRender" -> {
@@ -769,6 +810,7 @@ internal class VaultHost private constructor(
                                 StudioExportEngine.renderStudioMp4(
                                     context = context,
                                     vault = session.vault,
+                                    account = session.identity.account,
                                     frameSpecs = frames,
                                     title = arg("title"),
                                     style = arg("style"),
@@ -790,6 +832,7 @@ internal class VaultHost private constructor(
                             StudioExportEngine.generatePdfReport(
                                 context = context,
                                 vault = session.vault,
+                                account = session.identity.account,
                                 title = arg("title"),
                                 rangeLabel = arg("rangeLabel"),
                                 statsSummary = arg("statsSummary"),
@@ -809,11 +852,12 @@ internal class VaultHost private constructor(
                             StudioExportEngine.generateShareCardPng(
                                 context = context,
                                 vault = session.vault,
+                                account = session.identity.account,
                                 title = arg("title"),
                                 beforePhotoId = arg("beforePhotoId"),
                                 afterPhotoId = arg("afterPhotoId"),
-                                beforeLabel = arg<String>("beforeLabel") ?: "",
-                                afterLabel = arg<String>("afterLabel") ?: "",
+                                beforeLabel = call.argument<String>("beforeLabel") ?: "",
+                                afterLabel = call.argument<String>("afterLabel") ?: "",
                                 summaryLine = call.argument("summaryLine"),
                                 watermark = call.argument<Boolean>("watermark") != false,
                                 facePrivacyMode = call.argument<String>("facePrivacyMode") ?: "none",
@@ -822,7 +866,11 @@ internal class VaultHost private constructor(
                         }
                         "createEncryptedBackup" -> {
                             val uriToken = arg<String>("uriToken")
-                            val uri = VaultDocumentUris.consumeOutput(uriToken) ?: fail("missing")
+                            val uri = VaultDocumentUris.consumeOutput(
+                                token = uriToken,
+                                expectedAccount = session.identity.account,
+                                expectedOperation = "backup_save",
+                            ) ?: fail("missing")
                             session.vault.createEncryptedBackup(
                                 context = context,
                                 password = arg("password"),
@@ -832,10 +880,14 @@ internal class VaultHost private constructor(
                         }
                         "restoreEncryptedBackup" -> {
                             val uriToken = arg<String>("uriToken")
-                            val uri = VaultDocumentUris.consumeInput(uriToken) ?: fail("missing")
+                            val targetIdentity = session.identity
+                            val uri = VaultDocumentUris.consumeInput(
+                                token = uriToken,
+                                expectedAccount = targetIdentity.account,
+                                expectedOperation = "backup_restore",
+                            ) ?: fail("missing")
                             val secret = arg<String>("secret")
                             val usingRecoveryKey = call.argument<Boolean>("usingRecoveryKey") == true
-                            val targetIdentity = session.identity
                             val targetOwner = session.owner
                             val priorEpoch = session.epoch
                             close()
@@ -856,7 +908,11 @@ internal class VaultHost private constructor(
                         }
                         "exportOriginalPhotosZip" -> {
                             val uriToken = arg<String>("uriToken")
-                            val uri = VaultDocumentUris.consumeOutput(uriToken) ?: fail("missing")
+                            val uri = VaultDocumentUris.consumeOutput(
+                                token = uriToken,
+                                expectedAccount = session.identity.account,
+                                expectedOperation = "zip_export",
+                            ) ?: fail("missing")
                             session.vault.exportOriginalPhotosZip(
                                 context = context,
                                 journeyId = call.argument("journeyId"),
@@ -868,11 +924,15 @@ internal class VaultHost private constructor(
                             val partDir = File(root, targetIdentity.partition)
                             val slot = PartitionKeys.readKeySlot(partDir)
                             close()
-                            StudioExportEngine.clearAllExports(context)
-                            VaultDocumentUris.clear()
+                            StudioExportEngine.clearAccountExports(context, targetIdentity.account)
+                            VaultDocumentUris.clearForAccount(targetIdentity.account)
                             partDir.deleteRecursively()
                             PartitionKeys.clearOfflineGrant(grantsDir, targetIdentity.partition)
                             PartitionKeys.deleteProductionKeys(targetIdentity.partition, slot)
+                            if (boundAccount == targetIdentity.account) {
+                                boundAccount = null
+                                notifyAccountRevoked(targetIdentity.account)
+                            }
                             verifiedForEpoch = null
                             completedAuth = null
                             null

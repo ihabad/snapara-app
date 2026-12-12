@@ -1,8 +1,12 @@
 package com.example.snapara_app.storage
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
+import android.system.Os
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
@@ -305,5 +309,207 @@ class VaultBackupInstrumentedTest {
         }
         assertFalse(rollbackDir.exists())
         assertTrue(liveDir.isDirectory)
+    }
+
+    @Test
+    fun safTokensAndExportTicketsRejectCrossAccountAndWrongOperationAccess() {
+        VaultDocumentUris.clear()
+        StudioExportEngine.clearAllExports(context)
+
+        val uriA = Uri.parse("content://com.example.provider/doc/backupA")
+        val uriB = Uri.parse("content://com.example.provider/doc/backupB")
+
+        val saveTokA = VaultDocumentUris.registerOutput(uriA, testUidA, "backup_save")
+        // Cross-account attempt consumes/invalidates without yielding URI
+        assertEquals(null, VaultDocumentUris.consumeOutput(saveTokA, testUidB, "backup_save"))
+
+        val zipTokA = VaultDocumentUris.registerOutput(uriA, testUidA, "zip_export")
+        // Cross-operation attempt fails closed
+        assertEquals(null, VaultDocumentUris.consumeOutput(zipTokA, testUidA, "backup_save"))
+
+        val validSaveA = VaultDocumentUris.registerOutput(uriA, testUidA, "backup_save")
+        val validOpenB = VaultDocumentUris.registerInput(uriB, testUidB, "backup_restore")
+        assertEquals(uriA, VaultDocumentUris.consumeOutput(validSaveA, testUidA, "backup_save"))
+        assertEquals(null, VaultDocumentUris.consumeInput(validOpenB, testUidA, "backup_restore"))
+
+        // Export ticket ownership binding (Account A vs Account B)
+        val jpegBuf = ByteArrayOutputStream()
+        Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).apply {
+            compress(Bitmap.CompressFormat.JPEG, 90, jpegBuf)
+            recycle()
+        }
+        val sampleJpg = jpegBuf.toByteArray()
+
+        val idA1: String
+        val idA2: String
+        PrivateVault.open(vaultRoot, identityA).use { vault ->
+            val journeyId = vault.createJourney("Share Card Test", "strength", 1_750_000_000_000L, 30, true)["id"] as String
+            idA1 = vault.save(
+                bytes = sampleJpg,
+                capture = CaptureDetails(journeyId, 1_750_000_001_000L, "front", 1, null),
+            ).id
+            idA2 = vault.save(
+                bytes = sampleJpg,
+                capture = CaptureDetails(journeyId, 1_750_000_002_000L, "front", 1, null),
+            ).id
+
+            val ticketMap = StudioExportEngine.generateShareCardPng(
+                context = context,
+                vault = vault,
+                account = testUidA,
+                title = "Card A",
+                beforePhotoId = idA1,
+                afterPhotoId = idA2,
+                beforeLabel = "Day 1",
+                afterLabel = "Day 30",
+                summaryLine = null,
+                watermark = true,
+                facePrivacyMode = "none",
+                manualMaskRect = null,
+            )
+            val ticketA = ticketMap["ticket"] as String
+            assertTrue(StudioExportEngine.assertTicketOwnedBy(context, ticketA, testUidA).isFile)
+            val wrongOwnerFault = runCatching {
+                StudioExportEngine.assertTicketOwnedBy(context, ticketA, testUidB)
+            }.exceptionOrNull() as? StorageFault
+            assertEquals("missing", wrongOwnerFault?.code)
+        }
+    }
+
+    @Test
+    fun pathConfinementRejectsTraversalNullBytesSymlinksAndOutsideFiles() {
+        val staging = checkedDirectory(File(workDir, "staging"))
+        val outside = File(workDir, "secret.jpg").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val validName = "0123456789abcdef0123456789abcdef"
+        val validFile = File(staging, validName).apply { writeBytes(byteArrayOf(4, 5, 6)) }
+
+        assertEquals(
+            validFile.canonicalFile,
+            resolveAuthorizedRegularFile(validFile.path, staging, opaqueId),
+        )
+        assertEquals(
+            "invalidMedia",
+            (runCatching {
+                resolveAuthorizedRegularFile(outside.path, staging, opaqueId)
+            }.exceptionOrNull() as? StorageFault)?.code,
+        )
+        assertEquals(
+            "invalidMedia",
+            (runCatching {
+                resolveAuthorizedRegularFile("${staging.path}/../secret.jpg", staging, null)
+            }.exceptionOrNull() as? StorageFault)?.code,
+        )
+        assertEquals(
+            "invalidMedia",
+            (runCatching {
+                resolveAuthorizedRegularFile("${validFile.path}\u0000.jpg", staging, opaqueId)
+            }.exceptionOrNull() as? StorageFault)?.code,
+        )
+
+        val linkTarget = File(staging, "fedcba9876543210fedcba9876543210")
+        val linked = runCatching {
+            Os.symlink(outside.path, linkTarget.path)
+            true
+        }.getOrDefault(false)
+        if (linked) {
+            assertEquals(
+                "invalidMedia",
+                (runCatching {
+                    resolveAuthorizedRegularFile(linkTarget.path, staging, opaqueId)
+                }.exceptionOrNull() as? StorageFault)?.code,
+            )
+        }
+    }
+
+    @Test
+    fun multiChunkRestoreStreamsWithoutMaterializingPlaintextTempMedia() {
+        // Exceeds 64 KiB chunk size (192 KiB) to exercise multi-frame SecretStreamMediaInputStream.
+        val multiChunkBytes = ByteArray(192 * 1024) { idx -> ((idx * 29 + 3) and 0xFF).toByte() }
+        val backupFile = File(workDir, "multichunk.snaparabak")
+        val origId: String
+
+        PrivateVault.open(vaultRoot, identityA).use { vault ->
+            origId = vault.save(bytes = multiChunkBytes).id
+            vault.createEncryptedBackup(
+                context = context,
+                password = "MultiChunkStream#2026",
+                enableRecoveryKey = false,
+                outputUri = Uri.fromFile(backupFile),
+            )
+        }
+
+        val partDir = File(vaultRoot, identityA.partition)
+        val slot = PartitionKeys.readKeySlot(partDir)
+        partDir.deleteRecursively()
+        PartitionKeys.deleteProductionKeys(identityA.partition, slot)
+
+        VaultBackupEngine.restoreEncryptedBackup(
+            context = context,
+            vaultRoot = vaultRoot,
+            identity = identityA,
+            inputUri = Uri.fromFile(backupFile),
+            secret = "MultiChunkStream#2026",
+            usingRecoveryKey = false,
+        )
+
+        // Confirm zero leftover tmp_* plaintext files and exact byte-for-byte original integrity.
+        val leftoverTemp = vaultRoot.walkTopDown().any { it.name.startsWith("tmp_") || it.name.startsWith("restore-") }
+        assertFalse(leftoverTemp)
+        PrivateVault.open(vaultRoot, identityA).use { vault ->
+            assertArrayEquals(multiChunkBytes, vault.readOriginal(origId))
+        }
+    }
+
+    @Test
+    fun lockVaultPreferenceIsKeystoreSealedAndTamperingFailsSafe() {
+        val sealedFile = File(File(context.noBackupFilesDir, "snapara-vault"), "security-prefs.sealed")
+        val prefs = context.getSharedPreferences("snapara_preferences", Context.MODE_PRIVATE)
+        sealedFile.delete()
+        prefs.edit().remove("lock_vault_on_open").commit()
+
+        try {
+            // Fresh install preserves default false without forcing lockout.
+            assertFalse(com.example.snapara_app.PreferencesBridge.isLockVaultOnAppOpen(context))
+
+            // Saving true seals into security-prefs.sealed and clears plaintext SharedPreferences key.
+            val bridge = com.example.snapara_app.PreferencesBridge(context)
+            var saveOk = false
+            bridge.onMethodCall(
+                io.flutter.plugin.common.MethodCall("saveLockVaultOnAppOpen", mapOf("enabled" to true)),
+                object : io.flutter.plugin.common.MethodChannel.Result {
+                    override fun success(result: Any?) { saveOk = true }
+                    override fun error(code: String, msg: String?, details: Any?) {}
+                    override fun notImplemented() {}
+                },
+            )
+            assertTrue(saveOk)
+            assertTrue(sealedFile.isFile)
+            assertFalse(prefs.contains("lock_vault_on_open"))
+            assertTrue(com.example.snapara_app.PreferencesBridge.isLockVaultOnAppOpen(context))
+
+            // Flipping plaintext SharedPreferences cannot bypass the sealed true state.
+            prefs.edit().putBoolean("lock_vault_on_open", false).commit()
+            assertTrue(com.example.snapara_app.PreferencesBridge.isLockVaultOnAppOpen(context))
+
+            // Save false cleanly -> honored while sealed tag is valid.
+            bridge.onMethodCall(
+                io.flutter.plugin.common.MethodCall("saveLockVaultOnAppOpen", mapOf("enabled" to false)),
+                object : io.flutter.plugin.common.MethodChannel.Result {
+                    override fun success(result: Any?) {}
+                    override fun error(code: String, msg: String?, details: Any?) {}
+                    override fun notImplemented() {}
+                },
+            )
+            assertFalse(com.example.snapara_app.PreferencesBridge.isLockVaultOnAppOpen(context))
+
+            // Corrupt/tamper security-prefs.sealed -> fails safe to true (require unlock).
+            val raw = sealedFile.readBytes()
+            raw[raw.lastIndex] = (raw[raw.lastIndex].toInt() xor 0xFF).toByte()
+            sealedFile.writeBytes(raw)
+            assertTrue(com.example.snapara_app.PreferencesBridge.isLockVaultOnAppOpen(context))
+        } finally {
+            sealedFile.delete()
+            prefs.edit().remove("lock_vault_on_open").commit()
+        }
     }
 }

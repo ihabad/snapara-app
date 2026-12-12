@@ -116,8 +116,12 @@ final class FirebaseAuthenticationRepository
     if (user == null) {
       throw const AuthFailure(AuthFailureReason.invalidCredentials);
     }
+    final uid = user.uid;
     try {
       await user.sendEmailVerification().timeout(_requestTimeout);
+      _requireCurrentUser(uid);
+    } on AuthFailure {
+      rethrow;
     } on FirebaseAuthException catch (error) {
       throw AuthFailure(_mapError(error.code));
     } on TimeoutException {
