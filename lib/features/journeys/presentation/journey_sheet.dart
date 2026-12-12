@@ -10,6 +10,10 @@ import '../../../core/widgets/snapara_scaffold.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../authentication/presentation/auth_pages.dart';
 import '../../private_storage/domain/private_storage.dart';
+import '../../progress/domain/progress_records.dart';
+import '../../progress/domain/unit_converter.dart';
+import '../../progress/presentation/progress_controller.dart';
+import '../../settings/domain/app_preferences.dart';
 import '../../settings/presentation/preferences_controller.dart';
 import '../../workspace/presentation/localized_domain_labels.dart';
 import '../domain/journey.dart';
@@ -178,6 +182,7 @@ class JourneySetupForm extends StatefulWidget {
     required this.isPro,
     this.editing,
     this.preferences,
+    this.progress,
     this.inModalSheet = false,
     this.onCompleted,
     super.key,
@@ -187,6 +192,7 @@ class JourneySetupForm extends StatefulWidget {
   final bool isPro;
   final Journey? editing;
   final PreferencesController? preferences;
+  final ProgressController? progress;
   final bool inModalSheet;
   final VoidCallback? onCompleted;
 
@@ -202,6 +208,10 @@ class _JourneySetupFormState extends State<JourneySetupForm> {
     text: widget.editing?.title ?? '',
   );
   late final TextEditingController _customDays = TextEditingController();
+  late final TextEditingController _weightCtrl = TextEditingController();
+  late final TextEditingController _heightCtrl = TextEditingController();
+  late final TextEditingController _heightFeetCtrl = TextEditingController();
+  late final TextEditingController _heightInchesCtrl = TextEditingController();
   late JourneyGoalType _goal =
       widget.editing?.goalType ?? JourneyGoalType.strength;
   late _DurationPreset _durationPreset;
@@ -235,7 +245,45 @@ class _JourneySetupFormState extends State<JourneySetupForm> {
   void dispose() {
     _title.dispose();
     _customDays.dispose();
+    _weightCtrl.dispose();
+    _heightCtrl.dispose();
+    _heightFeetCtrl.dispose();
+    _heightInchesCtrl.dispose();
     super.dispose();
+  }
+
+  int? _parsedHeightMm() {
+    final lengthUnit = widget.preferences?.lengthUnit ?? LengthUnit.cm;
+    if (lengthUnit == LengthUnit.ftIn) {
+      final fRaw = _heightFeetCtrl.text.trim();
+      final iRaw = _heightInchesCtrl.text.trim().replaceAll(',', '.');
+      if (fRaw.isEmpty && iRaw.isEmpty) return null;
+      final feet = int.tryParse(fRaw);
+      final inches = double.tryParse(iRaw.isEmpty ? '0' : iRaw);
+      if (feet == null || inches == null) return -1;
+      return UnitConverter.parseFeetInchesToMm(
+            feet,
+            inches,
+            heightRange: true,
+          ) ??
+          -1;
+    }
+    final raw = _heightCtrl.text.trim();
+    if (raw.isEmpty) return null;
+    return UnitConverter.parseLengthInputToMm(
+          raw,
+          lengthUnit,
+          heightRange: true,
+        ) ??
+        -1;
+  }
+
+  int? _parsedWeightGrams() {
+    if (widget.preferences?.hideWeightTracking ?? false) return null;
+    final raw = _weightCtrl.text.trim();
+    if (raw.isEmpty) return null;
+    final weightUnit = widget.preferences?.weightUnit ?? WeightUnit.kg;
+    return UnitConverter.parseWeightInputToGrams(raw, weightUnit) ?? -1;
   }
 
   int? _resolvedDurationDays() => switch (_durationPreset) {
@@ -261,6 +309,7 @@ class _JourneySetupFormState extends State<JourneySetupForm> {
     final editing = widget.editing;
     final durationDays = _resolvedDurationDays();
     final bool ok;
+    String? createdJourneyId;
     if (editing == null) {
       final created = await widget.controller.createJourney(
         title: _title.text.trim(),
@@ -270,6 +319,7 @@ class _JourneySetupFormState extends State<JourneySetupForm> {
         isPro: widget.isPro,
       );
       ok = created != null;
+      createdJourneyId = created?.id;
     } else {
       ok = await widget.controller.updateJourney(
         id: editing.id,
@@ -284,6 +334,25 @@ class _JourneySetupFormState extends State<JourneySetupForm> {
         hour: _checkInTime.hour,
         minute: _checkInTime.minute,
       );
+    }
+    if (ok && createdJourneyId != null && widget.progress != null) {
+      final weightGrams = _parsedWeightGrams();
+      if (weightGrams != null && weightGrams > 0) {
+        await widget.progress!.saveWeight(
+          journeyId: createdJourneyId,
+          recordedAt: _startDate,
+          weightGrams: weightGrams,
+        );
+      }
+      final heightMm = _parsedHeightMm();
+      if (heightMm != null && heightMm > 0) {
+        await widget.progress!.saveMeasurement(
+          journeyId: createdJourneyId,
+          recordedAt: _startDate,
+          metricKey: MeasurementMetric.height.storageKey,
+          valueMillimeters: heightMm,
+        );
+      }
     }
     if (!mounted) return;
     setState(() => _saving = false);
@@ -583,6 +652,73 @@ class _JourneySetupFormState extends State<JourneySetupForm> {
                 ],
               ),
             ),
+            if (widget.editing == null && widget.progress != null) ...[
+              if (!(widget.preferences?.hideWeightTracking ?? false)) ...[
+                const SnaparaDivider(),
+                const SizedBox(height: SnaparaSpace.sm),
+                SnaparaField(
+                  label: s.journeyStartingWeightOptional(
+                    DomainLabels.weightUnitName(
+                      widget.preferences?.weightUnit ?? WeightUnit.kg,
+                    ),
+                  ),
+                  controller: _weightCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  validator: (_) =>
+                      _parsedWeightGrams() == -1
+                          ? s.weightOptionalValidationError
+                          : null,
+                ),
+              ],
+              const SizedBox(height: SnaparaSpace.md),
+              if ((widget.preferences?.lengthUnit ?? LengthUnit.cm) ==
+                  LengthUnit.ftIn)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: SnaparaField(
+                        label: s.unitsFeetLabel,
+                        controller: _heightFeetCtrl,
+                        keyboardType: TextInputType.number,
+                        validator: (_) => _parsedHeightMm() == -1
+                            ? s.heightOptionalValidationError
+                            : null,
+                      ),
+                    ),
+                    const SizedBox(width: SnaparaSpace.sm),
+                    Expanded(
+                      child: SnaparaField(
+                        label: s.unitsInchesLabel,
+                        controller: _heightInchesCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        validator: (_) => _parsedHeightMm() == -1
+                            ? s.heightOptionalValidationError
+                            : null,
+                      ),
+                    ),
+                  ],
+                )
+              else
+                SnaparaField(
+                  label: s.journeyHeightOptional(
+                    DomainLabels.lengthUnitName(
+                      widget.preferences?.lengthUnit ?? LengthUnit.cm,
+                    ),
+                  ),
+                  controller: _heightCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  validator: (_) => _parsedHeightMm() == -1
+                      ? s.heightOptionalValidationError
+                      : null,
+                ),
+            ],
           ],
         ),
       ),

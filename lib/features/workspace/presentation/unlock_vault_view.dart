@@ -274,6 +274,7 @@ class _VaultRecoveryKeySheetState extends State<_VaultRecoveryKeySheet> {
 
   @override
   void dispose() {
+    _keyCtrl.clear();
     _keyCtrl.dispose();
     super.dispose();
   }
@@ -281,42 +282,48 @@ class _VaultRecoveryKeySheetState extends State<_VaultRecoveryKeySheet> {
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TextField(
-          controller: _keyCtrl,
-          enableSuggestions: false,
-          autocorrect: false,
-          decoration: InputDecoration(
-            labelText: s.backupRecoveryKeyLabel,
-            errorText: _errorText,
+    return ListenableBuilder(
+      listenable: widget.backup,
+      builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: _keyCtrl,
+            enableSuggestions: false,
+            autocorrect: false,
+            decoration: InputDecoration(
+              labelText: s.backupRecoveryKeyLabel,
+              errorText: _errorText,
+            ),
           ),
-        ),
-        const SizedBox(height: SnaparaSpace.md),
-        SnaparaAction(
-          label: s.backupRestoreAction,
-          onPressed: () async {
-            final navigator = Navigator.of(context);
-            final key = _keyCtrl.text.trim();
-            if (key.isEmpty) {
-              setState(() => _errorText = s.fieldRequiredError);
-              return;
-            }
-            setState(() => _errorText = null);
-            final receipt = await widget.backup.restoreEncryptedBackup(
-              secret: key,
-              usingRecoveryKey: true,
-            );
-            if (!mounted) return;
-            if (receipt != null) {
-              navigator.pop(true);
-            } else {
-              setState(() => _errorText = s.labFailed);
-            }
-          },
-        ),
-      ],
+          const SizedBox(height: SnaparaSpace.md),
+          SnaparaAction(
+            label: s.backupRestoreAction,
+            onPressed: widget.backup.busy
+                ? null
+                : () async {
+                    final navigator = Navigator.of(context);
+                    final key = _keyCtrl.text.trim();
+                    if (key.isEmpty) {
+                      setState(() => _errorText = s.fieldRequiredError);
+                      return;
+                    }
+                    setState(() => _errorText = null);
+                    final receipt = await widget.backup.restoreEncryptedBackup(
+                      secret: key,
+                      usingRecoveryKey: true,
+                    );
+                    if (!mounted) return;
+                    if (receipt != null) {
+                      _keyCtrl.clear();
+                      navigator.pop(true);
+                    } else {
+                      setState(() => _errorText = s.labFailed);
+                    }
+                  },
+          ),
+        ],
+      ),
     );
   }
 }

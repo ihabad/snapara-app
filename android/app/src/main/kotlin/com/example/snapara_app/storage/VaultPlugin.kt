@@ -25,6 +25,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import org.json.JSONException
 
 internal class VaultPlugin(
     private val context: Context,
@@ -75,6 +76,16 @@ internal class VaultPlugin(
             main.post { result.error("recovery", null, null) }
         } catch (_: IOException) {
             main.post { result.error("recovery", null, null) }
+        } catch (_: JSONException) {
+            main.post { result.error("invalidMedia", null, null) }
+        } catch (_: IllegalArgumentException) {
+            main.post { result.error("invalidMedia", null, null) }
+        } catch (_: ClassCastException) {
+            main.post { result.error("invalidMedia", null, null) }
+        } catch (_: SecurityException) {
+            main.post { result.error("locked", null, null) }
+        } catch (_: Exception) {
+            main.post { result.error("unavailable", null, null) }
         }
     }
 
@@ -203,12 +214,20 @@ internal class VaultHost private constructor(
     }
 
     fun detachLater(owner: Any) {
+        val noProvidersLeft: Boolean
         synchronized(this) {
             providers.remove(owner)
+            noProvidersLeft = providers.isEmpty()
             if (verifiedForEpoch?.owner === owner) verifiedForEpoch = null
             if (completedAuth?.owner === owner) completedAuth = null
         }
-        cleanup { closeOwned(owner) }
+        cleanup {
+            closeOwned(owner)
+            if (noProvidersLeft) {
+                VaultDocumentUris.clear()
+                StudioExportEngine.clearAllExports(context)
+            }
+        }
     }
 
     private fun cleanup(closeSession: () -> Unit) {
@@ -224,15 +243,18 @@ internal class VaultHost private constructor(
     }
 
     private fun updateSecureWindowFlag(activity: Activity?, secure: Boolean) {
-        if (activity == null) return
+        if (activity == null || activity.isFinishing || activity.isDestroyed) return
         main.post {
-            if (secure) {
-                activity.window.setFlags(
-                    WindowManager.LayoutParams.FLAG_SECURE,
-                    WindowManager.LayoutParams.FLAG_SECURE,
-                )
-            } else {
-                activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            if (activity.isFinishing || activity.isDestroyed) return@post
+            runCatching {
+                if (secure) {
+                    activity.window?.setFlags(
+                        WindowManager.LayoutParams.FLAG_SECURE,
+                        WindowManager.LayoutParams.FLAG_SECURE,
+                    )
+                } else {
+                    activity.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
             }
         }
     }
@@ -249,8 +271,6 @@ internal class VaultHost private constructor(
         val prior = active
         active = null
         renderCancelFlag?.set(true)
-        VaultDocumentUris.clear()
-        StudioExportEngine.clearAllExports(context)
         prior?.let { updateSecureWindowFlag(providers[it.owner]?.invoke(), false) }
         prior?.vault?.close()
     }
@@ -374,6 +394,8 @@ internal class VaultHost private constructor(
             "clearOfflineGrant" -> {
                 val account = arg<String>("account")
                 val identity = ProductionIdentity(account)
+                VaultDocumentUris.clear()
+                StudioExportEngine.clearAllExports(context)
                 PartitionKeys.clearOfflineGrant(grantsDir, identity.partition)
                 if (active?.identity == identity) close()
                 verifiedForEpoch = null

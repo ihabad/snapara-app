@@ -60,15 +60,15 @@ void main() {
       expect(find.text('Data & Account'), findsOneWidget);
       expect(find.text('Default face mask'), findsOneWidget);
 
-      // Update Units via Units bottom sheet.
-      await tester.ensureVisible(find.text('Units & tracking'));
-      await tester.tap(find.text('Units & tracking'));
-      await tester.pumpAndSettle();
+      // Update separate Weight & Height units inline on Settings.
+      await tester.ensureVisible(find.text('lb'));
       await tester.tap(find.text('lb'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Close'));
+      expect((await prefs.load()).weightUnit, WeightUnit.lb);
+      await tester.ensureVisible(find.text('in'));
+      await tester.tap(find.text('in'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('lb'), findsWidgets);
+      expect((await prefs.load()).lengthUnit, LengthUnit.inch);
 
       // Update Default face mask via Face & Identity Protection sheet.
       await tester.ensureVisible(find.text('Default face mask'));

@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/services.dart';
 
 import '../domain/account_boundary.dart';
 import 'authentication_repository.dart';
@@ -9,6 +12,7 @@ final class FirebaseAuthenticationRepository
 
   final FirebaseAuth _auth;
   static const _allowedProviders = {'password', 'google.com', 'apple.com'};
+  static const _requestTimeout = Duration(seconds: 20);
 
   @override
   Stream<String?> get accountChanges =>
@@ -19,18 +23,28 @@ final class FirebaseAuthenticationRepository
 
   @override
   Future<bool> checkEmailVerification(String uid) async {
-    await _requireCurrentUser(uid).reload();
-    final user = _requireCurrentUser(uid);
-    if (user.isAnonymous) {
-      throw const AuthFailure(AuthFailureReason.invalidCredentials);
+    try {
+      await _requireCurrentUser(uid).reload().timeout(_requestTimeout);
+      final user = _requireCurrentUser(uid);
+      if (user.isAnonymous) {
+        throw const AuthFailure(AuthFailureReason.invalidCredentials);
+      }
+      if (!user.emailVerified) return false;
+      final token = await user.getIdTokenResult(true).timeout(_requestTimeout);
+      _requireCurrentUser(uid);
+      if (!_allowedProviders.contains(token.signInProvider)) {
+        throw const AuthFailure(AuthFailureReason.providerUnavailable);
+      }
+      return token.claims?['email_verified'] == true;
+    } on AuthFailure {
+      rethrow;
+    } on FirebaseAuthException catch (error) {
+      throw AuthFailure(_mapError(error.code));
+    } on TimeoutException {
+      throw const AuthFailure(AuthFailureReason.network);
+    } on PlatformException {
+      throw const AuthFailure(AuthFailureReason.unavailable);
     }
-    if (!user.emailVerified) return false;
-    final token = await user.getIdTokenResult(true);
-    _requireCurrentUser(uid);
-    if (!_allowedProviders.contains(token.signInProvider)) {
-      throw const AuthFailure(AuthFailureReason.providerUnavailable);
-    }
-    return token.claims?['email_verified'] == true;
   }
 
   User _requireCurrentUser(String uid) {
@@ -44,9 +58,15 @@ final class FirebaseAuthenticationRepository
   @override
   Future<void> signIn(String email, String password) async {
     try {
-      await _auth.signInWithEmailAndPassword(email: email, password: password);
+      await _auth
+          .signInWithEmailAndPassword(email: email, password: password)
+          .timeout(_requestTimeout);
     } on FirebaseAuthException catch (error) {
       throw AuthFailure(_mapError(error.code));
+    } on TimeoutException {
+      throw const AuthFailure(AuthFailureReason.network);
+    } on PlatformException {
+      throw const AuthFailure(AuthFailureReason.unavailable);
     }
   }
 
@@ -57,21 +77,28 @@ final class FirebaseAuthenticationRepository
     String? displayName,
   }) async {
     try {
-      final credential = await _auth.createUserWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
+      final credential = await _auth
+          .createUserWithEmailAndPassword(email: email, password: password)
+          .timeout(_requestTimeout);
       final user = credential.user;
       if (user == null) {
         throw const AuthFailure(AuthFailureReason.unavailable);
       }
       final trimmedName = displayName?.trim();
       if (trimmedName != null && trimmedName.isNotEmpty) {
-        await user.updateDisplayName(trimmedName);
+        await user.updateDisplayName(trimmedName).timeout(_requestTimeout);
       }
-      await _requireCurrentUser(user.uid).sendEmailVerification();
+      await _requireCurrentUser(
+        user.uid,
+      ).sendEmailVerification().timeout(_requestTimeout);
+    } on AuthFailure {
+      rethrow;
     } on FirebaseAuthException catch (error) {
       throw AuthFailure(_mapError(error.code));
+    } on TimeoutException {
+      throw const AuthFailure(AuthFailureReason.network);
+    } on PlatformException {
+      throw const AuthFailure(AuthFailureReason.unavailable);
     }
   }
 
@@ -90,24 +117,42 @@ final class FirebaseAuthenticationRepository
       throw const AuthFailure(AuthFailureReason.invalidCredentials);
     }
     try {
-      await user.sendEmailVerification();
+      await user.sendEmailVerification().timeout(_requestTimeout);
     } on FirebaseAuthException catch (error) {
       throw AuthFailure(_mapError(error.code));
+    } on TimeoutException {
+      throw const AuthFailure(AuthFailureReason.network);
+    } on PlatformException {
+      throw const AuthFailure(AuthFailureReason.unavailable);
     }
   }
 
   @override
   Future<void> sendPasswordReset(String email) async {
     try {
-      await _auth.sendPasswordResetEmail(email: email);
+      await _auth.sendPasswordResetEmail(email: email).timeout(_requestTimeout);
     } on FirebaseAuthException catch (error) {
       if (error.code == 'user-not-found') return;
       throw AuthFailure(_mapError(error.code));
+    } on TimeoutException {
+      throw const AuthFailure(AuthFailureReason.network);
+    } on PlatformException {
+      throw const AuthFailure(AuthFailureReason.unavailable);
     }
   }
 
   @override
-  Future<void> signOut() => _auth.signOut();
+  Future<void> signOut() async {
+    try {
+      await _auth.signOut().timeout(_requestTimeout);
+    } on FirebaseAuthException catch (error) {
+      throw AuthFailure(_mapError(error.code));
+    } on TimeoutException {
+      throw const AuthFailure(AuthFailureReason.network);
+    } on PlatformException {
+      throw const AuthFailure(AuthFailureReason.unavailable);
+    }
+  }
 
   static AuthFailureReason _mapError(String code) => switch (code) {
     'invalid-credential' ||

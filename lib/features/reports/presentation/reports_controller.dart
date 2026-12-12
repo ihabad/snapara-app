@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
 import '../../capture/domain/capture_media.dart';
@@ -226,7 +228,9 @@ final class ReportsController extends ChangeNotifier {
   }) async {
     final journeyId = _journeyId;
     final config = _movieConfig;
-    if (_disposed || journeyId == null || config == null) return null;
+    if (_disposed || _exporting || journeyId == null || config == null) {
+      return null;
+    }
     if (frameSpecs.length < 2) return null;
     final generation = ++_generation;
     _exporting = true;
@@ -297,7 +301,15 @@ final class ReportsController extends ChangeNotifier {
     }
   }
 
-  Future<void> cancelRender() => _repository.cancelRender();
+  Future<void> cancelRender() async {
+    try {
+      await _repository.cancelRender();
+    } on StorageException {
+      // Safe best-effort cancel when host or vault is idle/locked.
+    } catch (_) {
+      // Ignore unexpected cancel errors.
+    }
+  }
 
   Future<GeneratedExportArtifact?> exportPdfReport({
     required bool isPro,
@@ -312,7 +324,7 @@ final class ReportsController extends ChangeNotifier {
     required List<String> detailLines,
   }) async {
     final journeyId = _journeyId;
-    if (_disposed || journeyId == null) return null;
+    if (_disposed || _exporting || journeyId == null) return null;
     final generation = ++_generation;
     _exporting = true;
     _error = null;
@@ -336,7 +348,7 @@ final class ReportsController extends ChangeNotifier {
         journeyId: journeyId,
         kind: StudioProjectKind.report,
         title: title,
-        configJson: '{"range":"$rangeLabel"}',
+        configJson: jsonEncode({'range': rangeLabel}),
         status: StudioProjectStatus.ready,
       );
       if (_disposed || generation != _generation) return null;
@@ -369,7 +381,7 @@ final class ReportsController extends ChangeNotifier {
     String? summaryLine,
   }) async {
     final journeyId = _journeyId;
-    if (_disposed || journeyId == null) return null;
+    if (_disposed || _exporting || journeyId == null) return null;
     final generation = ++_generation;
     _exporting = true;
     _error = null;
@@ -390,7 +402,7 @@ final class ReportsController extends ChangeNotifier {
         journeyId: journeyId,
         kind: StudioProjectKind.shareCard,
         title: title,
-        configJson: '{"before":"$beforePhotoId","after":"$afterPhotoId"}',
+        configJson: jsonEncode({'before': beforePhotoId, 'after': afterPhotoId}),
         status: StudioProjectStatus.ready,
       );
       if (_disposed || generation != _generation) return null;
@@ -413,16 +425,47 @@ final class ReportsController extends ChangeNotifier {
     }
   }
 
-  Future<void> shareArtifact(GeneratedExportArtifact artifact) =>
-      _repository.shareExportArtifact(artifact);
+  Future<void> shareArtifact(GeneratedExportArtifact artifact) async {
+    if (_disposed) return;
+    final generation = _generation;
+    _error = null;
+    try {
+      await _repository.shareExportArtifact(artifact);
+    } on StorageException catch (e) {
+      if (_disposed || generation != _generation) return;
+      _error = e.failure;
+      notifyListeners();
+    } catch (_) {
+      if (_disposed || generation != _generation) return;
+      _error = StorageFailure.unavailable;
+      notifyListeners();
+    }
+  }
 
   Future<bool> saveArtifactToDevice(
     GeneratedExportArtifact artifact, {
     required String suggestedFileName,
-  }) => _repository.saveExportArtifactToDevice(
-    artifact,
-    suggestedFileName: suggestedFileName,
-  );
+  }) async {
+    if (_disposed) return false;
+    final generation = _generation;
+    _error = null;
+    try {
+      return await _repository.saveExportArtifactToDevice(
+        artifact,
+        suggestedFileName: suggestedFileName,
+      );
+    } on StorageException catch (e) {
+      if (_disposed || generation != _generation) return false;
+      _error = e.failure;
+      notifyListeners();
+      return false;
+    } catch (_) {
+      if (_disposed || generation != _generation) return false;
+      _error = StorageFailure.unavailable;
+      notifyListeners();
+      return false;
+    }
+  }
 
   Future<void> saveProfileSettings({
     int? heightMillimeters,
@@ -430,23 +473,49 @@ final class ReportsController extends ChangeNotifier {
     required bool includeWeight,
   }) async {
     if (_disposed) return;
-    await _repository.upsertProfileSettings(
-      heightMillimeters: heightMillimeters,
-      showBmi: showBmi,
-    );
-    await load(
-      journeyId: _journeyId,
-      includeWeight: includeWeight,
-      journeyStart: _summary?.journey.startedAt,
-    );
+    final generation = ++_generation;
+    _error = null;
+    try {
+      await _repository.upsertProfileSettings(
+        heightMillimeters: heightMillimeters,
+        showBmi: showBmi,
+      );
+      if (_disposed || generation != _generation) return;
+      await load(
+        journeyId: _journeyId,
+        includeWeight: includeWeight,
+        journeyStart: _summary?.journey.startedAt,
+      );
+    } on StorageException catch (e) {
+      if (_disposed || generation != _generation) return;
+      _error = e.failure;
+      notifyListeners();
+    } catch (_) {
+      if (_disposed || generation != _generation) return;
+      _error = StorageFailure.unavailable;
+      notifyListeners();
+    }
   }
 
   Future<void> deleteSavedProject(String id) async {
     final journeyId = _journeyId;
     if (_disposed || journeyId == null) return;
-    await _repository.deleteSavedProject(id);
-    _projects = await _repository.listSavedProjects(journeyId);
-    if (!_disposed) notifyListeners();
+    final generation = ++_generation;
+    _error = null;
+    try {
+      await _repository.deleteSavedProject(id);
+      if (_disposed || generation != _generation) return;
+      _projects = await _repository.listSavedProjects(journeyId);
+      if (!_disposed && generation == _generation) notifyListeners();
+    } on StorageException catch (e) {
+      if (_disposed || generation != _generation) return;
+      _error = e.failure;
+      notifyListeners();
+    } catch (_) {
+      if (_disposed || generation != _generation) return;
+      _error = StorageFailure.unavailable;
+      notifyListeners();
+    }
   }
 
   static AutoMovieConfig _buildCuratedConfig(

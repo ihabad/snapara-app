@@ -46,14 +46,24 @@ final class VaultBackupController extends ChangeNotifier {
     }
   }
 
+  Future<void> _refreshDiagnosticsQuietly(int diagGen) async {
+    try {
+      final result = await _repository.loadStorageDiagnostics();
+      if (_disposed || diagGen != _diagGeneration) return;
+      _diagnostics = result;
+    } catch (_) {
+      // Keep primary backup/export outcome clean if post-op diagnostics fail.
+    }
+  }
+
   Future<void> clearTemporaryExports() => _runBusy(() async {
     await _repository.clearExportCache();
-    await loadDiagnostics();
+    await _refreshDiagnosticsQuietly(++_diagGeneration);
   });
 
   Future<void> deleteExportArtifact(String ticket) => _runBusy(() async {
     await _repository.deleteExportFile(ticket);
-    await loadDiagnostics();
+    await _refreshDiagnosticsQuietly(++_diagGeneration);
   });
 
   Future<EncryptedBackupReceipt?> createEncryptedBackup({
@@ -62,6 +72,11 @@ final class VaultBackupController extends ChangeNotifier {
     required String suggestedFileName,
   }) async {
     if (_disposed || _busy) return null;
+    if (password.length < 8 || password.length > 256) {
+      _error = StorageFailure.invalidMedia;
+      notifyListeners();
+      return null;
+    }
     final generation = ++_opGeneration;
     _busy = true;
     _error = null;
@@ -77,7 +92,8 @@ final class VaultBackupController extends ChangeNotifier {
         password: password,
         enableRecoveryKey: enableRecoveryKey,
       );
-      await loadDiagnostics();
+      if (_disposed || generation != _opGeneration) return null;
+      await _refreshDiagnosticsQuietly(++_diagGeneration);
       return receipt;
     } on StorageException catch (e) {
       if (!_disposed && generation == _opGeneration) _error = e.failure;
@@ -101,6 +117,11 @@ final class VaultBackupController extends ChangeNotifier {
     String? prePickedToken,
   }) async {
     if (_disposed || _busy) return null;
+    if (secret.trim().isEmpty || secret.length > 256) {
+      _error = StorageFailure.invalidMedia;
+      notifyListeners();
+      return null;
+    }
     final generation = ++_opGeneration;
     _busy = true;
     _error = null;
@@ -117,7 +138,8 @@ final class VaultBackupController extends ChangeNotifier {
         secret: secret,
         usingRecoveryKey: usingRecoveryKey,
       );
-      await loadDiagnostics();
+      if (_disposed || generation != _opGeneration) return null;
+      await _refreshDiagnosticsQuietly(++_diagGeneration);
       return receipt;
     } on StorageException catch (e) {
       if (!_disposed && generation == _opGeneration) _error = e.failure;

@@ -47,6 +47,7 @@ abstract final class DomainLabels {
 
   static String measurementMetric(AppLocalizations s, String key) =>
       switch (MeasurementMetric.tryFromKey(key)) {
+        MeasurementMetric.height => s.measurementMetricHeight,
         MeasurementMetric.waist => s.metricWaist,
         MeasurementMetric.chest => s.metricChest,
         MeasurementMetric.hips => s.metricHips,

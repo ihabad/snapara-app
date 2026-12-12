@@ -291,11 +291,13 @@ final class AndroidPrivateVaultGateway
     if (raw == null) {
       throw const StorageException(StorageFailure.unavailable);
     }
-    return StoredMedia(
-      id: raw['id']! as String,
-      sha256: raw['sha256']! as String,
-      byteCount: (raw['byteCount']! as num).toInt(),
-    );
+    final id = raw['id'];
+    final sha256 = raw['sha256'];
+    final byteCount = raw['byteCount'];
+    if (id is! String || sha256 is! String || byteCount is! num) {
+      throw const StorageException(StorageFailure.unavailable);
+    }
+    return StoredMedia(id: id, sha256: sha256, byteCount: byteCount.toInt());
   }
 
   static OfflineClockSample _parseClock(Map<String, dynamic> raw) => (

@@ -47,10 +47,19 @@ class _ProgressTabViewState extends State<ProgressTabView> {
   int? _scrubIndex;
 
   void _cycleWeightUnit() {
-    const order = WeightUnit.values;
-    final next =
-        order[(order.indexOf(widget.preferences.weightUnit) + 1) % order.length];
+    const order = [WeightUnit.kg, WeightUnit.lb];
+    final current = widget.preferences.weightUnit == WeightUnit.kg
+        ? WeightUnit.kg
+        : WeightUnit.lb;
+    final next = order[(order.indexOf(current) + 1) % order.length];
     widget.preferences.setWeightUnit(next);
+  }
+
+  void _cycleLengthUnit() {
+    const order = LengthUnit.values;
+    final next =
+        order[(order.indexOf(widget.preferences.lengthUnit) + 1) % order.length];
+    widget.preferences.setLengthUnit(next);
   }
 
   Future<void> _openWeightHistorySheet(
@@ -174,6 +183,14 @@ class _ProgressTabViewState extends State<ProgressTabView> {
         final weightUnit = widget.preferences.weightUnit;
         final lengthUnit = widget.preferences.lengthUnit;
         final byMetric = widget.progress.measurementsByMetric;
+        final heightRecords =
+            byMetric[MeasurementMetric.height.storageKey] ??
+            const <MeasurementRecord>[];
+        final latestHeight = heightRecords.isEmpty ? null : heightRecords.last;
+        final nonHeightEntries = [
+          for (final entry in byMetric.entries)
+            if (entry.key != MeasurementMetric.height.storageKey) entry,
+        ];
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -205,6 +222,8 @@ class _ProgressTabViewState extends State<ProgressTabView> {
                       SnaparaHeading(s.weightSectionTitle),
                       const SizedBox(height: SnaparaSpace.sm),
                       Text(s.weightHiddenNotice, style: context.secondaryText),
+                      const SizedBox(height: SnaparaSpace.sm),
+                      Text(s.weightMedicalDisclaimer, style: context.metadata),
                     ],
                   ),
                 ),
@@ -436,6 +455,89 @@ class _ProgressTabViewState extends State<ProgressTabView> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     ResponsiveSectionHeader(
+                      title: SnaparaHeading(s.heightSectionTitle),
+                      action: _UnitPill(
+                        label: DomainLabels.lengthUnitName(lengthUnit),
+                        onTap: _cycleLengthUnit,
+                      ),
+                    ),
+                    const SizedBox(height: SnaparaSpace.sm),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final heightText = Text(
+                          latestHeight == null
+                              ? '--'
+                              : UnitConverter.formatLength(
+                                  latestHeight.valueMillimeters,
+                                  lengthUnit,
+                                  locale: locale,
+                                ),
+                          style: context.sectionTitle.copyWith(
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: context.metadata.fontFeatures,
+                          ),
+                        );
+                        final logBtn = SnaparaAction(
+                          label: latestHeight == null
+                              ? s.heightLogAction
+                              : s.journeyEditAction,
+                          icon: latestHeight == null
+                              ? Icons.add_rounded
+                              : Icons.edit_outlined,
+                          kind: SnaparaActionStyle.secondary,
+                          onPressed: () async {
+                            final changed = await showMeasurementEditorSheet(
+                              context,
+                              controller: widget.progress,
+                              journeyId: activeJourney.id,
+                              unit: lengthUnit,
+                              defaultDate: widget.today.selectedDate,
+                              initialMetricKey:
+                                  MeasurementMetric.height.storageKey,
+                              editing: latestHeight,
+                            );
+                            if (changed) widget.onSyncAll();
+                          },
+                        );
+                        if (context.expandedText ||
+                            constraints.maxWidth < 260) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              heightText,
+                              const SizedBox(height: SnaparaSpace.sm),
+                              logBtn,
+                            ],
+                          );
+                        }
+                        return Row(
+                          children: [
+                            Expanded(child: heightText),
+                            const SizedBox(width: SnaparaSpace.sm),
+                            logBtn,
+                          ],
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: SnaparaSpace.lg),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: context.palette.surfaceContainerLow,
+                borderRadius: SnaparaShape.surface,
+                border: Border.all(
+                  color: context.palette.outlineVariant.withValues(alpha: 0.65),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(SnaparaSpace.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ResponsiveSectionHeader(
                       title: SnaparaHeading(s.measurementsTitle),
                       action: SnaparaAction(
                         label: s.measurementAddAction,
@@ -454,14 +556,14 @@ class _ProgressTabViewState extends State<ProgressTabView> {
                       ),
                     ),
                     const SizedBox(height: SnaparaSpace.sm),
-                    if (byMetric.isEmpty)
+                    if (nonHeightEntries.isEmpty)
                       Text(s.progressEmptyBody, style: context.secondaryText)
                     else
                       SnaparaGroup(
                         surface: false,
                         inset: 0,
                         rows: [
-                          for (final entry in byMetric.entries)
+                          for (final entry in nonHeightEntries)
                             () {
                               final first = entry.value.first;
                               final latest = entry.value.last;

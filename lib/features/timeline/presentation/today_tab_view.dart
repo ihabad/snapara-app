@@ -14,6 +14,7 @@ import '../../journeys/presentation/journey_controller.dart';
 import '../../journeys/presentation/journey_sheet.dart';
 import '../../lifestyle/presentation/lifestyle_controller.dart';
 import '../../lifestyle/presentation/lifestyle_editors.dart';
+import '../../progress/domain/progress_records.dart';
 import '../../progress/domain/unit_converter.dart';
 import '../../progress/presentation/progress_controller.dart';
 import '../../progress/presentation/progress_editors.dart';
@@ -140,6 +141,29 @@ class _TodayTabViewState extends State<TodayTabView> {
                 },
               ),
             SnaparaRow(
+              icon: Icons.height_rounded,
+              title: s.heightLogAction,
+              onTap: () async {
+                Navigator.pop(sheetContext);
+                if (!context.mounted) return;
+                final latestHeight = widget.progress.allMeasurements
+                    .where(
+                      (m) => m.metricKey == MeasurementMetric.height.storageKey,
+                    )
+                    .lastOrNull;
+                final changed = await showMeasurementEditorSheet(
+                  context,
+                  controller: widget.progress,
+                  journeyId: journey.id,
+                  unit: widget.preferences.lengthUnit,
+                  defaultDate: widget.today.selectedDate,
+                  initialMetricKey: MeasurementMetric.height.storageKey,
+                  editing: latestHeight,
+                );
+                if (changed) widget.onSyncAll();
+              },
+            ),
+            SnaparaRow(
               icon: Icons.straighten_rounded,
               title: s.measurementAddAction,
               onTap: () async {
@@ -232,6 +256,7 @@ class _TodayTabViewState extends State<TodayTabView> {
                 controller: widget.journeys,
                 isPro: widget.isPro,
                 preferences: widget.preferences,
+                progress: widget.progress,
                 onCompleted: widget.onSyncAll,
               ),
               if (widget.journeys.archivedJourneys.isNotEmpty) ...[
@@ -311,6 +336,16 @@ class _TodayTabViewState extends State<TodayTabView> {
             : UnitConverter.formatWeight(
                 weights.last.weightGrams,
                 widget.preferences.weightUnit,
+                locale: locale,
+              );
+        final latestHeight = widget.progress.allMeasurements
+            .where((m) => m.metricKey == MeasurementMetric.height.storageKey)
+            .lastOrNull;
+        final latestHeightLabel = latestHeight == null
+            ? '--'
+            : UnitConverter.formatLength(
+                latestHeight.valueMillimeters,
+                widget.preferences.lengthUnit,
                 locale: locale,
               );
         final hasWeightToday = weights.any(
@@ -430,6 +465,8 @@ class _TodayTabViewState extends State<TodayTabView> {
               weightLabel: s.todayQuickLogWeightRow,
               weightValue: latestWeightLabel,
               hideWeight: widget.preferences.hideWeightTracking,
+              heightLabel: s.heightSectionTitle,
+              heightValue: latestHeightLabel,
               habitsNutritionLabel: s.todayQuickLogHabitsNutritionRow,
               habitsNutritionValue: s.todayQuickLogLoggedCount(
                 lifestyleDone,
@@ -444,6 +481,18 @@ class _TodayTabViewState extends State<TodayTabView> {
                   journeyId: activeJourney.id,
                   unit: widget.preferences.weightUnit,
                   defaultDate: selectedDate,
+                );
+                if (changed) widget.onSyncAll();
+              },
+              onTapHeight: () async {
+                final changed = await showMeasurementEditorSheet(
+                  context,
+                  controller: widget.progress,
+                  journeyId: activeJourney.id,
+                  unit: widget.preferences.lengthUnit,
+                  defaultDate: selectedDate,
+                  initialMetricKey: MeasurementMetric.height.storageKey,
+                  editing: latestHeight,
                 );
                 if (changed) widget.onSyncAll();
               },
@@ -857,11 +906,14 @@ class _TodayQuickLogCard extends StatelessWidget {
     required this.weightLabel,
     required this.weightValue,
     required this.hideWeight,
+    required this.heightLabel,
+    required this.heightValue,
     required this.habitsNutritionLabel,
     required this.habitsNutritionValue,
     required this.logCheckInLabel,
     required this.onOpenQuickLog,
     required this.onTapWeight,
+    required this.onTapHeight,
     required this.onTapLifestyle,
   });
 
@@ -869,11 +921,14 @@ class _TodayQuickLogCard extends StatelessWidget {
   final String weightLabel;
   final String weightValue;
   final bool hideWeight;
+  final String heightLabel;
+  final String heightValue;
   final String habitsNutritionLabel;
   final String habitsNutritionValue;
   final String logCheckInLabel;
   final VoidCallback onOpenQuickLog;
   final VoidCallback onTapWeight;
+  final VoidCallback onTapHeight;
   final VoidCallback onTapLifestyle;
 
   @override
@@ -922,6 +977,14 @@ class _TodayQuickLogCard extends StatelessWidget {
               ),
               const SnaparaDivider(),
             ],
+            _QuickLogNavRow(
+              icon: Icons.height_rounded,
+              label: heightLabel,
+              value: heightValue,
+              tabularValue: true,
+              onTap: onTapHeight,
+            ),
+            const SnaparaDivider(),
             _QuickLogNavRow(
               icon: Icons.check_box_outlined,
               label: habitsNutritionLabel,

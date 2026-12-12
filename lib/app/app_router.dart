@@ -280,6 +280,8 @@ GoRouter createAppRouter({
           billing: billing,
           preferences: preferences,
           backup: backup,
+          journeys: journeys,
+          progress: progress,
           onVaultDataChanged: onVaultErased ?? onSyncDomainData,
         ),
       ),
@@ -321,6 +323,9 @@ GoRouter createAppRouter({
         path: '/profile/privacy',
         builder: (context, state) => PrivacyTransparencyPage(
           backup: backup,
+          preferences: preferences,
+          journeys: journeys,
+          progress: progress,
           onVaultDataChanged: onVaultErased ?? onSyncDomainData,
         ),
       ),

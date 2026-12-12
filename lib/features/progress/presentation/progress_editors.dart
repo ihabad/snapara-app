@@ -40,21 +40,29 @@ Future<bool> showMeasurementEditorSheet(
   required String journeyId,
   required LengthUnit unit,
   required DateTime defaultDate,
+  String? initialMetricKey,
   MeasurementRecord? editing,
-}) async =>
-    (await showSnaparaSheet<bool>(
-      context,
-      title: AppLocalizations.of(context).measurementAddAction,
-      closeLabel: AppLocalizations.of(context).showcaseClose,
-      builder: (_) => _MeasurementEditorForm(
-        controller: controller,
-        journeyId: journeyId,
-        unit: unit,
-        defaultDate: defaultDate,
-        editing: editing,
-      ),
-    )) ??
-    false;
+}) async {
+  final s = AppLocalizations.of(context);
+  final effectiveKey = editing?.metricKey ?? initialMetricKey;
+  final title = effectiveKey == MeasurementMetric.height.storageKey
+      ? s.heightLogAction
+      : s.measurementAddAction;
+  return (await showSnaparaSheet<bool>(
+        context,
+        title: title,
+        closeLabel: s.showcaseClose,
+        builder: (_) => _MeasurementEditorForm(
+          controller: controller,
+          journeyId: journeyId,
+          unit: unit,
+          defaultDate: defaultDate,
+          initialMetricKey: initialMetricKey,
+          editing: editing,
+        ),
+      )) ??
+      false;
+}
 
 class _WeightEditorForm extends StatefulWidget {
   const _WeightEditorForm({
@@ -254,6 +262,7 @@ class _MeasurementEditorForm extends StatefulWidget {
     required this.journeyId,
     required this.unit,
     required this.defaultDate,
+    this.initialMetricKey,
     this.editing,
   });
 
@@ -261,6 +270,7 @@ class _MeasurementEditorForm extends StatefulWidget {
   final String journeyId;
   final LengthUnit unit;
   final DateTime defaultDate;
+  final String? initialMetricKey;
   final MeasurementRecord? editing;
 
   @override
@@ -270,7 +280,9 @@ class _MeasurementEditorForm extends StatefulWidget {
 class _MeasurementEditorFormState extends State<_MeasurementEditorForm> {
   final _form = GlobalKey<FormState>();
   late String _metricKey =
-      widget.editing?.metricKey ?? MeasurementMetric.waist.storageKey;
+      widget.editing?.metricKey ??
+      widget.initialMetricKey ??
+      MeasurementMetric.waist.storageKey;
   late final TextEditingController _value = TextEditingController(
     text: widget.editing == null
         ? ''
@@ -279,21 +291,59 @@ class _MeasurementEditorFormState extends State<_MeasurementEditorForm> {
             widget.unit,
           ),
   );
+  late final TextEditingController _feetCtrl = TextEditingController(
+    text: widget.editing == null
+        ? ''
+        : UnitConverter.splitMmToFeetInches(
+            widget.editing!.valueMillimeters,
+          ).feet.toString(),
+  );
+  late final TextEditingController _inchesCtrl = TextEditingController(
+    text: widget.editing == null
+        ? ''
+        : UnitConverter.splitMmToFeetInches(
+            widget.editing!.valueMillimeters,
+          ).inches.toStringAsFixed(1),
+  );
   late final TextEditingController _note = TextEditingController(
     text: widget.editing?.note ?? '',
   );
   bool _saving = false;
 
+  bool get _isHeight => _metricKey == MeasurementMetric.height.storageKey;
+
+  int? _resolveMm() {
+    if (widget.unit == LengthUnit.ftIn) {
+      final feet = int.tryParse(_feetCtrl.text.trim());
+      final inches = double.tryParse(
+        _inchesCtrl.text.trim().replaceAll(',', '.'),
+      );
+      if (feet == null || inches == null) return null;
+      return UnitConverter.parseFeetInchesToMm(
+        feet,
+        inches,
+        heightRange: _isHeight,
+      );
+    }
+    return UnitConverter.parseLengthInputToMm(
+      _value.text,
+      widget.unit,
+      heightRange: _isHeight,
+    );
+  }
+
   @override
   void dispose() {
     _value.dispose();
+    _feetCtrl.dispose();
+    _inchesCtrl.dispose();
     _note.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
     if (_saving || !(_form.currentState?.validate() ?? false)) return;
-    final mm = UnitConverter.parseLengthInputToMm(_value.text, widget.unit);
+    final mm = _resolveMm();
     if (mm == null) return;
     setState(() => _saving = true);
     final ok = await widget.controller.saveMeasurement(
@@ -313,44 +363,99 @@ class _MeasurementEditorFormState extends State<_MeasurementEditorForm> {
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
     final unitSuffix = DomainLabels.lengthUnitName(widget.unit);
+    final metrics = _metricKey == MeasurementMetric.height.storageKey
+        ? const [MeasurementMetric.height]
+        : [
+            for (final m in MeasurementMetric.values)
+              if (m != MeasurementMetric.height) m,
+          ];
     return Form(
       key: _form,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SnaparaHeading(s.measurementMetricLabel),
-          const SizedBox(height: SnaparaSpace.sm),
-          Wrap(
-            spacing: SnaparaSpace.sm,
-            runSpacing: SnaparaSpace.sm,
-            children: [
-              for (final metric in MeasurementMetric.values)
-                SnaparaAction(
-                  label: DomainLabels.measurementMetric(s, metric.storageKey),
-                  kind: _metricKey == metric.storageKey
-                      ? SnaparaActionStyle.primary
-                      : SnaparaActionStyle.secondary,
-                  onPressed: () =>
-                      setState(() => _metricKey = metric.storageKey),
+          if (metrics.length > 1) ...[
+            SnaparaHeading(s.measurementMetricLabel),
+            const SizedBox(height: SnaparaSpace.sm),
+            Wrap(
+              spacing: SnaparaSpace.sm,
+              runSpacing: SnaparaSpace.sm,
+              children: [
+                for (final metric in metrics)
+                  SnaparaAction(
+                    label: DomainLabels.measurementMetric(s, metric.storageKey),
+                    kind: _metricKey == metric.storageKey
+                        ? SnaparaActionStyle.primary
+                        : SnaparaActionStyle.secondary,
+                    onPressed: () =>
+                        setState(() => _metricKey = metric.storageKey),
+                  ),
+              ],
+            ),
+            const SizedBox(height: SnaparaSpace.lg),
+          ],
+          if (widget.unit == LengthUnit.ftIn)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: SnaparaField(
+                    label: s.unitsFeetLabel,
+                    controller: _feetCtrl,
+                    keyboardType: TextInputType.number,
+                    validator: (_) {
+                      if (_resolveMm() == null) {
+                        return _isHeight
+                            ? s.heightOptionalValidationError
+                            : s.measurementRangeInvalidError;
+                      }
+                      return null;
+                    },
+                  ),
                 ),
-            ],
-          ),
-          const SizedBox(height: SnaparaSpace.lg),
-          SnaparaField(
-            label: s.measurementValueLabel(unitSuffix),
-            controller: _value,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            validator: (value) {
-              if (UnitConverter.parseLengthInputToMm(
-                    value ?? '',
-                    widget.unit,
-                  ) ==
-                  null) {
-                return s.measurementRangeInvalidError;
-              }
-              return null;
-            },
-          ),
+                const SizedBox(width: SnaparaSpace.md),
+                Expanded(
+                  child: SnaparaField(
+                    label: s.unitsInchesLabel,
+                    controller: _inchesCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    validator: (_) {
+                      if (_resolveMm() == null) {
+                        return _isHeight
+                            ? s.heightOptionalValidationError
+                            : s.measurementRangeInvalidError;
+                      }
+                      return null;
+                    },
+                  ),
+                ),
+              ],
+            )
+          else
+            SnaparaField(
+              label: _isHeight
+                  ? s.journeyHeightOptional(unitSuffix)
+                  : s.measurementValueLabel(unitSuffix),
+              controller: _value,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              validator: (value) {
+                if (UnitConverter.parseLengthInputToMm(
+                      value ?? '',
+                      widget.unit,
+                      heightRange: _isHeight,
+                    ) ==
+                    null) {
+                  return _isHeight
+                      ? s.heightOptionalValidationError
+                      : s.measurementRangeInvalidError;
+                }
+                return null;
+              },
+            ),
           const SizedBox(height: SnaparaSpace.md),
           SnaparaField(label: s.noteOptionalLabel, controller: _note),
           const SizedBox(height: SnaparaSpace.xl),

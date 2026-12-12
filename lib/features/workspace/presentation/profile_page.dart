@@ -12,11 +12,15 @@ import '../../authentication/presentation/account_boundary_controller.dart';
 import '../../authentication/presentation/auth_pages.dart';
 import '../../authentication/presentation/authentication_controller.dart';
 import '../../billing/presentation/billing_controller.dart';
+import '../../journeys/presentation/journey_controller.dart';
+import '../../progress/domain/progress_records.dart';
+import '../../progress/domain/unit_converter.dart';
+import '../../progress/presentation/progress_controller.dart';
+import '../../progress/presentation/progress_editors.dart';
 import '../../reports/domain/studio_models.dart';
 import '../../reports/presentation/vault_backup_controller.dart';
 import '../../settings/domain/app_preferences.dart';
 import '../../settings/presentation/preferences_controller.dart';
-import 'localized_domain_labels.dart';
 import 'snapara_tab_dock.dart';
 
 class ProfilePage extends StatelessWidget {
@@ -26,6 +30,8 @@ class ProfilePage extends StatelessWidget {
     required this.preferences,
     this.billing,
     this.backup,
+    this.journeys,
+    this.progress,
     this.onVaultDataChanged,
     super.key,
   });
@@ -35,6 +41,8 @@ class ProfilePage extends StatelessWidget {
   final BillingController? billing;
   final PreferencesController preferences;
   final VaultBackupController? backup;
+  final JourneyController? journeys;
+  final ProgressController? progress;
   final VoidCallback? onVaultDataChanged;
 
   String _faceMaskLabel(AppLocalizations s, FacePrivacyMode mode) =>
@@ -97,47 +105,6 @@ class ProfilePage extends StatelessWidget {
     if (!enabled) return s.reportsFaceMaskShortNone;
     final sample = DateTime(2026, 1, 1, hour, minute);
     return DateFormat.jm(locale).format(sample);
-  }
-
-  Future<void> _openUnitsSheet(BuildContext context) async {
-    final s = AppLocalizations.of(context);
-    await showSnaparaSheet<void>(
-      context,
-      title: s.unitsSectionTitle,
-      closeLabel: s.showcaseClose,
-      builder: (_) => ListenableBuilder(
-        listenable: preferences,
-        builder: (sheetCtx, _) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(s.weightUnitLabel, style: sheetCtx.secondaryText),
-            const SizedBox(height: SnaparaSpace.xs),
-            SnaparaSegments<WeightUnit>(
-              choices: const {
-                WeightUnit.kg: 'kg',
-                WeightUnit.lb: 'lb',
-                WeightUnit.stLb: 'st·lb',
-                WeightUnit.lbOz: 'lb·oz',
-              },
-              value: preferences.weightUnit,
-              onChanged: preferences.setWeightUnit,
-            ),
-            const SizedBox(height: SnaparaSpace.md),
-            Text(s.lengthUnitLabel, style: sheetCtx.secondaryText),
-            const SizedBox(height: SnaparaSpace.xs),
-            SnaparaSegments<LengthUnit>(
-              choices: const {
-                LengthUnit.cm: 'cm',
-                LengthUnit.inch: 'in',
-                LengthUnit.ftIn: 'ft·in',
-              },
-              value: preferences.lengthUnit,
-              onChanged: preferences.setLengthUnit,
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   Future<void> _openFaceProtectionSheet(BuildContext context) async {
@@ -256,6 +223,8 @@ class ProfilePage extends StatelessWidget {
         accountBoundary,
         preferences,
         ?backup,
+        ?journeys,
+        ?progress,
       ]),
       builder: (context, _) {
         final summary = accountBoundary.summary;
@@ -265,13 +234,17 @@ class ProfilePage extends StatelessWidget {
         final backupSubtitle = lastBackup == null
             ? s.captureEncryptedBadge
             : '${s.captureEncryptedBadge} · ${DateFormat.yMMMd(locale).format(lastBackup.toLocal())}';
-        final unitsSubtitle =
-            '${DomainLabels.weightUnitName(preferences.weightUnit)}, ${DomainLabels.lengthUnitName(preferences.lengthUnit)}';
-        final unitsKindLabel =
-            preferences.weightUnit == WeightUnit.kg &&
-                preferences.lengthUnit == LengthUnit.cm
-            ? s.settingsUnitsMetric
-            : s.settingsUnitsImperial;
+        final activeJourney = journeys?.activeJourney;
+        final latestHeight = progress?.allMeasurements
+            .where((m) => m.metricKey == MeasurementMetric.height.storageKey)
+            .lastOrNull;
+        final heightLabel = latestHeight == null
+            ? '--'
+            : UnitConverter.formatLength(
+                latestHeight.valueMillimeters,
+                preferences.lengthUnit,
+                locale: locale,
+              );
         final reminderSummary = _formatReminderTime(
           s,
           locale,
@@ -499,7 +472,7 @@ class ProfilePage extends StatelessWidget {
                         horizontal: SnaparaSpace.lg,
                         vertical: SnaparaSpace.sm,
                       ),
-                      child: _InlineThemeRow(
+                      child: _InlineChoiceRow<ThemeMode>(
                         label: s.themeTitle,
                         value: preferences.themeMode,
                         choices: {
@@ -518,12 +491,60 @@ class ProfilePage extends StatelessWidget {
                           showSnaparaLanguageSheet(context, preferences),
                     ),
                     const SnaparaDivider(indent: SnaparaSpace.lg),
-                    _ProfileNavRow(
-                      title: s.unitsSectionTitle,
-                      subtitle: unitsSubtitle,
-                      trailingValue: unitsKindLabel,
-                      onTap: () => _openUnitsSheet(context),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: SnaparaSpace.lg,
+                        vertical: SnaparaSpace.sm,
+                      ),
+                      child: _InlineChoiceRow<WeightUnit>(
+                        label: s.weightUnitLabel,
+                        value: preferences.weightUnit == WeightUnit.kg
+                            ? WeightUnit.kg
+                            : WeightUnit.lb,
+                        choices: const {
+                          WeightUnit.kg: 'kg',
+                          WeightUnit.lb: 'lb',
+                        },
+                        onChanged: preferences.setWeightUnit,
+                      ),
                     ),
+                    const SnaparaDivider(indent: SnaparaSpace.lg),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: SnaparaSpace.lg,
+                        vertical: SnaparaSpace.sm,
+                      ),
+                      child: _InlineChoiceRow<LengthUnit>(
+                        label: s.unitsHeightTitle,
+                        value: preferences.lengthUnit,
+                        choices: const {
+                          LengthUnit.cm: 'cm',
+                          LengthUnit.inch: 'in',
+                          LengthUnit.ftIn: 'ft · in',
+                        },
+                        onChanged: preferences.setLengthUnit,
+                      ),
+                    ),
+                    if (activeJourney != null && progress != null) ...[
+                      const SnaparaDivider(indent: SnaparaSpace.lg),
+                      _ProfileNavRow(
+                        title: s.heightSectionTitle,
+                        trailingValue: heightLabel,
+                        onTap: () async {
+                          final changed = await showMeasurementEditorSheet(
+                            context,
+                            controller: progress!,
+                            journeyId: activeJourney.id,
+                            unit: preferences.lengthUnit,
+                            defaultDate: DateTime.now(),
+                            initialMetricKey:
+                                MeasurementMetric.height.storageKey,
+                            editing: latestHeight,
+                          );
+                          if (changed) onVaultDataChanged?.call();
+                        },
+                      ),
+                    ],
                     const SnaparaDivider(indent: SnaparaSpace.lg),
                     Padding(
                       padding: const EdgeInsets.symmetric(
@@ -737,8 +758,8 @@ class _TierStatusPill extends StatelessWidget {
   }
 }
 
-class _InlineThemeRow extends StatelessWidget {
-  const _InlineThemeRow({
+class _InlineChoiceRow<T> extends StatelessWidget {
+  const _InlineChoiceRow({
     required this.label,
     required this.value,
     required this.choices,
@@ -746,9 +767,9 @@ class _InlineThemeRow extends StatelessWidget {
   });
 
   final String label;
-  final ThemeMode value;
-  final Map<ThemeMode, String> choices;
-  final ValueChanged<ThemeMode> onChanged;
+  final T value;
+  final Map<T, String> choices;
+  final ValueChanged<T> onChanged;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -759,7 +780,7 @@ class _InlineThemeRow extends StatelessWidget {
           children: [
             Text(label, style: context.readingText),
             const SizedBox(height: SnaparaSpace.xs),
-            SnaparaSegments<ThemeMode>(
+            SnaparaSegments<T>(
               choices: choices,
               value: value,
               onChanged: onChanged,

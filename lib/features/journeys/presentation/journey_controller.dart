@@ -11,6 +11,7 @@ final class JourneyController extends ChangeNotifier {
   int _generation = 0;
   bool _disposed = false;
   bool _loading = false;
+  bool _mutating = false;
   StorageFailure? _error;
   List<Journey> _journeys = const [];
   String? _selectedJourneyId;
@@ -70,7 +71,8 @@ final class JourneyController extends ChangeNotifier {
     required int? durationDays,
     required bool isPro,
   }) async {
-    if (_disposed) return null;
+    if (_disposed || _mutating) return null;
+    _mutating = true;
     final generation = ++_generation;
     _error = null;
     try {
@@ -93,6 +95,13 @@ final class JourneyController extends ChangeNotifier {
       _error = e.failure;
       notifyListeners();
       return null;
+    } catch (_) {
+      if (_disposed || generation != _generation) return null;
+      _error = StorageFailure.unavailable;
+      notifyListeners();
+      return null;
+    } finally {
+      _mutating = false;
     }
   }
 
@@ -102,7 +111,8 @@ final class JourneyController extends ChangeNotifier {
     required JourneyGoalType goalType,
     required int? durationDays,
   }) async {
-    if (_disposed) return false;
+    if (_disposed || _mutating) return false;
+    _mutating = true;
     final generation = ++_generation;
     _error = null;
     try {
@@ -124,6 +134,13 @@ final class JourneyController extends ChangeNotifier {
       _error = e.failure;
       notifyListeners();
       return false;
+    } catch (_) {
+      if (_disposed || generation != _generation) return false;
+      _error = StorageFailure.unavailable;
+      notifyListeners();
+      return false;
+    } finally {
+      _mutating = false;
     }
   }
 
@@ -132,7 +149,8 @@ final class JourneyController extends ChangeNotifier {
     required bool archived,
     required bool isPro,
   }) async {
-    if (_disposed) return false;
+    if (_disposed || _mutating) return false;
+    _mutating = true;
     final generation = ++_generation;
     _error = null;
     try {
@@ -154,6 +172,13 @@ final class JourneyController extends ChangeNotifier {
       _error = e.failure;
       notifyListeners();
       return false;
+    } catch (_) {
+      if (_disposed || generation != _generation) return false;
+      _error = StorageFailure.unavailable;
+      notifyListeners();
+      return false;
+    } finally {
+      _mutating = false;
     }
   }
 
@@ -167,6 +192,7 @@ final class JourneyController extends ChangeNotifier {
     if (_disposed) return;
     _generation++;
     _loading = false;
+    _mutating = false;
     _error = null;
     _journeys = const [];
     _selectedJourneyId = null;

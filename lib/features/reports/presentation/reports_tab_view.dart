@@ -191,24 +191,19 @@ class _ReportsTabViewState extends State<ReportsTabView> {
     final weightHidden = widget.preferences.hideWeightTracking;
     final weightUnit = widget.preferences.weightUnit;
     final lengthUnit = widget.preferences.lengthUnit;
+    final heightMm = summary.profileSettings.heightMillimeters;
     final lines = <String>[
       s.journeyStatsDaysAndPhotos(summary.activeDays, photos.length),
       if (!weightHidden && summary.weights.isNotEmpty) ...() {
         final wSum = UnitConverter.summarizeWeightHistory(summary.weights)!;
-        final startBmi = summary.profileSettings.showBmi
-            ? summary.profileSettings.computeBmiForGrams(wSum.startGrams)
-            : null;
-        final endBmi = summary.profileSettings.showBmi
-            ? summary.profileSettings.computeBmiForGrams(wSum.latestGrams)
-            : null;
         return [
           '${s.summaryStartLabel}: ${UnitConverter.formatWeight(wSum.startGrams, weightUnit, locale: locale)} · '
               '${s.summaryLatestLabel}: ${UnitConverter.formatWeight(wSum.latestGrams, weightUnit, locale: locale)} · '
               '${s.summaryChangeLabel}: ${UnitConverter.formatWeightDelta(wSum.deltaGrams, weightUnit, locale: locale)}',
-          if (startBmi != null && endBmi != null)
-            'BMI: ${startBmi.toStringAsFixed(1)} -> ${endBmi.toStringAsFixed(1)} (${s.bmiDisclaimer})',
         ];
       }(),
+      if (heightMm != null)
+        '${s.heightSectionTitle}: ${UnitConverter.formatLength(heightMm, lengthUnit, locale: locale)}',
       if (summary.measurements.isNotEmpty)
         '${s.measurementsTitle}: ${summary.measurements.length}',
     ];
@@ -432,14 +427,7 @@ class _ReportsTabViewState extends State<ReportsTabView> {
         final weightSummary = hideWeight
             ? null
             : UnitConverter.summarizeWeightHistory(summary.weights);
-        final latestBmi =
-            !hideWeight &&
-                summary.profileSettings.showBmi &&
-                weightSummary != null
-            ? summary.profileSettings.computeBmiForGrams(
-                weightSummary.latestGrams,
-              )
-            : null;
+        final heightMm = summary.profileSettings.heightMillimeters;
         final activeStyle =
             widget.reports.movieConfig?.style ?? StudioStyle.cinematic;
 
@@ -518,13 +506,15 @@ class _ReportsTabViewState extends State<ReportsTabView> {
                       ),
                     ),
                   ],
-                  if (latestBmi != null) ...[
+                  if (heightMm != null) ...[
                     const SizedBox(height: SnaparaSpace.xs),
                     Text(
-                      'BMI ${latestBmi.toStringAsFixed(1)} · ${s.bmiDisclaimer}',
-                      style: context.metadata,
+                      '${s.heightSectionTitle}: ${UnitConverter.formatLength(heightMm, widget.preferences.lengthUnit, locale: locale)}',
+                      style: context.secondaryText,
                     ),
                   ],
+                  const SizedBox(height: SnaparaSpace.xs),
+                  Text(s.weightMedicalDisclaimer, style: context.metadata),
                 ],
               ),
             ),
@@ -1179,15 +1169,56 @@ class _PrivacyAndBmiSheetState extends State<_PrivacyAndBmiSheet> {
   late final TextEditingController _heightCtrl = TextEditingController(
     text: widget.summary.profileSettings.heightMillimeters == null
         ? ''
-        : (widget.summary.profileSettings.heightMillimeters! / 10)
-              .toStringAsFixed(0),
+        : UnitConverter.lengthInputInitialValue(
+            widget.summary.profileSettings.heightMillimeters!,
+            widget.preferences.lengthUnit == LengthUnit.ftIn
+                ? LengthUnit.cm
+                : widget.preferences.lengthUnit,
+          ),
   );
-  late bool _showBmi = widget.summary.profileSettings.showBmi;
+  late final TextEditingController _feetCtrl = TextEditingController(
+    text: widget.summary.profileSettings.heightMillimeters == null
+        ? ''
+        : UnitConverter.splitMmToFeetInches(
+            widget.summary.profileSettings.heightMillimeters!,
+          ).feet.toString(),
+  );
+  late final TextEditingController _inchesCtrl = TextEditingController(
+    text: widget.summary.profileSettings.heightMillimeters == null
+        ? ''
+        : UnitConverter.splitMmToFeetInches(
+            widget.summary.profileSettings.heightMillimeters!,
+          ).inches.toStringAsFixed(1),
+  );
 
   @override
   void dispose() {
     _heightCtrl.dispose();
+    _feetCtrl.dispose();
+    _inchesCtrl.dispose();
     super.dispose();
+  }
+
+  int? _resolveHeightMm() {
+    final unit = widget.preferences.lengthUnit;
+    if (unit == LengthUnit.ftIn) {
+      final fRaw = _feetCtrl.text.trim();
+      final iRaw = _inchesCtrl.text.trim().replaceAll(',', '.');
+      if (fRaw.isEmpty && iRaw.isEmpty) return null;
+      final feet = int.tryParse(fRaw);
+      final inches = double.tryParse(iRaw.isEmpty ? '0' : iRaw);
+      if (feet == null || inches == null) return null;
+      return UnitConverter.parseFeetInchesToMm(
+        feet,
+        inches,
+        heightRange: true,
+      );
+    }
+    return UnitConverter.parseLengthInputToMm(
+      _heightCtrl.text,
+      unit,
+      heightRange: true,
+    );
   }
 
   @override
@@ -1268,38 +1299,58 @@ class _PrivacyAndBmiSheetState extends State<_PrivacyAndBmiSheet> {
                 },
               ),
               const SizedBox(height: SnaparaSpace.sm),
-              SnaparaSwitchRow(
-                label: s.bmiShowLabel,
-                value: _showBmi,
-                onChanged: (v) => setState(() => _showBmi = v),
-              ),
-              if (_showBmi) ...[
-                const SizedBox(height: SnaparaSpace.xs),
-                TextField(
-                  controller: _heightCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(labelText: s.bmiHeightLabel),
-                ),
-                const SizedBox(height: SnaparaSpace.xs),
-                Text(s.bmiDisclaimer, style: context.metadata),
-              ],
-              const SizedBox(height: SnaparaSpace.md),
-              SnaparaAction(
-                label: s.saveAction,
-                onPressed: () async {
-                  final parsedCm = double.tryParse(_heightCtrl.text.trim());
-                  final mm = parsedCm == null
-                      ? null
-                      : (parsedCm * 10).round().clamp(1000, 2500);
-                  await widget.reports.saveProfileSettings(
-                    heightMillimeters: mm,
-                    showBmi: _showBmi,
-                    includeWeight: !widget.preferences.hideWeightTracking,
-                  );
-                  if (context.mounted) Navigator.pop(context);
-                },
-              ),
             ],
+            if (widget.preferences.lengthUnit == LengthUnit.ftIn)
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _feetCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(labelText: s.unitsFeetLabel),
+                    ),
+                  ),
+                  const SizedBox(width: SnaparaSpace.md),
+                  Expanded(
+                    child: TextField(
+                      controller: _inchesCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: s.unitsInchesLabel,
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            else
+              TextField(
+                controller: _heightCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: s.journeyHeightOptional(
+                    DomainLabels.lengthUnitName(widget.preferences.lengthUnit),
+                  ),
+                ),
+              ),
+            const SizedBox(height: SnaparaSpace.xs),
+            Text(s.weightMedicalDisclaimer, style: context.metadata),
+            const SizedBox(height: SnaparaSpace.md),
+            SnaparaAction(
+              label: s.saveAction,
+              onPressed: () async {
+                final mm = _resolveHeightMm();
+                await widget.reports.saveProfileSettings(
+                  heightMillimeters: mm,
+                  showBmi: false,
+                  includeWeight: !widget.preferences.hideWeightTracking,
+                );
+                if (context.mounted) Navigator.pop(context);
+              },
+            ),
           ],
         );
       },

@@ -14,6 +14,11 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../authentication/presentation/auth_pages.dart';
 import '../../authentication/presentation/authentication_controller.dart';
 import '../../journeys/presentation/journey_controller.dart';
+import '../../progress/domain/progress_records.dart';
+import '../../progress/domain/unit_converter.dart';
+import '../../progress/presentation/progress_controller.dart';
+import '../../progress/presentation/progress_editors.dart';
+import '../../settings/domain/app_preferences.dart';
 import '../../settings/presentation/preferences_controller.dart';
 import '../../workspace/presentation/snapara_tab_dock.dart';
 import '../domain/studio_models.dart';
@@ -669,11 +674,17 @@ class _PlaintextWarningBox extends StatelessWidget {
 class PrivacyTransparencyPage extends StatefulWidget {
   const PrivacyTransparencyPage({
     this.backup,
+    this.preferences,
+    this.journeys,
+    this.progress,
     this.onVaultDataChanged,
     super.key,
   });
 
   final VaultBackupController? backup;
+  final PreferencesController? preferences;
+  final JourneyController? journeys;
+  final ProgressController? progress;
   final VoidCallback? onVaultDataChanged;
 
   @override
@@ -706,12 +717,25 @@ class _PrivacyTransparencyPageState extends State<PrivacyTransparencyPage> {
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context).toLanguageTag();
     final dangerColor = context.palette.error;
-    final listenable = widget.backup;
+    final listenables = <Listenable>[
+      ?widget.backup,
+      ?widget.preferences,
+      ?widget.journeys,
+      ?widget.progress,
+    ];
     return ListenableBuilder(
-      listenable: listenable ?? ValueNotifier<int>(0),
+      listenable: listenables.isEmpty
+          ? ValueNotifier<int>(0)
+          : Listenable.merge(listenables),
       builder: (context, _) {
         final busy = widget.backup?.busy ?? false;
+        final prefs = widget.preferences;
+        final activeJourney = widget.journeys?.activeJourney;
+        final latestHeight = widget.progress?.allMeasurements
+            .where((m) => m.metricKey == MeasurementMetric.height.storageKey)
+            .lastOrNull;
         return SnaparaScaffold(
           dock: const SnaparaTabDock(),
           content: Column(
@@ -838,6 +862,73 @@ class _PrivacyTransparencyPageState extends State<PrivacyTransparencyPage> {
                 title: s.privacyZeroCloudTitle,
                 body: s.privacyZeroCloudBody,
               ),
+              if (prefs != null) ...[
+                const SizedBox(height: SnaparaSpace.md),
+                SnaparaSurface(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        s.privacyUnitsSectionTitle,
+                        style: context.sectionTitle,
+                      ),
+                      const SizedBox(height: SnaparaSpace.md),
+                      Text(s.weightUnitLabel, style: context.secondaryText),
+                      const SizedBox(height: SnaparaSpace.xs),
+                      SnaparaSegments<WeightUnit>(
+                        choices: const {
+                          WeightUnit.kg: 'kg',
+                          WeightUnit.lb: 'lb',
+                        },
+                        value: prefs.weightUnit == WeightUnit.kg
+                            ? WeightUnit.kg
+                            : WeightUnit.lb,
+                        onChanged: prefs.setWeightUnit,
+                      ),
+                      const SizedBox(height: SnaparaSpace.md),
+                      Text(s.unitsHeightTitle, style: context.secondaryText),
+                      const SizedBox(height: SnaparaSpace.xs),
+                      SnaparaSegments<LengthUnit>(
+                        choices: const {
+                          LengthUnit.cm: 'cm',
+                          LengthUnit.inch: 'in',
+                          LengthUnit.ftIn: 'ft · in',
+                        },
+                        value: prefs.lengthUnit,
+                        onChanged: prefs.setLengthUnit,
+                      ),
+                      const SizedBox(height: SnaparaSpace.sm),
+                      SnaparaSwitchRow(
+                        label: s.hideWeightTrackingLabel,
+                        value: prefs.hideWeightTracking,
+                        onChanged: prefs.setHideWeightTracking,
+                      ),
+                      if (activeJourney != null && widget.progress != null) ...[
+                        const SnaparaDivider(),
+                        SnaparaRow(
+                          inset: 0,
+                          icon: Icons.height_rounded,
+                          title:
+                              '${s.heightSectionTitle}: ${latestHeight == null ? '--' : UnitConverter.formatLength(latestHeight.valueMillimeters, prefs.lengthUnit, locale: locale)}',
+                          onTap: () async {
+                            final changed = await showMeasurementEditorSheet(
+                              context,
+                              controller: widget.progress!,
+                              journeyId: activeJourney.id,
+                              unit: prefs.lengthUnit,
+                              defaultDate: DateTime.now(),
+                              initialMetricKey:
+                                  MeasurementMetric.height.storageKey,
+                              editing: latestHeight,
+                            );
+                            if (changed) widget.onVaultDataChanged?.call();
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: SnaparaSpace.md),
               SnaparaSurface(
                 padding: EdgeInsets.zero,
@@ -1112,6 +1203,7 @@ class _CreateBackupSheetState extends State<_CreateBackupSheet> {
 
   @override
   void dispose() {
+    _passCtrl.clear();
     _passCtrl.dispose();
     super.dispose();
   }
@@ -1119,72 +1211,78 @@ class _CreateBackupSheetState extends State<_CreateBackupSheet> {
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SnaparaStatus(
-          s.backupFreeForAllNote,
-          icon: Icons.enhanced_encryption_outlined,
-        ),
-        const SizedBox(height: SnaparaSpace.sm),
-        SnaparaStatus(
-          s.backupRecoveryKeyWarning,
-          icon: Icons.warning_amber_rounded,
-        ),
-        const SizedBox(height: SnaparaSpace.md),
-        TextField(
-          controller: _passCtrl,
-          obscureText: _obscurePassword,
-          enableSuggestions: false,
-          autocorrect: false,
-          decoration: InputDecoration(
-            labelText: s.backupPasswordLabel,
-            errorText: _errorMsg,
-            suffixIcon: IconButton(
-              onPressed: () =>
-                  setState(() => _obscurePassword = !_obscurePassword),
-              tooltip: s.backupPasswordLabel,
-              icon: Icon(
-                _obscurePassword
-                    ? Icons.visibility_outlined
-                    : Icons.visibility_off_outlined,
+    return ListenableBuilder(
+      listenable: widget.backup,
+      builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SnaparaStatus(
+            s.backupFreeForAllNote,
+            icon: Icons.enhanced_encryption_outlined,
+          ),
+          const SizedBox(height: SnaparaSpace.sm),
+          SnaparaStatus(
+            s.backupRecoveryKeyWarning,
+            icon: Icons.warning_amber_rounded,
+          ),
+          const SizedBox(height: SnaparaSpace.md),
+          TextField(
+            controller: _passCtrl,
+            obscureText: _obscurePassword,
+            enableSuggestions: false,
+            autocorrect: false,
+            decoration: InputDecoration(
+              labelText: s.backupPasswordLabel,
+              errorText: _errorMsg,
+              suffixIcon: IconButton(
+                onPressed: () =>
+                    setState(() => _obscurePassword = !_obscurePassword),
+                tooltip: s.backupPasswordLabel,
+                icon: Icon(
+                  _obscurePassword
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                ),
               ),
             ),
           ),
-        ),
-        const SizedBox(height: SnaparaSpace.sm),
-        SnaparaSwitchRow(
-          label: s.backupGenerateRecoveryKey,
-          value: _generateKey,
-          onChanged: (v) => setState(() => _generateKey = v),
-        ),
-        const SizedBox(height: SnaparaSpace.md),
-        SnaparaAction(
-          label: s.backupCreateAction,
-          icon: Icons.enhanced_encryption_outlined,
-          onPressed: () async {
-            final navigator = Navigator.of(context);
-            final password = _passCtrl.text;
-            if (password.length < 8) {
-              setState(() => _errorMsg = s.backupPasswordMinError);
-              return;
-            }
-            setState(() => _errorMsg = null);
-            final receipt = await widget.backup.createEncryptedBackup(
-              password: password,
-              enableRecoveryKey: _generateKey,
-              suggestedFileName: 'snapara_backup.snaparabak',
-            );
-            if (!mounted) return;
-            if (receipt != null) {
-              await widget.preferences.setLastBackupAt(receipt.createdAt);
-              if (mounted) navigator.pop(receipt.recoveryKey);
-            } else {
-              setState(() => _errorMsg = s.labFailed);
-            }
-          },
-        ),
-      ],
+          const SizedBox(height: SnaparaSpace.sm),
+          SnaparaSwitchRow(
+            label: s.backupGenerateRecoveryKey,
+            value: _generateKey,
+            onChanged: (v) => setState(() => _generateKey = v),
+          ),
+          const SizedBox(height: SnaparaSpace.md),
+          SnaparaAction(
+            label: s.backupCreateAction,
+            icon: Icons.enhanced_encryption_outlined,
+            onPressed: widget.backup.busy
+                ? null
+                : () async {
+                    final navigator = Navigator.of(context);
+                    final password = _passCtrl.text;
+                    if (password.length < 8) {
+                      setState(() => _errorMsg = s.backupPasswordMinError);
+                      return;
+                    }
+                    setState(() => _errorMsg = null);
+                    final receipt = await widget.backup.createEncryptedBackup(
+                      password: password,
+                      enableRecoveryKey: _generateKey,
+                      suggestedFileName: 'snapara_backup.snaparabak',
+                    );
+                    if (!mounted) return;
+                    if (receipt != null) {
+                      _passCtrl.clear();
+                      await widget.preferences.setLastBackupAt(receipt.createdAt);
+                      if (mounted) navigator.pop(receipt.recoveryKey);
+                    } else {
+                      setState(() => _errorMsg = s.labFailed);
+                    }
+                  },
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1206,6 +1304,7 @@ class _RestoreBackupSheetState extends State<_RestoreBackupSheet> {
 
   @override
   void dispose() {
+    _secretCtrl.clear();
     _secretCtrl.dispose();
     super.dispose();
   }
@@ -1216,61 +1315,67 @@ class _RestoreBackupSheetState extends State<_RestoreBackupSheet> {
     final fieldLabel = _usingRecoveryKey
         ? s.backupRecoveryKeyLabel
         : s.backupPasswordLabel;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SnaparaSwitchRow(
-          label: s.backupUseRecoveryKeyLabel,
-          value: _usingRecoveryKey,
-          onChanged: (v) => setState(() => _usingRecoveryKey = v),
-        ),
-        const SizedBox(height: SnaparaSpace.sm),
-        TextField(
-          controller: _secretCtrl,
-          obscureText: !_usingRecoveryKey && _obscureSecret,
-          enableSuggestions: false,
-          autocorrect: false,
-          decoration: InputDecoration(
-            labelText: fieldLabel,
-            errorText: _errorMsg,
-            suffixIcon: _usingRecoveryKey
-                ? null
-                : IconButton(
-                    onPressed: () =>
-                        setState(() => _obscureSecret = !_obscureSecret),
-                    tooltip: fieldLabel,
-                    icon: Icon(
-                      _obscureSecret
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
-                    ),
-                  ),
+    return ListenableBuilder(
+      listenable: widget.backup,
+      builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SnaparaSwitchRow(
+            label: s.backupUseRecoveryKeyLabel,
+            value: _usingRecoveryKey,
+            onChanged: (v) => setState(() => _usingRecoveryKey = v),
           ),
-        ),
-        const SizedBox(height: SnaparaSpace.md),
-        SnaparaAction(
-          label: s.backupRestoreAction,
-          onPressed: () async {
-            final navigator = Navigator.of(context);
-            final secret = _secretCtrl.text.trim();
-            if (secret.isEmpty) {
-              setState(() => _errorMsg = s.fieldRequiredError);
-              return;
-            }
-            setState(() => _errorMsg = null);
-            final receipt = await widget.backup.restoreEncryptedBackup(
-              secret: secret,
-              usingRecoveryKey: _usingRecoveryKey,
-            );
-            if (!mounted) return;
-            if (receipt != null) {
-              navigator.pop(true);
-            } else {
-              setState(() => _errorMsg = s.labFailed);
-            }
-          },
-        ),
-      ],
+          const SizedBox(height: SnaparaSpace.sm),
+          TextField(
+            controller: _secretCtrl,
+            obscureText: !_usingRecoveryKey && _obscureSecret,
+            enableSuggestions: false,
+            autocorrect: false,
+            decoration: InputDecoration(
+              labelText: fieldLabel,
+              errorText: _errorMsg,
+              suffixIcon: _usingRecoveryKey
+                  ? null
+                  : IconButton(
+                      onPressed: () =>
+                          setState(() => _obscureSecret = !_obscureSecret),
+                      tooltip: fieldLabel,
+                      icon: Icon(
+                        _obscureSecret
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
+                    ),
+            ),
+          ),
+          const SizedBox(height: SnaparaSpace.md),
+          SnaparaAction(
+            label: s.backupRestoreAction,
+            onPressed: widget.backup.busy
+                ? null
+                : () async {
+                    final navigator = Navigator.of(context);
+                    final secret = _secretCtrl.text.trim();
+                    if (secret.isEmpty) {
+                      setState(() => _errorMsg = s.fieldRequiredError);
+                      return;
+                    }
+                    setState(() => _errorMsg = null);
+                    final receipt = await widget.backup.restoreEncryptedBackup(
+                      secret: secret,
+                      usingRecoveryKey: _usingRecoveryKey,
+                    );
+                    if (!mounted) return;
+                    if (receipt != null) {
+                      _secretCtrl.clear();
+                      navigator.pop(true);
+                    } else {
+                      setState(() => _errorMsg = s.labFailed);
+                    }
+                  },
+          ),
+        ],
+      ),
     );
   }
 }

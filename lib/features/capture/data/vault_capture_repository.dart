@@ -104,12 +104,24 @@ final class ProductionCameraDriver implements DeviceCaptureDriver {
       if (data == null || generation != _generation) {
         return CameraAccess.unavailable;
       }
+      final id = data['id'];
+      final width = data['width'];
+      final height = data['height'];
+      final rotation = data['rotation'];
+      final mirror = data['mirror'];
+      if (id is! num ||
+          width is! num ||
+          height is! num ||
+          rotation is! num ||
+          mirror is! bool) {
+        return CameraAccess.unavailable;
+      }
       _texture = (
-        id: (data['id']! as num).toInt(),
-        width: (data['width']! as num).toInt(),
-        height: (data['height']! as num).toInt(),
-        quarterTurns: (data['rotation']! as num).toInt() ~/ 90,
-        mirror: data['mirror']! as bool,
+        id: id.toInt(),
+        width: width.toInt(),
+        height: height.toInt(),
+        quarterTurns: rotation.toInt() ~/ 90,
+        mirror: mirror,
       );
       return CameraAccess.ready;
     } on MissingPluginException {
@@ -121,11 +133,17 @@ final class ProductionCameraDriver implements DeviceCaptureDriver {
 
   @override
   Future<NativePhoto> capture(CameraFacing facing) async {
-    final raw = await _channel.invokeMapMethod<String, Object?>('takePhoto');
-    if (raw == null) {
+    try {
+      final raw = await _channel.invokeMapMethod<String, Object?>('takePhoto');
+      if (raw == null) {
+        throw const StorageException(StorageFailure.unavailable);
+      }
+      return parseStagedNativePhoto(raw);
+    } on MissingPluginException {
+      throw const StorageException(StorageFailure.unavailable);
+    } on PlatformException {
       throw const StorageException(StorageFailure.unavailable);
     }
-    return parseStagedNativePhoto(raw);
   }
 
   @override
@@ -133,6 +151,8 @@ final class ProductionCameraDriver implements DeviceCaptureDriver {
     try {
       await _channel.invokeMethod<void>('openSettings');
     } on MissingPluginException {
+      // Ignore on unsupported hosts.
+    } on PlatformException {
       // Ignore on unsupported hosts.
     }
   }
@@ -151,13 +171,23 @@ final class ProductionCameraDriver implements DeviceCaptureDriver {
   }
 
   static NativePhoto parseStagedNativePhoto(Map<Object?, Object?> raw) {
+    final ticket = raw['ticket'];
+    final preview = raw['preview'];
+    final width = raw['width'];
+    final height = raw['height'];
+    if (ticket is! String ||
+        preview is! Uint8List ||
+        width is! num ||
+        height is! num) {
+      throw const StorageException(StorageFailure.unavailable);
+    }
     final suggestedMs = (raw['suggestedTakenAtMs'] as num?)?.toInt();
     return NativePhoto(
-      ticket: raw['ticket']! as String,
+      ticket: ticket,
       path: raw['path'] as String?,
-      preview: raw['preview']! as Uint8List,
-      width: (raw['width']! as num).toInt(),
-      height: (raw['height']! as num).toInt(),
+      preview: preview,
+      width: width.toInt(),
+      height: height.toInt(),
       sha256: raw['sha256'] as String?,
       exifDate: raw['exifDate'] as String?,
       suggestedTakenAt: suggestedMs == null
@@ -250,6 +280,8 @@ final class VaultCaptureRepository implements ProductionCaptureRepository {
       return photos;
     } on MissingPluginException {
       return const [];
+    } on PlatformException {
+      return const [];
     }
   }
 
@@ -261,6 +293,8 @@ final class VaultCaptureRepository implements ProductionCaptureRepository {
       });
     } on MissingPluginException {
       // Ignore on unsupported hosts.
+    } on PlatformException {
+      // Safe best-effort cleanup.
     }
   }
 
@@ -379,20 +413,37 @@ final class VaultCaptureRepository implements ProductionCaptureRepository {
     }
   }
 
-  static CapturedPhoto parseCapturedPhoto(Map<Object?, Object?> data) =>
-      CapturedPhoto(
-        id: data['id']! as String,
-        sha256: data['sha256']! as String,
-        byteCount: (data['byteCount']! as num).toInt(),
-        takenAt: DateTime.fromMillisecondsSinceEpoch(
-          (data['takenAt']! as num).toInt(),
-          isUtc: true,
-        ),
-        pose: CapturePose.values.byName(data['pose']! as String),
-        orientation: (data['orientation'] as num?)?.toInt() ?? 1,
-        journey: data['journey'] as String?,
-        exifDate: data['exifDate'] as String?,
-        thumbnail: data['thumbnail'] as String?,
-        duplicate: data['duplicate'] == true,
-      );
+  static CapturedPhoto parseCapturedPhoto(Map<Object?, Object?> data) {
+    final id = data['id'];
+    final sha256 = data['sha256'];
+    final byteCount = data['byteCount'];
+    final takenAt = data['takenAt'];
+    final poseRaw = data['pose'];
+    if (id is! String ||
+        sha256 is! String ||
+        byteCount is! num ||
+        takenAt is! num ||
+        poseRaw is! String) {
+      throw const StorageException(StorageFailure.unavailable);
+    }
+    final pose = CapturePose.values.asNameMap()[poseRaw];
+    if (pose == null) {
+      throw const StorageException(StorageFailure.unavailable);
+    }
+    return CapturedPhoto(
+      id: id,
+      sha256: sha256,
+      byteCount: byteCount.toInt(),
+      takenAt: DateTime.fromMillisecondsSinceEpoch(
+        takenAt.toInt(),
+        isUtc: true,
+      ),
+      pose: pose,
+      orientation: (data['orientation'] as num?)?.toInt() ?? 1,
+      journey: data['journey'] as String?,
+      exifDate: data['exifDate'] as String?,
+      thumbnail: data['thumbnail'] as String?,
+      duplicate: data['duplicate'] == true,
+    );
+  }
 }

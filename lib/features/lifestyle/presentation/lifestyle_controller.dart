@@ -18,6 +18,7 @@ final class LifestyleController extends ChangeNotifier {
   int _generation = 0;
   bool _disposed = false;
   bool _loading = false;
+  bool _mutating = false;
   StorageFailure? _error;
   late DateTime _selectedDate;
   String? _journeyId;
@@ -181,7 +182,8 @@ final class LifestyleController extends ChangeNotifier {
     String? journeyId,
     Future<Object?> Function() action,
   ) async {
-    if (_disposed || journeyId == null) return false;
+    if (_disposed || _mutating || journeyId == null) return false;
+    _mutating = true;
     final generation = ++_generation;
     _error = null;
     try {
@@ -194,6 +196,13 @@ final class LifestyleController extends ChangeNotifier {
       _error = e.failure;
       notifyListeners();
       return false;
+    } catch (_) {
+      if (_disposed || generation != _generation) return false;
+      _error = StorageFailure.unavailable;
+      notifyListeners();
+      return false;
+    } finally {
+      _mutating = false;
     }
   }
 
@@ -223,6 +232,7 @@ final class LifestyleController extends ChangeNotifier {
     if (_disposed) return;
     _generation++;
     _loading = false;
+    _mutating = false;
     _error = null;
     _journeyId = null;
     _dayData = const LifestyleDayData(

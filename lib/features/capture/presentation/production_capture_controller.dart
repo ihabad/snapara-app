@@ -11,6 +11,7 @@ final class ProductionCaptureController extends ChangeNotifier {
   }) : _clock = clock ?? DateTime.now;
 
   static const int pageSize = 16;
+  static const int maxCachedThumbnails = 48;
 
   final ProductionCaptureRepository _repository;
   final DateTime Function() _clock;
@@ -18,6 +19,7 @@ final class ProductionCaptureController extends ChangeNotifier {
   bool _disposed = false;
   bool _loadingArchive = false;
   bool _loadingTrash = false;
+  bool _mutating = false;
   bool _hasMore = true;
   StorageFailure? _error;
   String? _journeyId;
@@ -124,6 +126,10 @@ final class ProductionCaptureController extends ChangeNotifier {
       try {
         final bytes = await _repository.archiveThumbnail(originalId);
         if (_disposed || generation != _generation) return null;
+        if (_thumbnails.length >= maxCachedThumbnails &&
+            !_thumbnails.containsKey(originalId)) {
+          _thumbnails.remove(_thumbnails.keys.first);
+        }
         _thumbnails[originalId] = bytes;
         notifyListeners();
         return bytes;
@@ -197,7 +203,8 @@ final class ProductionCaptureController extends ChangeNotifier {
     bool refreshTrash = false,
   }) async {
     final journeyId = _journeyId;
-    if (_disposed || journeyId == null) return false;
+    if (_disposed || _mutating || journeyId == null) return false;
+    _mutating = true;
     final generation = ++_generation;
     _error = null;
     try {
@@ -213,6 +220,13 @@ final class ProductionCaptureController extends ChangeNotifier {
       _error = e.failure;
       notifyListeners();
       return false;
+    } catch (_) {
+      if (_disposed || generation != _generation) return false;
+      _error = StorageFailure.unavailable;
+      notifyListeners();
+      return false;
+    } finally {
+      _mutating = false;
     }
   }
 
@@ -221,6 +235,7 @@ final class ProductionCaptureController extends ChangeNotifier {
     _generation++;
     _loadingArchive = false;
     _loadingTrash = false;
+    _mutating = false;
     _hasMore = true;
     _error = null;
     _journeyId = null;

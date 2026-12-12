@@ -344,21 +344,22 @@ void main() {
         await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
 
-        // 3. Configure Face privacy + optional BMI on Reports tab
+        // 3. Configure Face privacy + baseline Height on Reports tab (no BMI/medical claims)
         await tester.ensureVisible(find.text('Face & identity privacy'));
         await tester.tap(find.text('Face & identity privacy'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Blur face'));
         await tester.pumpAndSettle();
-        await tester.ensureVisible(find.text('Show optional BMI reference'));
-        await tester.tap(find.text('Show optional BMI reference'));
-        await tester.pumpAndSettle();
         await tester.enterText(find.byType(TextField).last, '175');
         await tester.ensureVisible(find.text('Save'));
         await tester.tap(find.text('Save'));
         await tester.pumpAndSettle();
-        expect(find.textContaining('BMI 25.8'), findsOneWidget);
-        expect(find.textContaining('not a medical diagnosis'), findsOneWidget);
+        expect(find.text('Height: 175.0 cm'), findsOneWidget);
+        expect(
+          find.text('For personal tracking only. Not medical advice.'),
+          findsWidgets,
+        );
+        expect(find.textContaining('BMI'), findsNothing);
 
         // 4. Open Profile -> verify Privacy transparency & Storage & backup (no Pro paywall on backup!)
         await tester.tap(find.byTooltip('Profile & settings'));

@@ -4,6 +4,7 @@ import '../../capture/data/vault_capture_repository.dart';
 import '../../capture/domain/capture_media.dart';
 import '../../journeys/domain/journey.dart';
 import '../../private_storage/data/android_private_vault.dart';
+import '../../private_storage/domain/private_storage.dart';
 import '../../progress/domain/progress_records.dart';
 import '../domain/studio_models.dart';
 
@@ -146,8 +147,8 @@ final class VaultStudioAndBackupRepository
         'includeWeight': includeWeight,
       },
     );
-    if (raw == null) {
-      throw StateError('Missing studio summary');
+    if (raw == null || raw['journey'] is! Map<Object?, Object?>) {
+      throw const StorageException(StorageFailure.unavailable);
     }
     final journey = Journey.fromMap(raw['journey']! as Map<Object?, Object?>);
     final rawPhotos = raw['photos'] as List<Object?>? ?? const [];
@@ -212,7 +213,9 @@ final class VaultStudioAndBackupRepository
         'status': status.storageKey,
       },
     );
-    if (raw == null) throw StateError('Failed saving studio project');
+    if (raw == null) {
+      throw const StorageException(StorageFailure.unavailable);
+    }
     return _parseProject(raw);
   }
 
@@ -263,13 +266,20 @@ final class VaultStudioAndBackupRepository
         'manualMaskRect': privacy.encodeMaskRect(),
       },
     );
-    if (raw == null) throw StateError('MP4 render returned empty result');
+    if (raw == null) {
+      throw const StorageException(StorageFailure.unavailable);
+    }
     return _parseArtifact(raw);
   }
 
   @override
-  Future<void> cancelRender() =>
-      _catalog.invokeCatalog<void>('cancelStudioRender');
+  Future<void> cancelRender() async {
+    try {
+      await _catalog.invokeCatalog<void>('cancelStudioRender');
+    } on StorageException {
+      // Safe best-effort cancel when host/vault is already locked or idle.
+    }
+  }
 
   @override
   Future<GeneratedExportArtifact> generatePdfReport({
@@ -302,7 +312,9 @@ final class VaultStudioAndBackupRepository
         'manualMaskRect': privacy.encodeMaskRect(),
       },
     );
-    if (raw == null) throw StateError('PDF generation returned empty result');
+    if (raw == null) {
+      throw const StorageException(StorageFailure.unavailable);
+    }
     return _parseArtifact(raw);
   }
 
@@ -331,13 +343,15 @@ final class VaultStudioAndBackupRepository
         'manualMaskRect': privacy.encodeMaskRect(),
       },
     );
-    if (raw == null) throw StateError('Share card returned empty result');
+    if (raw == null) {
+      throw const StorageException(StorageFailure.unavailable);
+    }
     return _parseArtifact(raw);
   }
 
   @override
   Future<void> shareExportArtifact(GeneratedExportArtifact artifact) =>
-      _media.invokeMethod<void>('shareExportTicket', {
+      _invokeMedia<void>('shareExportTicket', {
         'ticket': artifact.ticket,
         'mimeType': artifact.mimeType,
       });
@@ -347,12 +361,12 @@ final class VaultStudioAndBackupRepository
     GeneratedExportArtifact artifact, {
     required String suggestedFileName,
   }) async {
-    final token = await _media.invokeMethod<String>('pickSaveDocument', {
+    final token = await _invokeMedia<String>('pickSaveDocument', {
       'fileName': suggestedFileName,
       'mimeType': artifact.mimeType,
     });
     if (token == null || token.isEmpty) return false;
-    await _media.invokeMethod<void>('saveExportTicketToUri', {
+    await _invokeMedia<void>('saveExportTicketToUri', {
       'ticket': artifact.ticket,
       'uriToken': token,
     });
@@ -387,7 +401,7 @@ final class VaultStudioAndBackupRepository
       availableBytes: (raw['availableBytes'] as num?)?.toInt() ?? 0,
       exportFiles: [
         for (final item in files)
-          if (item is Map<Object?, Object?>)
+          if (item is Map<Object?, Object?> && item['ticket'] is String)
             StoredExportFile(
               ticket: item['ticket']! as String,
               byteCount: (item['byteCount'] as num?)?.toInt() ?? 0,
@@ -411,18 +425,18 @@ final class VaultStudioAndBackupRepository
 
   @override
   Future<String?> pickBackupSaveToken(String suggestedFileName) =>
-      _media.invokeMethod<String>('pickSaveDocument', {
+      _invokeMedia<String>('pickSaveDocument', {
         'fileName': suggestedFileName,
         'mimeType': 'application/octet-stream',
       });
 
   @override
   Future<String?> pickBackupOpenToken() =>
-      _media.invokeMethod<String>('pickOpenDocument');
+      _invokeMedia<String>('pickOpenDocument');
 
   @override
   Future<String?> pickZipSaveToken(String suggestedFileName) =>
-      _media.invokeMethod<String>('pickSaveDocument', {
+      _invokeMedia<String>('pickSaveDocument', {
         'fileName': suggestedFileName,
         'mimeType': 'application/zip',
       });
@@ -441,10 +455,13 @@ final class VaultStudioAndBackupRepository
         'enableRecoveryKey': enableRecoveryKey,
       },
     );
-    if (raw == null) throw StateError('Backup creation failed');
+    final createdAtMs = raw?['createdAtMs'];
+    if (raw == null || createdAtMs is! num) {
+      throw const StorageException(StorageFailure.unavailable);
+    }
     return EncryptedBackupReceipt(
       createdAt: DateTime.fromMillisecondsSinceEpoch(
-        (raw['createdAtMs'] as num).toInt(),
+        createdAtMs.toInt(),
         isUtc: true,
       ),
       mediaCount: (raw['mediaCount'] as num?)?.toInt() ?? 0,
@@ -467,10 +484,13 @@ final class VaultStudioAndBackupRepository
         'usingRecoveryKey': usingRecoveryKey,
       },
     );
-    if (raw == null) throw StateError('Backup restore failed');
+    final restoredAtMs = raw?['restoredAtMs'];
+    if (raw == null || restoredAtMs is! num) {
+      throw const StorageException(StorageFailure.unavailable);
+    }
     return RestoreBackupReceipt(
       restoredAt: DateTime.fromMillisecondsSinceEpoch(
-        (raw['restoredAtMs'] as num).toInt(),
+        restoredAtMs.toInt(),
         isUtc: true,
       ),
       mediaCount: (raw['mediaCount'] as num?)?.toInt() ?? 0,
@@ -486,10 +506,13 @@ final class VaultStudioAndBackupRepository
       'exportOriginalPhotosZip',
       {'uriToken': uriToken, 'journeyId': journeyId},
     );
-    if (raw == null) throw StateError('ZIP export failed');
+    final exportedAtMs = raw?['exportedAtMs'];
+    if (raw == null || exportedAtMs is! num) {
+      throw const StorageException(StorageFailure.unavailable);
+    }
     return ZipExportReceipt(
       exportedAt: DateTime.fromMillisecondsSinceEpoch(
-        (raw['exportedAtMs'] as num).toInt(),
+        exportedAtMs.toInt(),
         isUtc: true,
       ),
       exportedCount: (raw['exportedCount'] as num?)?.toInt() ?? 0,
@@ -529,29 +552,60 @@ final class VaultStudioAndBackupRepository
           updatedAtMs: (raw['updatedAt'] as num?)?.toInt() ?? 0,
         );
 
-  static SavedStudioProject _parseProject(Map<Object?, Object?> raw) =>
-      SavedStudioProject(
-        id: raw['id']! as String,
-        journeyId: raw['journeyId']! as String,
-        kind: StudioProjectKind.fromKey(raw['kind'] as String?),
-        title: raw['title']! as String,
-        configJson: raw['configJson']! as String,
-        status: StudioProjectStatus.fromKey(raw['status'] as String?),
-        createdAt: DateTime.fromMillisecondsSinceEpoch(
-          (raw['createdAt']! as num).toInt(),
-          isUtc: true,
-        ),
-        updatedAt: DateTime.fromMillisecondsSinceEpoch(
-          (raw['updatedAt']! as num).toInt(),
-          isUtc: true,
-        ),
-      );
+  Future<T?> _invokeMedia<T>(String method, [Object? arguments]) async {
+    try {
+      return await _media.invokeMethod<T>(method, arguments);
+    } on MissingPluginException {
+      throw const StorageException(StorageFailure.unavailable);
+    } on PlatformException {
+      throw const StorageException(StorageFailure.unavailable);
+    }
+  }
 
-  static GeneratedExportArtifact _parseArtifact(Map<Object?, Object?> raw) =>
-      GeneratedExportArtifact(
-        ticket: raw['ticket']! as String,
-        byteCount: (raw['byteCount'] as num?)?.toInt() ?? 0,
-        mimeType: raw['mimeType']! as String,
-        frameCount: (raw['frameCount'] as num?)?.toInt(),
-      );
+  static SavedStudioProject _parseProject(Map<Object?, Object?> raw) {
+    final id = raw['id'];
+    final journeyId = raw['journeyId'];
+    final title = raw['title'];
+    final configJson = raw['configJson'];
+    final createdAt = raw['createdAt'];
+    final updatedAt = raw['updatedAt'];
+    if (id is! String ||
+        journeyId is! String ||
+        title is! String ||
+        configJson is! String ||
+        createdAt is! num ||
+        updatedAt is! num) {
+      throw const StorageException(StorageFailure.unavailable);
+    }
+    return SavedStudioProject(
+      id: id,
+      journeyId: journeyId,
+      kind: StudioProjectKind.fromKey(raw['kind'] as String?),
+      title: title,
+      configJson: configJson,
+      status: StudioProjectStatus.fromKey(raw['status'] as String?),
+      createdAt: DateTime.fromMillisecondsSinceEpoch(
+        createdAt.toInt(),
+        isUtc: true,
+      ),
+      updatedAt: DateTime.fromMillisecondsSinceEpoch(
+        updatedAt.toInt(),
+        isUtc: true,
+      ),
+    );
+  }
+
+  static GeneratedExportArtifact _parseArtifact(Map<Object?, Object?> raw) {
+    final ticket = raw['ticket'];
+    final mimeType = raw['mimeType'];
+    if (ticket is! String || mimeType is! String) {
+      throw const StorageException(StorageFailure.unavailable);
+    }
+    return GeneratedExportArtifact(
+      ticket: ticket,
+      byteCount: (raw['byteCount'] as num?)?.toInt() ?? 0,
+      mimeType: mimeType,
+      frameCount: (raw['frameCount'] as num?)?.toInt(),
+    );
+  }
 }

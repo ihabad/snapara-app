@@ -68,9 +68,9 @@ internal class ProductionMediaPlugin(
 
     fun detach() {
         closeCamera()
-        permissionCallback?.error("unavailable", null, null)
-        pickerCallback?.error("unavailable", null, null)
-        documentCallback?.error("unavailable", null, null)
+        runCatching { permissionCallback?.error("unavailable", null, null) }
+        runCatching { pickerCallback?.error("unavailable", null, null) }
+        runCatching { documentCallback?.error("unavailable", null, null) }
         permissionCallback = null
         pickerCallback = null
         documentCallback = null
@@ -108,7 +108,7 @@ internal class ProductionMediaPlugin(
                         main = main,
                         stageBytes = { bytes -> stageCapturedBytes(bytes) },
                     ) {
-                        channel?.invokeMethod("cameraInterrupted", null)
+                        runCatching { channel?.invokeMethod("cameraInterrupted", null) }
                     }
                     camera = instance
                     instance.open(front, result)
@@ -253,7 +253,8 @@ internal class ProductionMediaPlugin(
     private fun launchDocumentCreate(fileName: String, mimeType: String, result: MethodChannel.Result) {
         if (documentCallback != null) fail("unavailable")
         val safeName = File(fileName).name
-        if (safeName.isBlank() || safeName.contains("..")) fail("invalidMedia")
+        if (safeName.isBlank() || safeName.contains("..") || safeName.length > 120) fail("invalidMedia")
+        if (mimeType.isBlank() || mimeType.contains('\n') || mimeType.contains('\r')) fail("invalidMedia")
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType(mimeType)
@@ -387,6 +388,7 @@ internal class ProductionMediaPlugin(
     }
 
     private fun stagePickedUri(token: String, uri: Uri): Map<String, Any?> {
+        if (uri.scheme != "content") fail("invalidMedia")
         if (!stagingRoot.isDirectory && !stagingRoot.mkdirs()) fail("recovery")
         val ticket = newOpaqueId()
         val file = File(stagingRoot, ticket)
@@ -442,7 +444,7 @@ internal class ProductionMediaPlugin(
     override fun onActivityPaused(target: Activity) {
         if (target !== activity) return
         if (closeCamera()) {
-            channel?.invokeMethod("cameraInterrupted", null)
+            runCatching { channel?.invokeMethod("cameraInterrupted", null) }
         }
         if (!pickingPhotos && !askingPermission && !pickingDocument) {
             cleanAllStagingFiles()
@@ -625,7 +627,7 @@ private class ProductionCamera(
             val callback = still ?: return
             still = null
             try {
-                val plane = image.planes.single().buffer
+                val plane = image.planes.firstOrNull()?.buffer ?: fail("invalidMedia")
                 if (plane.remaining() !in 1..EncryptedMedia.productionOriginalLimit) fail("limit")
                 val bytes = ByteArray(plane.remaining())
                 plane.get(bytes)

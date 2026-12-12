@@ -3,10 +3,12 @@ package com.example.snapara_app.storage
 import android.content.Context
 import android.net.Uri
 import android.os.StatFs
+import android.os.SystemClock
 import com.sun.jna.Library
 import com.sun.jna.Native
 import com.sun.jna.NativeLong
 import com.sun.jna.ptr.LongByReference
+import org.json.JSONException
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.DataInputStream
@@ -28,13 +30,56 @@ import net.zetetic.database.sqlcipher.SQLiteDatabase
 import org.json.JSONObject
 
 internal object VaultDocumentUris {
-    private val outputs = ConcurrentHashMap<String, Uri>()
-    private val inputs = ConcurrentHashMap<String, Uri>()
+    private const val TOKEN_TTL_MS = 5 * 60_000L
+    private const val MAX_TOKENS = 16
 
-    fun registerOutput(uri: Uri): String = newOpaqueId().also { outputs[it] = uri }
-    fun registerInput(uri: Uri): String = newOpaqueId().also { inputs[it] = uri }
-    fun consumeOutput(token: String): Uri? = outputs.remove(token)
-    fun consumeInput(token: String): Uri? = inputs.remove(token)
+    private data class Entry(val uri: Uri, val createdAtElapsedMs: Long)
+
+    private val outputs = ConcurrentHashMap<String, Entry>()
+    private val inputs = ConcurrentHashMap<String, Entry>()
+
+    private fun prune(map: ConcurrentHashMap<String, Entry>, now: Long) {
+        val it = map.entries.iterator()
+        while (it.hasNext()) {
+            if (now - it.next().value.createdAtElapsedMs > TOKEN_TTL_MS) {
+                it.remove()
+            }
+        }
+        while (map.size >= MAX_TOKENS) {
+            val oldest = map.entries.minByOrNull { it.value.createdAtElapsedMs }?.key ?: break
+            map.remove(oldest)
+        }
+    }
+
+    fun registerOutput(uri: Uri): String {
+        val now = SystemClock.elapsedRealtime()
+        prune(outputs, now)
+        return newOpaqueId().also { outputs[it] = Entry(uri, now) }
+    }
+
+    fun registerInput(uri: Uri): String {
+        val now = SystemClock.elapsedRealtime()
+        prune(inputs, now)
+        return newOpaqueId().also { inputs[it] = Entry(uri, now) }
+    }
+
+    fun consumeOutput(token: String): Uri? {
+        val entry = outputs.remove(token) ?: return null
+        return if (SystemClock.elapsedRealtime() - entry.createdAtElapsedMs <= TOKEN_TTL_MS) {
+            entry.uri
+        } else {
+            null
+        }
+    }
+
+    fun consumeInput(token: String): Uri? {
+        val entry = inputs.remove(token) ?: return null
+        return if (SystemClock.elapsedRealtime() - entry.createdAtElapsedMs <= TOKEN_TTL_MS) {
+            entry.uri
+        } else {
+            null
+        }
+    }
 
     fun clear() {
         outputs.clear()
@@ -426,16 +471,32 @@ internal object VaultBackupEngine {
                             chunk.copyInto(catBuf, catRead)
                             catRead += chunk.size
                         }
-                        val snapshotJson = JSONObject(catBuf.toString(Charsets.UTF_8))
-                        JournalCatalogDao.restoreCatalogSnapshotJson(stagedDb, snapshotJson)
+                        val snapshotJson = try {
+                            JSONObject(catBuf.toString(Charsets.UTF_8))
+                        } catch (_: JSONException) {
+                            fail("invalidMedia")
+                        }
+                        try {
+                            JournalCatalogDao.restoreCatalogSnapshotJson(stagedDb, snapshotJson)
+                        } catch (_: JSONException) {
+                            fail("invalidMedia")
+                        }
 
-                        val mediaRows = snapshotJson.getJSONArray("media")
+                        val mediaRows = try {
+                            snapshotJson.getJSONArray("media")
+                        } catch (_: JSONException) {
+                            fail("invalidMedia")
+                        }
+                        if (mediaRows.length() !in 0..10_000) fail("integrity")
                         val expectedById = mutableMapOf<String, Pair<Int, String>>()
                         val parentMap = mutableMapOf<String, String?>()
                         for (i in 0 until mediaRows.length()) {
                             val row = mediaRows.getJSONObject(i)
                             val id = row.getString("id")
-                            expectedById[id] = row.getInt("size") to row.getString("digest")
+                            if (!opaqueId.matches(id)) fail("integrity")
+                            val expectedSize = row.getInt("size")
+                            if (expectedSize !in 1..identity.maxOriginalBytes) fail("integrity")
+                            expectedById[id] = expectedSize to row.getString("digest")
                             parentMap[id] = if (row.isNull("parent")) null else row.getString("parent")
                         }
 
@@ -444,9 +505,10 @@ internal object VaultBackupEngine {
                             val metaIn = DataInputStream(metaBytes.inputStream())
                             if (metaIn.readByte().toInt() != 2) fail("integrity")
                             val mediaId = metaIn.readUTF()
+                            if (!opaqueId.matches(mediaId)) fail("integrity")
                             val size = metaIn.readInt()
                             val expected = expectedById[mediaId] ?: fail("integrity")
-                            if (expected.first != size) fail("integrity")
+                            if (expected.first != size || size !in 1..identity.maxOriginalBytes) fail("integrity")
 
                             val digest = MessageDigest.getInstance("SHA-256")
                             val tmpPlain = File(stagingDir, "tmp_$mediaId")
@@ -552,10 +614,12 @@ internal object VaultBackupEngine {
         out.use { rawOut ->
             ZipOutputStream(BufferedOutputStream(rawOut)).use { zip ->
                 for (item in photos) {
-                    val id = item["id"] as String
-                    val takenAt = (item["takenAt"] as Number).toLong()
-                    val pose = item["pose"] as String
-                    val name = "${fmt.format(Date(takenAt))}_${pose}_${id.take(8)}.jpg"
+                    val id = item["id"] as? String ?: continue
+                    if (!opaqueId.matches(id)) fail("integrity")
+                    val takenAt = (item["takenAt"] as? Number)?.toLong() ?: continue
+                    val rawPose = (item["pose"] as? String) ?: "photo"
+                    val safePose = rawPose.replace(Regex("[^A-Za-z0-9_-]"), "_").ifEmpty { "photo" }
+                    val name = "${fmt.format(Date(takenAt))}_${safePose}_${id.take(8)}.jpg"
                     zip.putNextEntry(ZipEntry(name))
                     vault.streamMediaChunks(id) { chunk, size ->
                         zip.write(chunk, 0, size)

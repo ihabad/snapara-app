@@ -35,6 +35,7 @@ final class AuthenticationController extends ChangeNotifier {
   late final StreamSubscription<String?> _subscription;
   String? _uid;
   int _sessionCheck = 0;
+  int _opGeneration = 0;
   bool _disposed = false;
   bool _working = false;
   AuthenticationStage _stage = AuthenticationStage.checking;
@@ -105,18 +106,37 @@ final class AuthenticationController extends ChangeNotifier {
 
   Future<void> refresh() => _perform(_checkSession);
 
-  Future<void> signOut() => _perform(() async {
+  Future<void> signOut() async {
+    if (_disposed) return;
+    final op = ++_opGeneration;
     _sessionCheck++;
     _uid = null;
+    _working = true;
+    _notice = AuthenticationNotice.none;
+    _failureReason = null;
     _stage = AuthenticationStage.checking;
     notifyListeners();
     try {
-      await _repository.signOut();
-    } catch (_) {
+      await _repository.signOut().timeout(const Duration(seconds: 15));
+      if (_disposed || op != _opGeneration) return;
+      _stage = AuthenticationStage.signedOut;
+    } on AuthFailure catch (failure) {
+      if (_disposed || op != _opGeneration) return;
       _stage = AuthenticationStage.unavailable;
-      rethrow;
+      _notice = AuthenticationNotice.failed;
+      _failureReason = failure.reason;
+    } catch (_) {
+      if (_disposed || op != _opGeneration) return;
+      _stage = AuthenticationStage.unavailable;
+      _notice = AuthenticationNotice.failed;
+      _failureReason = AuthFailureReason.unavailable;
+    } finally {
+      if (!_disposed && op == _opGeneration) {
+        _working = false;
+        notifyListeners();
+      }
     }
-  });
+  }
 
   void clearNotice() {
     if (_notice == AuthenticationNotice.none && _failureReason == null) return;
@@ -130,22 +150,28 @@ final class AuthenticationController extends ChangeNotifier {
     AuthenticationNotice success = AuthenticationNotice.none,
   }) async {
     if (_working || _disposed) return;
+    final op = ++_opGeneration;
     _working = true;
     _notice = AuthenticationNotice.none;
     _failureReason = null;
     notifyListeners();
     try {
       await action();
+      if (_disposed || op != _opGeneration) return;
       _notice = success;
     } on AuthFailure catch (failure) {
+      if (_disposed || op != _opGeneration) return;
       _notice = AuthenticationNotice.failed;
       _failureReason = failure.reason;
     } catch (_) {
+      if (_disposed || op != _opGeneration) return;
       _notice = AuthenticationNotice.failed;
       _failureReason = AuthFailureReason.unavailable;
     } finally {
-      _working = false;
-      if (!_disposed) notifyListeners();
+      if (!_disposed && op == _opGeneration) {
+        _working = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -153,6 +179,7 @@ final class AuthenticationController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _sessionCheck++;
+    _opGeneration++;
     unawaited(_subscription.cancel());
     super.dispose();
   }

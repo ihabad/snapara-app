@@ -26,6 +26,17 @@ internal object StudioExportEngine {
     fun shareExportsDir(context: Context): File =
         checkedDirectory(File(context.cacheDir, SHARE_EXPORTS_DIR))
 
+    private fun pruneOldExports(dir: File, keepCount: Int = 10) {
+        val files = dir.listFiles()?.filter { it.isFile }?.sortedByDescending { it.lastModified() } ?: return
+        if (files.size <= keepCount) return
+        for (old in files.drop(keepCount)) {
+            old.delete()
+        }
+    }
+
+    private fun sanitizeOverlayText(raw: String, maxLen: Int = 64): String =
+        raw.replace(Regex("[\\p{Cntrl}]"), " ").trim().take(maxLen)
+
     fun clearAllExports(context: Context) {
         File(context.cacheDir, SHARE_EXPORTS_DIR).listFiles()?.forEach { it.delete() }
     }
@@ -49,13 +60,15 @@ internal object StudioExportEngine {
         manualMaskRect: List<Double>?,
         cancelled: AtomicBoolean,
     ): Map<String, Any?> {
-        if (frameSpecs.size < 2) fail("invalidMedia")
+        if (frameSpecs.size !in 2..120) fail("invalidMedia")
+        val safeTitle = sanitizeOverlayText(title)
         val (outW, outH) = when (aspectRatio) {
             "16:9" -> 1280 to 720
             "4:5" -> 720 to 896 // multiple of 16
             else -> 720 to 1280 // 9:16 default
         }
         val dir = shareExportsDir(context)
+        pruneOldExports(dir)
         val fileName = "automovie_${newOpaqueId().take(12)}.mp4"
         val outFile = File(dir, fileName)
         val fps = 30
@@ -68,8 +81,8 @@ internal object StudioExportEngine {
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
         }
 
-        val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
-        val muxer = MediaMuxer(outFile.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        var codec: MediaCodec? = null
+        var muxer: MediaMuxer? = null
         var muxerStarted = false
         var trackIndex = -1
         var surface: android.view.Surface? = null
@@ -91,38 +104,44 @@ internal object StudioExportEngine {
         }
 
         try {
-            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-            surface = codec.createInputSurface()
-            codec.start()
+            val activeCodec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC).also {
+                codec = it
+            }
+            val activeMuxer = MediaMuxer(outFile.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4).also {
+                muxer = it
+            }
+            activeCodec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            val inputSurface = activeCodec.createInputSurface().also { surface = it }
+            activeCodec.start()
 
             val bufferInfo = MediaCodec.BufferInfo()
             var frameIndex = 0L
 
             fun drainEncoder(endOfStream: Boolean) {
-                if (endOfStream) codec.signalEndOfInputStream()
+                if (endOfStream) activeCodec.signalEndOfInputStream()
                 while (true) {
-                    val status = codec.dequeueOutputBuffer(bufferInfo, 10_000)
+                    val status = activeCodec.dequeueOutputBuffer(bufferInfo, 10_000)
                     when {
                         status == MediaCodec.INFO_TRY_AGAIN_LATER -> {
                             if (!endOfStream) break
                         }
                         status == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                             if (muxerStarted) fail("recovery")
-                            trackIndex = muxer.addTrack(codec.outputFormat)
-                            muxer.start()
+                            trackIndex = activeMuxer.addTrack(activeCodec.outputFormat)
+                            activeMuxer.start()
                             muxerStarted = true
                         }
                         status >= 0 -> {
-                            val encodedData = codec.getOutputBuffer(status) ?: fail("recovery")
+                            val encodedData = activeCodec.getOutputBuffer(status) ?: fail("recovery")
                             if (bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) {
                                 bufferInfo.size = 0
                             }
                             if (bufferInfo.size > 0 && muxerStarted) {
                                 encodedData.position(bufferInfo.offset)
                                 encodedData.limit(bufferInfo.offset + bufferInfo.size)
-                                muxer.writeSampleData(trackIndex, encodedData, bufferInfo)
+                                activeMuxer.writeSampleData(trackIndex, encodedData, bufferInfo)
                             }
-                            codec.releaseOutputBuffer(status, false)
+                            activeCodec.releaseOutputBuffer(status, false)
                             if (bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
                         }
                     }
@@ -133,8 +152,8 @@ internal object StudioExportEngine {
             for ((index, spec) in frameSpecs.withIndex()) {
                 if (cancelled.get()) fail("unavailable")
                 val mediaId = spec["id"] as? String ?: fail("invalidMedia")
-                val label = spec["label"] as? String ?: ""
-                val subtitle = spec["subtitle"] as? String ?: ""
+                val label = sanitizeOverlayText(spec["label"] as? String ?: "")
+                val subtitle = sanitizeOverlayText(spec["subtitle"] as? String ?: "")
                 val photoBytes = vault.readArchiveThumbnail(mediaId)
                 val decoded = BitmapFactory.decodeByteArray(photoBytes, 0, photoBytes.size)
                     ?: fail("invalidMedia")
@@ -151,13 +170,13 @@ internal object StudioExportEngine {
                     }
                     repeat(repetitions) {
                         if (cancelled.get()) fail("unavailable")
-                        val canvas = surface.lockCanvas(null)
+                        val canvas = inputSurface.lockCanvas(null)
                         try {
                             canvas.drawRect(0f, 0f, outW.toFloat(), outH.toFloat(), bgPaint)
                             drawFittedBitmap(canvas, masked, outW.toFloat(), outH.toFloat())
                             val pad = outW * 0.05f
-                            if (style != "minimal" && index == 0) {
-                                canvas.drawText(title, pad, pad + textPaint.textSize, textPaint)
+                            if (style != "minimal" && index == 0 && safeTitle.isNotBlank()) {
+                                canvas.drawText(safeTitle, pad, pad + textPaint.textSize, textPaint)
                             }
                             if (label.isNotBlank()) {
                                 canvas.drawText(label, pad, outH - pad * 1.4f, textPaint)
@@ -169,7 +188,7 @@ internal object StudioExportEngine {
                                 canvas.drawText("Made with Snapara", outW - pad, outH - pad * 0.55f, watermarkPaint)
                             }
                         } finally {
-                            surface.unlockCanvasAndPost(canvas)
+                            inputSurface.unlockCanvasAndPost(canvas)
                         }
                         frameIndex++
                         drainEncoder(endOfStream = false)
@@ -190,11 +209,11 @@ internal object StudioExportEngine {
             outFile.delete()
             throw error
         } finally {
-            runCatching { codec.stop() }
-            runCatching { codec.release() }
+            runCatching { codec?.stop() }
+            runCatching { codec?.release() }
             runCatching { surface?.release() }
-            if (muxerStarted) runCatching { muxer.stop() }
-            runCatching { muxer.release() }
+            if (muxerStarted) runCatching { muxer?.stop() }
+            runCatching { muxer?.release() }
         }
     }
 
@@ -215,6 +234,7 @@ internal object StudioExportEngine {
         manualMaskRect: List<Double>?,
     ): Map<String, Any?> {
         val dir = shareExportsDir(context)
+        pruneOldExports(dir)
         val fileName = "report_${newOpaqueId().take(12)}.pdf"
         val outFile = File(dir, fileName)
         val doc = PdfDocument()
@@ -301,6 +321,7 @@ internal object StudioExportEngine {
         val w = 1080
         val h = 1350
         val dir = shareExportsDir(context)
+        pruneOldExports(dir)
         val fileName = "card_${newOpaqueId().take(12)}.png"
         val outFile = File(dir, fileName)
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -405,27 +426,31 @@ internal object StudioExportEngine {
     ): Bitmap {
         if (mode == "none") return src
         val out = src.copy(Bitmap.Config.ARGB_8888, true)
-        val rect = if (manualMaskRect != null && manualMaskRect.size == 4) {
-            Rect(
-                (manualMaskRect[0].coerceIn(0.0, 0.95) * out.width).roundToInt(),
-                (manualMaskRect[1].coerceIn(0.0, 0.95) * out.height).roundToInt(),
-                (manualMaskRect[2].coerceIn(0.05, 1.0) * out.width).roundToInt(),
-                (manualMaskRect[3].coerceIn(0.05, 1.0) * out.height).roundToInt(),
-            )
+        val rect = if (manualMaskRect != null && manualMaskRect.size == 4 &&
+            manualMaskRect.all { it.isFinite() }
+        ) {
+            val lFrac = manualMaskRect[0].coerceIn(0.0, 0.94)
+            val tFrac = manualMaskRect[1].coerceIn(0.0, 0.94)
+            val rFrac = manualMaskRect[2].coerceIn(lFrac + 0.04, 1.0)
+            val bFrac = manualMaskRect[3].coerceIn(tFrac + 0.04, 1.0)
+            val left = (lFrac * out.width).roundToInt().coerceIn(0, maxOf(0, out.width - 2))
+            val top = (tFrac * out.height).roundToInt().coerceIn(0, maxOf(0, out.height - 2))
+            val right = (rFrac * out.width).roundToInt().coerceIn(left + 1, out.width)
+            val bottom = (bFrac * out.height).roundToInt().coerceIn(top + 1, out.height)
+            Rect(left, top, right, bottom)
         } else {
             // Default conservative upper-head framing zone until user drags manual mask
-            Rect(
-                (out.width * 0.30f).roundToInt(),
-                (out.height * 0.04f).roundToInt(),
-                (out.width * 0.70f).roundToInt(),
-                (out.height * 0.25f).roundToInt(),
-            )
+            val left = (out.width * 0.30f).roundToInt().coerceIn(0, maxOf(0, out.width - 2))
+            val top = (out.height * 0.04f).roundToInt().coerceIn(0, maxOf(0, out.height - 2))
+            val right = (out.width * 0.70f).roundToInt().coerceIn(left + 1, out.width)
+            val bottom = (out.height * 0.25f).roundToInt().coerceIn(top + 1, out.height)
+            Rect(left, top, right, bottom)
         }
         val c = Canvas(out)
         when (mode) {
             "pixelate", "blur" -> {
-                val safeW = maxOf(1, rect.width())
-                val safeH = maxOf(1, rect.height())
+                val safeW = maxOf(1, rect.width().coerceAtMost(out.width - rect.left))
+                val safeH = maxOf(1, rect.height().coerceAtMost(out.height - rect.top))
                 val sub = Bitmap.createBitmap(out, rect.left, rect.top, safeW, safeH)
                 val blockSize = if (mode == "blur") 12 else 22
                 val tiny = Bitmap.createScaledBitmap(
