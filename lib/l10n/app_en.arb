@@ -1861,5 +1861,15 @@
   "backupRestoreWrongPasswordError": "Incorrect password or recovery key.",
   "@backupRestoreWrongPasswordError": { "description": "Error shown when backup password or recovery key fails authentication." },
   "backupRestoreCorruptError": "Backup file is corrupted or invalid.",
-  "@backupRestoreCorruptError": { "description": "Error shown when encrypted backup fails format or integrity checks." }
+  "@backupRestoreCorruptError": { "description": "Error shown when encrypted backup fails format or integrity checks." },
+  "deleteAccountReauthPromptTitle": "Confirm your password",
+  "@deleteAccountReauthPromptTitle": { "description": "Title of the password reauthentication dialog prior to account deletion." },
+  "deleteAccountReauthPromptBody": "For your security, enter your password to confirm deleting your Snapara account and all local encrypted vault data.",
+  "@deleteAccountReauthPromptBody": { "description": "Body copy for the password reauthentication dialog before account deletion." },
+  "deleteAccountAllDone": "Your Snapara account and on-device encrypted vault have been deleted. Active store subscriptions must still be canceled in Google Play or Apple Settings.",
+  "@deleteAccountAllDone": { "description": "Confirmation shown after both cloud account deletion and local vault erasure succeed." },
+  "deleteAccountRemoteFailedLocalPreserved": "Could not complete remote account deletion right now. Your local encrypted vault was preserved untouched.",
+  "@deleteAccountRemoteFailedLocalPreserved": { "description": "Error shown when cloud account deletion fails and the local vault is kept safe." },
+  "aboutOpenWebPageAction": "Open web page",
+  "@aboutOpenWebPageAction": { "description": "Button label to launch a validated HTTPS policy URL in the browser." }
 }

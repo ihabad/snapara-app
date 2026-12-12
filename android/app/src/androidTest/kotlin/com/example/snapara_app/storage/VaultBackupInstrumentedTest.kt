@@ -1,15 +1,28 @@
 package com.example.snapara_app.storage
 
+import android.Manifest
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageFormat
+import android.hardware.camera2.CameraCaptureSession
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraDevice
+import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CaptureRequest
+import android.media.ImageReader
 import android.net.Uri
+import android.os.Handler
+import android.os.HandlerThread
 import android.system.Os
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -510,6 +523,140 @@ class VaultBackupInstrumentedTest {
         } finally {
             sealedFile.delete()
             prefs.edit().remove("lock_vault_on_open").commit()
+        }
+    }
+
+    @Test
+    fun capturesVirtualCameraJpegAndSavesThroughStagedVaultPipeline() {
+        InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(
+            context.packageName,
+            Manifest.permission.CAMERA,
+        )
+        val manager = context.getSystemService(CameraManager::class.java)
+        assertNotNull(manager)
+        val cameraId = manager.cameraIdList.firstOrNull {
+            manager.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) ==
+                CameraCharacteristics.LENS_FACING_BACK
+        } ?: manager.cameraIdList.first()
+        val chars = manager.getCameraCharacteristics(cameraId)
+        val map = chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)!!
+        val previewSize = map.getOutputSizes(android.graphics.SurfaceTexture::class.java)
+            .filter { it.width.toLong() * it.height <= 1280 * 960 && it.width >= 320 && it.height >= 240 }
+            .sortedWith(
+                compareBy<android.util.Size> { abs(it.width.toFloat() / it.height - 4f / 3f) }
+                    .thenByDescending { it.width.toLong() * it.height },
+            )
+            .first()
+        val photoSize = map.getOutputSizes(ImageFormat.JPEG)
+            .filter { it.width.toLong() * it.height <= 2560 * 1920 && it.width >= 320 && it.height >= 240 }
+            .sortedWith(
+                compareBy<android.util.Size> { abs(it.width.toFloat() / it.height - 4f / 3f) }
+                    .thenByDescending { it.width.toLong() * it.height },
+            )
+            .first()
+        val previewTexture = android.graphics.SurfaceTexture(0).apply {
+            setDefaultBufferSize(previewSize.width, previewSize.height)
+        }
+        val previewSurface = android.view.Surface(previewTexture)
+        val thread = HandlerThread("camera-test").apply { start() }
+        val handler = Handler(thread.looper)
+        val reader = ImageReader.newInstance(photoSize.width, photoSize.height, ImageFormat.JPEG, 2)
+        val latch = CountDownLatch(1)
+        var capturedBytes: ByteArray? = null
+        var captureFailure: Throwable? = null
+        var openedDevice: CameraDevice? = null
+        var activeSession: CameraCaptureSession? = null
+
+        try {
+            reader.setOnImageAvailableListener({ r ->
+                val img = r.acquireLatestImage() ?: return@setOnImageAvailableListener
+                img.use {
+                    val buf = it.planes.first().buffer
+                    val data = ByteArray(buf.remaining())
+                    buf.get(data)
+                    capturedBytes = data
+                    latch.countDown()
+                }
+            }, handler)
+
+            manager.openCamera(cameraId, object : CameraDevice.StateCallback() {
+                override fun onOpened(device: CameraDevice) {
+                    openedDevice = device
+                    @Suppress("DEPRECATION")
+                    device.createCaptureSession(
+                        listOf(previewSurface, reader.surface),
+                        object : CameraCaptureSession.StateCallback() {
+                            override fun onConfigured(session: CameraCaptureSession) {
+                                activeSession = session
+                                val previewReq = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
+                                previewReq.addTarget(previewSurface)
+                                session.setRepeatingRequest(previewReq.build(), null, handler)
+                                val req = device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE)
+                                req.addTarget(reader.surface)
+                                req.set(CaptureRequest.JPEG_ORIENTATION, 90)
+                                req.set(CaptureRequest.JPEG_QUALITY, 95.toByte())
+                                session.capture(req.build(), null, handler)
+                            }
+
+                            override fun onConfigureFailed(session: CameraCaptureSession) {
+                                captureFailure = IllegalStateException("configureFailed")
+                                latch.countDown()
+                            }
+                        },
+                        handler,
+                    )
+                }
+
+                override fun onDisconnected(device: CameraDevice) {
+                    captureFailure = IllegalStateException("disconnected")
+                    latch.countDown()
+                }
+
+                override fun onError(device: CameraDevice, error: Int) {
+                    captureFailure = IllegalStateException("error=$error")
+                    latch.countDown()
+                }
+            }, handler)
+
+            assertTrue("Timed out waiting for virtual camera JPEG", latch.await(15, TimeUnit.SECONDS))
+            captureFailure?.let { throw it }
+            val jpeg = capturedBytes!!
+            assertTrue(jpeg.isNotEmpty())
+
+            val stagingRoot = checkedDirectory(File(vaultRoot, "staging"))
+            val stagedFile = File(stagingRoot, newOpaqueId()).apply { writeBytes(jpeg) }
+            val resolved = resolveAuthorizedRegularFile(stagedFile.path, stagingRoot, opaqueId)
+
+            PrivateVault.open(vaultRoot, identityA).use { vault ->
+                val journey = vault.createJourney(
+                    title = "Virtual Camera Test",
+                    goalType = "fitness",
+                    startedAt = 1_750_000_000_000L,
+                    durationDays = 30,
+                    enforceSingleActive = true,
+                )
+                val journeyId = journey["id"] as String
+                val saved = vault.saveStagedCaptureFile(
+                    stagedFile = resolved,
+                    journey = journeyId,
+                    takenAt = 1_750_000_010_000L,
+                    pose = "front",
+                    alignedScale = 1.0,
+                    alignedRadians = 0.0,
+                    alignedDx = 0.0,
+                    alignedDy = 0.0,
+                )
+                val savedId = saved["id"] as String
+                assertArrayEquals(jpeg, vault.readOriginal(savedId))
+                assertTrue(vault.readArchiveThumbnail(savedId).isNotEmpty())
+            }
+        } finally {
+            runCatching { activeSession?.close() }
+            runCatching { openedDevice?.close() }
+            runCatching { reader.close() }
+            runCatching { previewSurface.release() }
+            runCatching { previewTexture.release() }
+            thread.quitSafely()
         }
     }
 }

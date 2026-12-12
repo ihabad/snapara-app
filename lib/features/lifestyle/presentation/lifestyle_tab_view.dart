@@ -7,6 +7,7 @@ import '../../../core/widgets/snapara_media.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../capture/presentation/production_camera_page.dart';
 import '../../journeys/presentation/journey_controller.dart';
+import '../../private_storage/domain/private_storage.dart';
 import '../../timeline/presentation/today_controller.dart';
 import '../../workspace/presentation/localized_domain_labels.dart';
 import '../presentation/lifestyle_controller.dart';
@@ -55,7 +56,9 @@ class LifestyleTabView extends StatelessWidget {
             message: s.workspaceErrorBody,
             action: SnaparaAction(
               label: s.labRetry,
-              onPressed: () => lifestyle.load(journeyId: activeJourney.id),
+              onPressed: lifestyle.error == StorageFailure.locked
+                  ? onSyncAll
+                  : () => lifestyle.load(journeyId: activeJourney.id),
             ),
           );
         }

@@ -92,5 +92,10 @@ client_secret_*.json
 # Widget Preview related
 .widget_preview/
 
+# Local emulator logs & Node modules
+firebase-debug.log*
+firestore-debug.log*
+**/node_modules/
+
 # Local founder review bundle
 /SNAPARA_FOUNDER_ACCEPTANCE_PACKAGE.zip

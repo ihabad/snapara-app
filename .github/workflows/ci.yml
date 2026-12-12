@@ -22,7 +22,7 @@ jobs:
             echo "$FORBIDDEN_PATHS"
             exit 1
           fi
-          if git grep -nE 'BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|-----BEGIN PRIVATE KEY-----' -- ':!docs/**' ':!test/**'; then
+          if git grep -nE -e '-----BEGIN[[:space:]]+([A-Z]+[[:space:]]+)?PRIVATE[[:space:]]+KEY' -- ':!docs/**' ':!test/**'; then
             echo "Private key material detected in tracked source."
             exit 1
           fi

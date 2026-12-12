@@ -7,7 +7,7 @@ import '../domain/account_boundary.dart';
 import 'authentication_repository.dart';
 
 final class FirebaseAuthenticationRepository
-    implements AuthenticationRepository {
+    implements AuthenticationRepository, ReauthenticationCapable {
   FirebaseAuthenticationRepository(this._auth);
 
   final FirebaseAuth _auth;
@@ -137,6 +137,47 @@ final class FirebaseAuthenticationRepository
       await _auth.sendPasswordResetEmail(email: email).timeout(_requestTimeout);
     } on FirebaseAuthException catch (error) {
       if (error.code == 'user-not-found') return;
+      throw AuthFailure(_mapError(error.code));
+    } on TimeoutException {
+      throw const AuthFailure(AuthFailureReason.network);
+    } on PlatformException {
+      throw const AuthFailure(AuthFailureReason.unavailable);
+    }
+  }
+
+  @override
+  Future<void> reauthenticateWithPassword(String password) async {
+    try {
+      final user = _auth.currentUser;
+      final email = user?.email?.trim();
+      if (user == null || email == null || email.isEmpty || password.isEmpty) {
+        throw const AuthFailure(AuthFailureReason.invalidCredentials);
+      }
+      final credential = EmailAuthProvider.credential(
+        email: email,
+        password: password,
+      );
+      await user.reauthenticateWithCredential(credential).timeout(_requestTimeout);
+      await user.getIdToken(true).timeout(_requestTimeout);
+    } on FirebaseAuthException catch (error) {
+      throw AuthFailure(_mapError(error.code));
+    } on TimeoutException {
+      throw const AuthFailure(AuthFailureReason.network);
+    } on PlatformException {
+      throw const AuthFailure(AuthFailureReason.unavailable);
+    }
+  }
+
+  @override
+  Future<DateTime?> readLastAuthTimeUtc() async {
+    try {
+      final user = _auth.currentUser;
+      if (user == null) return null;
+      final tokenResult = await user
+          .getIdTokenResult()
+          .timeout(_requestTimeout);
+      return tokenResult.authTime?.toUtc();
+    } on FirebaseAuthException catch (error) {
       throw AuthFailure(_mapError(error.code));
     } on TimeoutException {
       throw const AuthFailure(AuthFailureReason.network);

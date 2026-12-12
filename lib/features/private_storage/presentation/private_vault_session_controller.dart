@@ -21,6 +21,9 @@ final class PrivateVaultSessionController extends ChangeNotifier
     this._gateway, {
     this.observeAppLifecycle = true,
   }) {
+    if (_gateway case final AndroidPrivateVaultGateway androidGateway) {
+      androidGateway.onSessionInvalidated = handleGatewaySessionInvalidated;
+    }
     if (observeAppLifecycle) {
       WidgetsBinding.instance.addObserver(this);
       _visibility = _mapLifecycle(WidgetsBinding.instance.lifecycleState);
@@ -29,6 +32,18 @@ final class PrivateVaultSessionController extends ChangeNotifier
       _visibility = PrivateAppVisibility.foreground;
       _presence.setVisibility(_visibility);
     }
+  }
+
+  void handleGatewaySessionInvalidated(StorageFailure failure) {
+    if (_disposed) return;
+    _generation++;
+    if (failure == StorageFailure.locked) {
+      _presence.revoke();
+    }
+    if (_vaultOpen) {
+      _vaultOpen = false;
+    }
+    notifyListeners();
   }
 
   final PrivateVaultGateway _gateway;
@@ -41,6 +56,7 @@ final class PrivateVaultSessionController extends ChangeNotifier
   int _generation = 0;
   bool _disposed = false;
   bool _vaultOpen = false;
+  bool _sawInactiveWhileOpen = false;
   bool _userCanceledLastPrompt = false;
   PrivateAppVisibility _visibility = PrivateAppVisibility.background;
   OfflineAccessDecision _lastOfflineDecision =
@@ -72,11 +88,22 @@ final class PrivateVaultSessionController extends ChangeNotifier
         waiter.complete();
       }
       _foregroundWaiter = null;
+      if (_vaultOpen && _sawInactiveWhileOpen) {
+        _sawInactiveWhileOpen = false;
+        unawaited(_reconcileSessionAfterInactive(_generation));
+      } else {
+        _sawInactiveWhileOpen = false;
+      }
       notifyListeners();
+      return;
+    }
+    if (visibility == PrivateAppVisibility.inactive && _vaultOpen) {
+      _sawInactiveWhileOpen = true;
       return;
     }
     if (visibility == PrivateAppVisibility.background) {
       _generation++;
+      _sawInactiveWhileOpen = false;
       _userCanceledLastPrompt = false;
       if (_vaultOpen) {
         _vaultOpen = false;
@@ -101,6 +128,7 @@ final class PrivateVaultSessionController extends ChangeNotifier
     final next = uid == null ? null : productionIdentity(uid);
     if (previous != next) {
       _generation++;
+      _sawInactiveWhileOpen = false;
       _userCanceledLastPrompt = false;
       _presence.selectAccount(next);
       _grants.selectAccount(next);
@@ -312,28 +340,35 @@ final class PrivateVaultSessionController extends ChangeNotifier
     }
 
     if (!_vaultOpen) {
-      try {
-        await _gateway.open(identity);
-      } on StorageException catch (error) {
-        if (!requireBiometricUnlock &&
-            error.failure == StorageFailure.locked &&
-            observeAppLifecycle &&
-            isForeground &&
-            !_disposed &&
-            generation == _generation &&
-            _identity == identity) {
-          // Allow Android ActivityLifecycleCallbacks.onActivityResumed a single settle window.
-          await Future<void>.delayed(const Duration(milliseconds: 80));
-          if (_disposed ||
-              generation != _generation ||
-              _identity != identity ||
-              !isForeground) {
-            throw const StorageException(StorageFailure.locked);
-          }
+      var opened = false;
+      for (final delayMs in const [80, 180]) {
+        try {
           await _gateway.open(identity);
-        } else {
-          rethrow;
+          opened = true;
+          break;
+        } on StorageException catch (error) {
+          if (!requireBiometricUnlock &&
+              error.failure == StorageFailure.locked &&
+              observeAppLifecycle &&
+              isForeground &&
+              !_disposed &&
+              generation == _generation &&
+              _identity == identity) {
+            // Allow Android ActivityLifecycleCallbacks.onActivityResumed settle windows.
+            await Future<void>.delayed(Duration(milliseconds: delayMs));
+            if (_disposed ||
+                generation != _generation ||
+                _identity != identity ||
+                !isForeground) {
+              throw const StorageException(StorageFailure.locked);
+            }
+          } else {
+            rethrow;
+          }
         }
+      }
+      if (!opened) {
+        await _gateway.open(identity);
       }
       if (_disposed || generation != _generation || _identity != identity) {
         await _gateway.close();
@@ -380,6 +415,16 @@ final class PrivateVaultSessionController extends ChangeNotifier
     }
   }
 
+  Future<void> _reconcileSessionAfterInactive(int generation) async {
+    final gateway = _gateway;
+    if (gateway is! AndroidPrivateVaultGateway) return;
+    final stillActive = await gateway.verifyActiveSession();
+    if (_disposed || generation != _generation || !_vaultOpen) return;
+    if (!stillActive) {
+      handleGatewaySessionInvalidated(StorageFailure.locked);
+    }
+  }
+
   static PrivateAppVisibility _mapLifecycle(AppLifecycleState? state) =>
       switch (state) {
         AppLifecycleState.resumed => PrivateAppVisibility.foreground,
@@ -394,6 +439,11 @@ final class PrivateVaultSessionController extends ChangeNotifier
   void dispose() {
     _disposed = true;
     _generation++;
+    if (_gateway case final AndroidPrivateVaultGateway androidGateway) {
+      if (identical(androidGateway.onSessionInvalidated, handleGatewaySessionInvalidated)) {
+        androidGateway.onSessionInvalidated = null;
+      }
+    }
     if (observeAppLifecycle) {
       WidgetsBinding.instance.removeObserver(this);
     }

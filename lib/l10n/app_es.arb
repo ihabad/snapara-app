@@ -692,5 +692,10 @@
   "backupCopyRecoveryKeyAction": "Copiar clave",
   "backupRestoreWrongAccountError": "Esta copia de seguridad pertenece a otra cuenta.",
   "backupRestoreWrongPasswordError": "Contraseña o clave de recuperación incorrecta.",
-  "backupRestoreCorruptError": "El archivo de copia está dañado o no es válido."
+  "backupRestoreCorruptError": "El archivo de copia está dañado o no es válido.",
+  "deleteAccountReauthPromptTitle": "Confirma tu contraseña",
+  "deleteAccountReauthPromptBody": "Por tu seguridad, ingresa tu contraseña para confirmar la eliminación de tu cuenta de Snapara y de toda tu bóveda cifrada local.",
+  "deleteAccountAllDone": "Se eliminaron tu cuenta de Snapara y tu bóveda cifrada en el dispositivo. Las suscripciones activas deben cancelarse en Google Play o Ajustes de Apple.",
+  "deleteAccountRemoteFailedLocalPreserved": "No se pudo completar la eliminación remota de la cuenta en este momento. Tu bóveda cifrada local se conservó intacta.",
+  "aboutOpenWebPageAction": "Abrir página web"
 }

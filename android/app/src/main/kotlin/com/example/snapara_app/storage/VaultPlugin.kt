@@ -73,20 +73,28 @@ internal class VaultPlugin(
             val value = host.call(owner, call, epoch)
             main.post { result.success(value) }
         } catch (fault: StorageFault) {
+            android.util.Log.w("SnaparaVault", "Vault call ${call.method} rejected: ${fault.code}")
             main.post { result.error(fault.code, null, null) }
-        } catch (_: SQLiteException) {
+        } catch (error: SQLiteException) {
+            android.util.Log.w("SnaparaVault", "Vault call ${call.method} SQLite error: ${error::class.java.simpleName}")
             main.post { result.error("recovery", null, null) }
-        } catch (_: IOException) {
+        } catch (error: IOException) {
+            android.util.Log.w("SnaparaVault", "Vault call ${call.method} IO error: ${error::class.java.simpleName}")
             main.post { result.error("recovery", null, null) }
-        } catch (_: JSONException) {
+        } catch (error: JSONException) {
+            android.util.Log.w("SnaparaVault", "Vault call ${call.method} JSON error: ${error::class.java.simpleName}")
             main.post { result.error("invalidMedia", null, null) }
-        } catch (_: IllegalArgumentException) {
+        } catch (error: IllegalArgumentException) {
+            android.util.Log.w("SnaparaVault", "Vault call ${call.method} argument error: ${error::class.java.simpleName}")
             main.post { result.error("invalidMedia", null, null) }
-        } catch (_: ClassCastException) {
+        } catch (error: ClassCastException) {
+            android.util.Log.w("SnaparaVault", "Vault call ${call.method} type error: ${error::class.java.simpleName}")
             main.post { result.error("invalidMedia", null, null) }
-        } catch (_: SecurityException) {
+        } catch (error: SecurityException) {
+            android.util.Log.w("SnaparaVault", "Vault call ${call.method} security error: ${error::class.java.simpleName}")
             main.post { result.error("locked", null, null) }
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            android.util.Log.w("SnaparaVault", "Vault call ${call.method} unexpected error: ${error::class.java.simpleName}")
             main.post { result.error("unavailable", null, null) }
         }
     }
@@ -546,6 +554,12 @@ internal class VaultHost private constructor(
                 secureScreenRequired = true
                 updateSecureWindowFlag(providers[owner]?.invoke(), true)
                 lease
+            }
+            "isSessionOpen" -> {
+                val session = active
+                session != null &&
+                    session.owner === owner &&
+                    call.argument<String>("lease") == session.lease
             }
             else -> {
                 val session = active ?: fail("locked")

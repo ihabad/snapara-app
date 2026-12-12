@@ -15,3 +15,8 @@ abstract interface class AuthenticationRepository {
   Future<void> sendPasswordReset(String email);
   Future<void> signOut();
 }
+
+abstract interface class ReauthenticationCapable {
+  Future<void> reauthenticateWithPassword(String password);
+  Future<DateTime?> readLastAuthTimeUtc();
+}

@@ -8,8 +8,12 @@ import 'package:snapara_app/features/authentication/data/authentication_reposito
 import 'package:snapara_app/features/authentication/domain/account_boundary.dart';
 import 'package:snapara_app/features/authentication/presentation/authentication_controller.dart';
 import 'package:snapara_app/features/private_storage/data/android_private_vault.dart';
+import 'package:snapara_app/features/private_storage/domain/private_storage.dart';
+import 'package:snapara_app/features/private_storage/presentation/private_vault_session_controller.dart';
 import 'package:snapara_app/features/reports/data/vault_studio_repository.dart';
 import 'package:snapara_app/features/reports/domain/studio_models.dart';
+import 'package:snapara_app/features/reports/presentation/vault_backup_controller.dart';
+import 'package:snapara_app/features/settings/data/preferences_repository.dart';
 import 'package:snapara_app/l10n/generated/app_localizations.dart';
 
 void main() {
@@ -231,6 +235,264 @@ void main() {
       expect(calls[3].$2?['operation'], 'export_save');
     });
   });
+
+  group('Workspace & storage diagnostics lease recovery', () {
+    const vaultChannel = MethodChannel('app.snapara/private_vault');
+
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(vaultChannel, null);
+    });
+
+    test('gateway lease invalidation resets PrivateVaultSessionController.isVaultOpen', () async {
+      var failListWithLocked = true;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(vaultChannel, (call) async {
+            switch (call.method) {
+              case 'readDevicePrivacyFacts':
+                return <String, Object?>{
+                  'credentialConfigured': true,
+                  'deviceLocked': false,
+                  'biometricOrCredentialAvailable': true,
+                  'bootSession': 1,
+                  'elapsedMs': 1000,
+                  'wallMs': 1750000000000,
+                };
+              case 'open':
+                return 'lease-v1';
+              case 'loadWorkspaceOverview':
+                return <String, Object?>{
+                  'journeyCount': 1,
+                  'photoCount': 0,
+                  'timelineCount': 0,
+                };
+              case 'listLifestyleDay':
+                if (failListWithLocked) {
+                  failListWithLocked = false;
+                  throw PlatformException(code: 'locked');
+                }
+                return <String, Object?>{
+                  'nutrition': <Object?>[],
+                  'sleep': <Object?>[],
+                  'activities': <Object?>[],
+                  'habits': <Object?>[],
+                };
+              default:
+                return null;
+            }
+          });
+
+      final gw = AndroidPrivateVaultGateway(channel: vaultChannel);
+      final session = PrivateVaultSessionController(
+        gw,
+        observeAppLifecycle: false,
+      );
+      addTearDown(session.dispose);
+
+      await session.openAndLoadOverview(
+        uid: 'uidRecoveryTest01',
+        isOnlineVerified: true,
+        interactiveUnlock: false,
+        promptTitle: 'Unlock',
+        promptSubtitle: 'Confirm',
+        requireBiometricUnlock: false,
+      );
+      expect(session.isVaultOpen, isTrue);
+
+      await expectLater(
+        gw.invokeCatalog<Map<Object?, Object?>>('listLifestyleDay'),
+        throwsA(isA<StorageException>()),
+      );
+      expect(session.isVaultOpen, isFalse);
+
+      // Re-open works cleanly once session invalidation synced state.
+      await session.openAndLoadOverview(
+        uid: 'uidRecoveryTest01',
+        isOnlineVerified: true,
+        interactiveUnlock: false,
+        promptTitle: 'Unlock',
+        promptSubtitle: 'Confirm',
+        requireBiometricUnlock: false,
+      );
+      expect(session.isVaultOpen, isTrue);
+    });
+
+    test('VaultBackupController separates operation error from diagnosticsError', () async {
+      final gw = _NoopCatalogGateway();
+      final repo = VaultStudioAndBackupRepository(gw);
+      final controller = VaultBackupController(repo);
+      addTearDown(controller.dispose);
+
+      await controller.loadDiagnostics();
+      expect(controller.diagnostics, isNotNull);
+      expect(controller.diagnosticsError, isNull);
+
+      // Validation/operation failure sets error without triggering diagnosticsError.
+      await controller.createEncryptedBackup(
+        password: 'short',
+        enableRecoveryKey: true,
+        suggestedFileName: 'snapara.snaparabak',
+      );
+      expect(controller.error, StorageFailure.invalidMedia);
+      expect(controller.diagnosticsError, isNull);
+    });
+
+    testWidgets('MyApp automatically recovers when transient locked occurs on Lifestyle/Progress/Storage', (tester) async {
+      var openCalls = 0;
+      var failOnceLifestyle = true;
+      var failOnceProgress = true;
+      var failOnceDiag = true;
+
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(vaultChannel, (call) async {
+            switch (call.method) {
+              case 'readDevicePrivacyFacts':
+                return <String, Object?>{
+                  'credentialConfigured': true,
+                  'deviceLocked': false,
+                  'biometricOrCredentialAvailable': true,
+                  'bootSession': 1,
+                  'elapsedMs': 1000,
+                  'wallMs': 1750000000000,
+                };
+              case 'open':
+                openCalls++;
+                return 'lease-$openCalls';
+              case 'loadWorkspaceOverview':
+                return <String, Object?>{
+                  'journeyCount': 1,
+                  'photoCount': 0,
+                  'timelineCount': 0,
+                };
+              case 'listJourneys':
+                return <Map<String, Object?>>[
+                  {
+                    'id': '0123456789abcdef0123456789abcdef',
+                    'title': '90-Day Fitness Reset',
+                    'goalType': 'strength',
+                    'startedAt': 1750000000000,
+                    'durationDays': 90,
+                    'createdAt': 1750000000000,
+                    'updatedAt': 1750000000000,
+                    'archived': false,
+                  },
+                ];
+              case 'loadTodaySummary':
+                return <String, Object?>{
+                  'journey': {
+                    'id': '0123456789abcdef0123456789abcdef',
+                    'title': '90-Day Fitness Reset',
+                    'goalType': 'strength',
+                    'startedAt': 1750000000000,
+                    'durationDays': 90,
+                    'createdAt': 1750000000000,
+                    'updatedAt': 1750000000000,
+                    'archived': false,
+                  },
+                  'events': <Object?>[],
+                  'photoCount': 0,
+                  'activeDays': 0,
+                  'streakDays': 0,
+                };
+              case 'listLifestyleDay':
+                if (failOnceLifestyle) {
+                  failOnceLifestyle = false;
+                  throw PlatformException(code: 'locked');
+                }
+                return <String, Object?>{
+                  'nutrition': <Object?>[],
+                  'sleep': <Object?>[],
+                  'activities': <Object?>[],
+                  'habits': <Object?>[],
+                };
+              case 'listSleepRange':
+                return <Object?>[];
+              case 'listWeightRecords':
+                if (failOnceProgress) {
+                  failOnceProgress = false;
+                  throw PlatformException(code: 'locked');
+                }
+                return <Object?>[];
+              case 'listMeasurementRecords':
+                return <Object?>[];
+              case 'listCaptures':
+              case 'listRecentlyDeleted':
+              case 'listStudioProjects':
+                return <Object?>[];
+              case 'readVaultProfileSettings':
+                return <String, Object?>{'showBmi': false};
+              case 'queryStudioRangeSummary':
+                return <String, Object?>{
+                  'journey': {
+                    'id': '0123456789abcdef0123456789abcdef',
+                    'title': '90-Day Fitness Reset',
+                    'goalType': 'strength',
+                    'startedAt': 1750000000000,
+                    'durationDays': 90,
+                    'createdAt': 1750000000000,
+                    'updatedAt': 1750000000000,
+                    'archived': false,
+                  },
+                  'photos': <Object?>[],
+                  'activeDays': 0,
+                  'weights': <Object?>[],
+                  'measurements': <Object?>[],
+                  'nutritionCount': 0,
+                  'sleepCount': 0,
+                  'activityCount': 0,
+                  'habitCompletedCount': 0,
+                };
+              case 'storageDiagnostics':
+                if (failOnceDiag) {
+                  failOnceDiag = false;
+                  throw PlatformException(code: 'locked');
+                }
+                return <String, Object?>{
+                  'originalsBytes': 1024,
+                  'thumbnailsBytes': 512,
+                  'catalogBytes': 4096,
+                  'exportsVideoBytes': 0,
+                  'exportsReportBytes': 0,
+                  'tempBytes': 0,
+                  'availableBytes': 1000000,
+                  'exportFiles': <Object?>[],
+                };
+              default:
+                return null;
+            }
+          });
+
+      final auth = _VerifiedAuthRepository();
+      addTearDown(auth.close);
+      final gw = AndroidPrivateVaultGateway(channel: vaultChannel);
+      final prefs = LocalMemoryPreferencesRepository();
+
+      await tester.pumpWidget(
+        MyApp(
+          authentication: auth,
+          vaultGateway: gw,
+          preferences: prefs,
+          observeAppLifecycle: false,
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pumpAndSettle();
+
+      // Vault should have automatically re-opened on transient locked,
+      // clearing any temporary error before settling on Today/Lifestyle/Progress.
+      expect(openCalls, greaterThanOrEqualTo(2));
+      expect(find.text('Could not open local workspace'), findsNothing);
+
+      // Navigate to Lifestyle & Progress tabs cleanly.
+      await tester.tap(find.text('Lifestyle'));
+      await tester.pumpAndSettle();
+      expect(find.text('Could not open local workspace'), findsNothing);
+
+      await tester.tap(find.text('Progress'));
+      await tester.pumpAndSettle();
+      expect(find.text('Could not open local workspace'), findsNothing);
+    });
+  });
 }
 
 final class _NoopCatalogGateway implements PrivateCatalogGateway {
@@ -331,4 +593,44 @@ final class _MutableAuthRepository implements AuthenticationRepository {
       _accounts.add(null);
     }
   }
+}
+
+final class _VerifiedAuthRepository implements AuthenticationRepository {
+  @override
+  Stream<String?> get accountChanges => Stream<String?>.value('uidRecovered123');
+
+  @override
+  String? get currentEmail => 'alex@example.com';
+
+  @override
+  Future<bool> checkEmailVerification(String uid) async => true;
+
+  @override
+  Future<void> signIn(String email, String password) async {}
+
+  @override
+  Future<void> register(
+    String email,
+    String password, {
+    String? displayName,
+  }) async {}
+
+  @override
+  Future<void> signInWithGoogle() =>
+      Future.error(const AuthFailure(AuthFailureReason.providerUnavailable));
+
+  @override
+  Future<void> signInWithApple() =>
+      Future.error(const AuthFailure(AuthFailureReason.providerUnavailable));
+
+  @override
+  Future<void> sendVerification() async {}
+
+  @override
+  Future<void> sendPasswordReset(String email) async {}
+
+  @override
+  Future<void> signOut() async {}
+
+  Future<void> close() async {}
 }

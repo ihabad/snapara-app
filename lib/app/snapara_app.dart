@@ -38,6 +38,7 @@ class MyApp extends StatefulWidget {
   const MyApp({
     required this.authentication,
     this.accountBoundary = const PendingRemoteAccountBoundaryRepository(),
+    this.remoteLifecycle,
     this.billing = const PendingBillingRepository(),
     this.preferences,
     this.workspace,
@@ -53,6 +54,7 @@ class MyApp extends StatefulWidget {
 
   final AuthenticationRepository authentication;
   final AccountBoundaryRepository accountBoundary;
+  final RemoteAccountLifecycleGateway? remoteLifecycle;
   final BillingRepository billing;
   final PreferencesRepository? preferences;
   final WorkspaceRepository? workspace;
@@ -73,7 +75,10 @@ class _MyAppState extends State<MyApp> {
   late final _accountBoundary = AccountBoundaryController(
     widget.accountBoundary,
   );
-  late final _billing = BillingController(widget.billing);
+  late final _billing = BillingController(
+    widget.billing,
+    onAccountVerifiedRefresh: _accountBoundary.retry,
+  );
   late final _preferences = PreferencesController(
     widget.preferences ?? AndroidPreferencesRepository(),
   );
@@ -114,7 +119,10 @@ class _MyAppState extends State<MyApp> {
   late final VaultStudioAndBackupRepository? _defaultStudioAndBackup =
       _catalogGateway == null
       ? null
-      : VaultStudioAndBackupRepository(_catalogGateway);
+      : VaultStudioAndBackupRepository(
+          _catalogGateway,
+          deleteRemoteAccount: widget.remoteLifecycle?.deleteRemoteAccount,
+        );
   late final StudioRepository? _studioRepository =
       widget.studioRepository ?? _defaultStudioAndBackup;
   late final BackupAndDeletionRepository? _backupRepository =
@@ -284,7 +292,13 @@ class _MyAppState extends State<MyApp> {
     if (widget.emulatorPreview || _journeys == null) return;
     if (_workspace.stage != WorkspaceStage.ready) return;
     final activeId = _journeys.activeJourney?.id;
-    if (activeId == _syncedJourneyId && _today?.summary != null) return;
+    final missingLifestyleOrProgress =
+        (_lifestyle?.error != null || _progress?.error != null);
+    if (activeId == _syncedJourneyId &&
+        _today?.summary != null &&
+        !missingLifestyleOrProgress) {
+      return;
+    }
     _syncDomainControllers();
   }
 
@@ -297,6 +311,9 @@ class _MyAppState extends State<MyApp> {
     unawaited(_progress?.load(journeyId: activeId));
     unawaited(_capture?.loadForJourney(activeId));
     unawaited(_capture?.loadTrash(journeyId: activeId));
+    if (_backup != null && _backup.diagnosticsError != null) {
+      unawaited(_backup.loadDiagnostics());
+    }
     _reports?.seedDefaultPrivacy(
       ExportPrivacyOptions(
         facePrivacyMode: _preferences.facePrivacyMode,
@@ -316,7 +333,10 @@ class _MyAppState extends State<MyApp> {
 
   void _handleVaultResetOrRestore() {
     _clearDomainControllers();
-    if (_workspace.stage == WorkspaceStage.ready) {
+    final vaultReady =
+        _workspace.stage == WorkspaceStage.ready &&
+        (_vaultSession?.isVaultOpen ?? true);
+    if (vaultReady) {
       unawaited(_journeys?.load());
       unawaited(_backup?.loadDiagnostics());
     } else {
@@ -343,6 +363,11 @@ class _MyAppState extends State<MyApp> {
     if (!session.isVaultOpen && _workspace.stage == WorkspaceStage.ready) {
       _clearDomainControllers();
       _workspace.lockFromLifecycle();
+      if (session.isForeground &&
+          !_preferences.lockVaultOnAppOpen &&
+          !session.userCanceledLastPrompt) {
+        _syncWorkspaceState();
+      }
       return;
     }
     if (session.isForeground &&

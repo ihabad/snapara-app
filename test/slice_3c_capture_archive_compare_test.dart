@@ -9,10 +9,13 @@ import 'package:snapara_app/features/authentication/domain/account_boundary.dart
 import 'package:snapara_app/features/capture/data/vault_capture_repository.dart';
 import 'package:snapara_app/features/capture/domain/alignment.dart';
 import 'package:snapara_app/features/capture/domain/capture_media.dart';
+import 'package:snapara_app/features/capture/presentation/production_camera_page.dart';
 import 'package:snapara_app/features/capture/presentation/production_capture_controller.dart';
 import 'package:snapara_app/features/private_storage/data/android_private_vault.dart';
 import 'package:snapara_app/features/private_storage/domain/offline_access.dart';
 import 'package:snapara_app/features/private_storage/domain/private_storage.dart';
+import 'package:snapara_app/features/private_storage/presentation/private_vault_session_controller.dart';
+import 'package:snapara_app/l10n/generated/app_localizations.dart';
 import 'package:snapara_app/features/settings/data/preferences_repository.dart';
 import 'package:snapara_app/features/settings/domain/app_preferences.dart';
 
@@ -396,6 +399,181 @@ void main() {
         expect(find.text('Slider'), findsNothing);
 
         await auth.close();
+      },
+    );
+
+    test(
+      'AndroidPrivateVaultGateway + VaultCaptureRepository saveStagedCapture round-trip over MethodChannel',
+      () async {
+        const vaultChannel = MethodChannel('app.snapara/private_vault');
+        final calls = <String>[];
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(vaultChannel, (call) async {
+              calls.add(call.method);
+              final args = (call.arguments as Map?) ?? const {};
+              switch (call.method) {
+                case 'open':
+                  expect(args['account'], 'uid-channel-1');
+                  return 'lease-channel-1';
+                case 'saveStagedCapture':
+                  expect(args['lease'], 'lease-channel-1');
+                  expect(args['path'], '/no_backup/snapara-vault/staging/abc123');
+                  expect(args['journey'], 'j1');
+                  expect(args['pose'], 'front');
+                  return {
+                    'id': '0123456789abcdef0123456789abcdef',
+                    'sha256': 'hash-channel-1',
+                    'byteCount': 2048,
+                    'takenAt': args['takenAt'],
+                    'pose': 'front',
+                    'orientation': 6,
+                    'journey': 'j1',
+                    'thumbnail': 'fedcba9876543210fedcba9876543210',
+                  };
+                default:
+                  return null;
+              }
+            });
+        addTearDown(() {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(vaultChannel, null);
+        });
+
+        final gateway = AndroidPrivateVaultGateway(channel: vaultChannel);
+        await gateway.open((
+          environment: StorageEnvironment.production,
+          account: 'uid-channel-1',
+        ));
+        final repo = VaultCaptureRepository(gateway);
+        final saved = await repo.saveCaptured(
+          photo: NativePhoto(
+            ticket: 't-channel',
+            path: '/no_backup/snapara-vault/staging/abc123',
+            sha256: 'hash-channel-1',
+            preview: _samplePng,
+            width: 1080,
+            height: 1440,
+            orientation: 6,
+          ),
+          journeyId: 'j1',
+          pose: CapturePose.front,
+          takenAt: DateTime.utc(2026, 7, 15, 10),
+        );
+        expect(saved.id, '0123456789abcdef0123456789abcdef');
+        expect(saved.sha256, 'hash-channel-1');
+        expect(saved.orientation, 6);
+        expect(calls, ['open', 'saveStagedCapture']);
+      },
+    );
+
+    testWidgets(
+      'PrivateVaultSessionController invalidates stale lease after inactive->resumed if native session closed',
+      (tester) async {
+        const vaultChannel = MethodChannel('app.snapara/private_vault');
+        var nativeSessionOpen = true;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(vaultChannel, (call) async {
+              switch (call.method) {
+                case 'readDevicePrivacyFacts':
+                  return {
+                    'credentialConfigured': true,
+                    'deviceLocked': false,
+                    'biometricOrCredentialAvailable': true,
+                    'bootSession': 1,
+                    'elapsedMs': 5000,
+                    'wallMs': DateTime.utc(2026, 7, 15).millisecondsSinceEpoch,
+                  };
+                case 'open':
+                  return 'lease-active-1';
+                case 'loadWorkspaceOverview':
+                  return {
+                    'journeyCount': 1,
+                    'photoCount': 0,
+                    'timelineCount': 0,
+                  };
+                case 'isSessionOpen':
+                  return nativeSessionOpen;
+                default:
+                  return null;
+              }
+            });
+        addTearDown(() {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(vaultChannel, null);
+        });
+
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        final gateway = AndroidPrivateVaultGateway(channel: vaultChannel);
+        final session = PrivateVaultSessionController(
+          gateway,
+          observeAppLifecycle: true,
+        );
+        addTearDown(session.dispose);
+
+        await session.openAndLoadOverview(
+          uid: 'uid-reconcile-1',
+          isOnlineVerified: true,
+          interactiveUnlock: false,
+          promptTitle: 'Unlock',
+          promptSubtitle: 'Verify',
+          requireBiometricUnlock: false,
+        );
+        expect(session.isVaultOpen, isTrue);
+
+        // Simulate transient Android pause that closed native VaultHost without Flutter paused state.
+        nativeSessionOpen = false;
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await tester.pumpAndSettle();
+
+        expect(session.isVaultOpen, isFalse);
+      },
+    );
+
+    testWidgets(
+      'ProductionCameraPage guards Save photo against duplicate taps while save is in flight',
+      (tester) async {
+        final saveGate = Completer<void>();
+        final repo = _GatedSaveCaptureRepository(saveGate.future);
+        final capture = ProductionCaptureController(repo);
+        addTearDown(capture.dispose);
+        final driver = _FakeCaptureDriver();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: ProductionCameraPage(
+              driver: driver,
+              capture: capture,
+              journeyId: 'j1',
+              onPhotoSaved: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Open viewfinder'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byTooltip('Capture'));
+        await tester.tap(find.byTooltip('Capture'));
+        await tester.pumpAndSettle();
+        expect(find.text('Review photo'), findsOneWidget);
+
+        await tester.ensureVisible(find.text('Save photo'));
+        await tester.tap(find.text('Save photo'));
+        await tester.pump();
+        await tester.tap(find.text('Save photo'));
+        await tester.pump();
+        expect(repo.saveAttempts, 1);
+
+        saveGate.complete();
+        await tester.pumpAndSettle();
+        expect(find.text('Photo saved'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        expect(find.text("Photo didn't save"), findsNothing);
+        expect(find.text("Photo didn\u2019t save"), findsNothing);
+        expect(repo.capturesForTest.length, 1);
       },
     );
   });
@@ -855,4 +1033,30 @@ final class _InMemoryPreferencesRepository implements PreferencesRepository {
   @override
   Future<void> saveWeightUnit(WeightUnit unit) async =>
       _prefs = _prefs.copyWith(weightUnit: unit);
+}
+
+final class _GatedSaveCaptureRepository extends _InMemoryCaptureRepository {
+  _GatedSaveCaptureRepository(this._gate);
+
+  final Future<void> _gate;
+  int saveAttempts = 0;
+
+  @override
+  Future<CapturedPhoto> saveCaptured({
+    required NativePhoto photo,
+    required String journeyId,
+    required CapturePose pose,
+    required DateTime takenAt,
+    PhotoAlignment? alignment,
+  }) async {
+    saveAttempts++;
+    await _gate;
+    return super.saveCaptured(
+      photo: photo,
+      journeyId: journeyId,
+      pose: pose,
+      takenAt: takenAt,
+      alignment: alignment,
+    );
+  }
 }

@@ -15,30 +15,33 @@ final class VaultBackupController extends ChangeNotifier {
   bool _loading = false;
   bool _busy = false;
   StorageFailure? _error;
+  StorageFailure? _diagnosticsError;
   StorageDiagnostics? _diagnostics;
 
   bool get loading => _loading;
   bool get busy => _busy;
   StorageFailure? get error => _error;
+  StorageFailure? get diagnosticsError => _diagnosticsError;
   StorageDiagnostics? get diagnostics => _diagnostics;
 
   Future<void> loadDiagnostics() async {
     if (_disposed) return;
     final generation = ++_diagGeneration;
     _loading = true;
-    _error = null;
+    _diagnosticsError = null;
     notifyListeners();
 
     try {
       final result = await _repository.loadStorageDiagnostics();
       if (_disposed || generation != _diagGeneration) return;
       _diagnostics = result;
+      _diagnosticsError = null;
     } on StorageException catch (e) {
       if (_disposed || generation != _diagGeneration) return;
-      _error = e.failure;
+      _diagnosticsError = e.failure;
     } catch (_) {
       if (_disposed || generation != _diagGeneration) return;
-      _error = StorageFailure.unavailable;
+      _diagnosticsError = StorageFailure.unavailable;
     } finally {
       if (!_disposed && generation == _diagGeneration) {
         _loading = false;
@@ -52,6 +55,7 @@ final class VaultBackupController extends ChangeNotifier {
       final result = await _repository.loadStorageDiagnostics();
       if (_disposed || diagGen != _diagGeneration) return;
       _diagnostics = result;
+      _diagnosticsError = null;
     } catch (_) {
       // Keep primary backup/export outcome clean if post-op diagnostics fail.
     }
@@ -228,6 +232,7 @@ final class VaultBackupController extends ChangeNotifier {
       await _repository.eraseLocalVault();
       if (_disposed || generation != _opGeneration) return false;
       _diagnostics = null;
+      _diagnosticsError = null;
       return true;
     } on StorageException catch (e) {
       if (!_disposed && generation == _opGeneration) _error = e.failure;
@@ -258,7 +263,10 @@ final class VaultBackupController extends ChangeNotifier {
         onlineVerified: onlineVerified,
       );
       if (_disposed || generation != _opGeneration) return null;
-      if (outcome.localVaultErased) _diagnostics = null;
+      if (outcome.localVaultErased) {
+        _diagnostics = null;
+        _diagnosticsError = null;
+      }
       return outcome;
     } on StorageException catch (e) {
       if (!_disposed && generation == _opGeneration) _error = e.failure;
@@ -305,6 +313,7 @@ final class VaultBackupController extends ChangeNotifier {
     _loading = false;
     _busy = false;
     _error = null;
+    _diagnosticsError = null;
     _diagnostics = null;
     notifyListeners();
   }
@@ -314,6 +323,7 @@ final class VaultBackupController extends ChangeNotifier {
     _disposed = true;
     _diagGeneration++;
     _opGeneration++;
+    _diagnosticsError = null;
     _diagnostics = null;
     super.dispose();
   }

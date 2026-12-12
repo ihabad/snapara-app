@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 
+import '../../authentication/domain/account_boundary.dart';
 import '../../capture/data/vault_capture_repository.dart';
 import '../../capture/domain/capture_media.dart';
 import '../../journeys/domain/journey.dart';
@@ -123,6 +124,9 @@ abstract interface class SensitiveClipboardWriter {
   Future<void> copySensitiveText(String text, {String label = 'Recovery Key'});
 }
 
+typedef RemoteAccountDeletionRunner =
+    Future<RemoteAccountDeletionOutcome> Function();
+
 final class VaultStudioAndBackupRepository
     implements
         StudioRepository,
@@ -131,10 +135,12 @@ final class VaultStudioAndBackupRepository
   VaultStudioAndBackupRepository(
     this._catalog, {
     MethodChannel? mediaChannel,
+    this._deleteRemoteAccount,
   }) : _media = mediaChannel ?? const MethodChannel('app.snapara/vault_media');
 
   final PrivateCatalogGateway _catalog;
   final MethodChannel _media;
+  final RemoteAccountDeletionRunner? _deleteRemoteAccount;
 
   @override
   Future<StudioRangeSummary> queryRangeSummary({
@@ -544,13 +550,44 @@ final class VaultStudioAndBackupRepository
         backendRecordsErased: false,
       );
     }
-    await eraseLocalVault();
-    // Remote Cloud Function / Firestore deletion endpoint requires deployed staging IAM & D-05.5 endpoint.
-    return const LocalAccountDeletionOutcome(
-      status: AccountDeletionStatus.deletedLocalOnlyBackendPending,
-      localVaultErased: true,
-      backendRecordsErased: false,
-    );
+    final remoteDelete = _deleteRemoteAccount;
+    if (remoteDelete == null) {
+      await eraseLocalVault();
+      return const LocalAccountDeletionOutcome(
+        status: AccountDeletionStatus.deletedLocalOnlyBackendPending,
+        localVaultErased: true,
+        backendRecordsErased: false,
+      );
+    }
+
+    final remoteOutcome = await remoteDelete();
+    switch (remoteOutcome) {
+      case RemoteAccountDeletionOutcome.reauthRequired:
+        return const LocalAccountDeletionOutcome(
+          status: AccountDeletionStatus.requiresOnlineReauth,
+          localVaultErased: false,
+          backendRecordsErased: false,
+        );
+      case RemoteAccountDeletionOutcome.failed:
+        return const LocalAccountDeletionOutcome(
+          status: AccountDeletionStatus.failedPreservedLocal,
+          localVaultErased: false,
+          backendRecordsErased: false,
+        );
+      case RemoteAccountDeletionOutcome.deleted:
+        var localErased = false;
+        try {
+          await eraseLocalVault();
+          localErased = true;
+        } catch (_) {
+          localErased = false;
+        }
+        return LocalAccountDeletionOutcome(
+          status: AccountDeletionStatus.deletedAll,
+          localVaultErased: localErased,
+          backendRecordsErased: true,
+        );
+    }
   }
 
   @override

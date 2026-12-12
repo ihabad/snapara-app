@@ -65,6 +65,7 @@ final class AndroidPrivateVaultGateway
     : _channel = channel ?? const MethodChannel('app.snapara/private_vault');
 
   final MethodChannel _channel;
+  void Function(StorageFailure failure)? onSessionInvalidated;
   String? _lease;
   Future<void> _serial = Future.value();
 
@@ -200,6 +201,24 @@ final class AndroidPrivateVaultGateway
     }
   });
 
+  Future<bool> verifyActiveSession() => _run(() async {
+    final lease = _lease;
+    if (lease == null) return false;
+    try {
+      final open = await _channel.invokeMethod<bool>('isSessionOpen', {
+        'lease': lease,
+      });
+      if (open == true) return true;
+      _lease = null;
+      return false;
+    } on MissingPluginException {
+      return true;
+    } on PlatformException {
+      _lease = null;
+      return false;
+    }
+  });
+
   @override
   Future<void> close() => _run(() async {
     _lease = null;
@@ -301,6 +320,7 @@ final class AndroidPrivateVaultGateway
         _lease = result['lease'] as String;
       } else if (method == 'eraseLocalVault') {
         _lease = null;
+        onSessionInvalidated?.call(StorageFailure.locked);
       }
       return result;
     } on MissingPluginException {
@@ -311,6 +331,7 @@ final class AndroidPrivateVaultGateway
           failure == StorageFailure.integrity ||
           failure == StorageFailure.recovery) {
         _lease = null;
+        onSessionInvalidated?.call(failure);
       }
       throw StorageException(failure);
     }

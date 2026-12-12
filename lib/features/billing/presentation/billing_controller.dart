@@ -15,12 +15,35 @@ final class BillingController extends ChangeNotifier {
   BillingPeriod _selectedPeriod = BillingPeriod.annual;
   bool _busy = false;
   BillingOperationResult? _lastResult;
+  BillingDisplayPrices _storePrices = const BillingDisplayPrices();
+  bool _pricesLoaded = false;
   int _generation = 0;
   bool _disposed = false;
 
   BillingPeriod get selectedPeriod => _selectedPeriod;
   bool get busy => _busy;
   BillingOperationResult? get lastResult => _lastResult;
+  BillingDisplayPrices get storePrices => _storePrices;
+
+  Future<void> loadStorePrices() async {
+    if (_disposed || _pricesLoaded) return;
+    if (_repository case final BillingCatalogLookup lookup) {
+      try {
+        final fetched = await lookup.fetchStorePrices();
+        if (_disposed) return;
+        _pricesLoaded = true;
+        if (fetched.monthlyPrice != _storePrices.monthlyPrice ||
+            fetched.annualPrice != _storePrices.annualPrice) {
+          _storePrices = fetched;
+          notifyListeners();
+        }
+      } catch (_) {
+        _pricesLoaded = true;
+      }
+      return;
+    }
+    _pricesLoaded = true;
+  }
 
   void selectPeriod(BillingPeriod period) {
     if (_disposed || _selectedPeriod == period) return;

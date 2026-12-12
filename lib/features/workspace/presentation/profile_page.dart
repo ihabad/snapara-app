@@ -17,7 +17,7 @@ import '../../progress/domain/progress_records.dart';
 import '../../progress/domain/unit_converter.dart';
 import '../../progress/presentation/progress_controller.dart';
 import '../../progress/presentation/progress_editors.dart';
-import '../../reports/domain/studio_models.dart';
+import '../../reports/presentation/account_deletion_helper.dart';
 import '../../reports/presentation/vault_backup_controller.dart';
 import '../../settings/domain/app_preferences.dart';
 import '../../settings/presentation/preferences_controller.dart';
@@ -179,37 +179,12 @@ class ProfilePage extends StatelessWidget {
   Future<void> _deleteAccount(BuildContext context) async {
     final vault = backup;
     if (vault == null) return;
-    final s = AppLocalizations.of(context);
-    final ok = await confirmSnaparaAction(
+    await runAccountDeletionFlow(
       context,
-      title: '${s.deleteAccountAction}\n\n${s.deleteAccountDescription}',
-      confirm: s.deleteAction,
-      cancel: s.cancelAction,
+      auth: auth,
+      backup: vault,
+      onVaultDataChanged: onVaultDataChanged,
     );
-    if (!ok || !context.mounted) return;
-    final outcome = await vault.requestAccountDeletion(
-      onlineVerified: auth.stage == AuthenticationStage.verified,
-    );
-    if (outcome == null || !context.mounted) return;
-    final message = outcome.status == AccountDeletionStatus.requiresOnlineReauth
-        ? s.deleteAccountReauthRequired
-        : s.deleteAccountLocalDoneBackendPending;
-    await showAdaptiveDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog.adaptive(
-        title: Text(s.deleteAccountAction),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(s.showcaseDone),
-          ),
-        ],
-      ),
-    );
-    if (outcome.localVaultErased && context.mounted) {
-      onVaultDataChanged?.call();
-    }
   }
 
   @override

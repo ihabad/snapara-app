@@ -11,6 +11,7 @@ import '../../../core/widgets/snapara_media.dart';
 import '../../../core/widgets/snapara_scaffold.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../authentication/presentation/auth_pages.dart';
+import '../../private_storage/domain/private_storage.dart';
 import '../../workspace/presentation/localized_domain_labels.dart';
 import '../domain/alignment.dart';
 import '../domain/capture_media.dart';
@@ -434,6 +435,7 @@ class _ProductionCameraPageState extends State<ProductionCameraPage>
   CapturePose? _reviewPose;
   DateTime? _reviewDate;
   bool _useAlignment = false;
+  bool _savingReview = false;
 
   @override
   void initState() {
@@ -501,6 +503,7 @@ class _ProductionCameraPageState extends State<ProductionCameraPage>
   }
 
   Future<void> _saveReview() async {
+    if (_savingReview) return;
     final req = _session.pending;
     if (req == null || req.photo is! NativePhoto) return;
     final native = req.photo as NativePhoto;
@@ -519,33 +522,51 @@ class _ProductionCameraPageState extends State<ProductionCameraPage>
           )
         : null;
 
-    setState(() {});
+    setState(() => _savingReview = true);
+    final CapturedPhoto saved;
     try {
-      final saved = await widget.capture.repository.saveCaptured(
+      saved = await widget.capture.repository.saveCaptured(
         photo: native,
         journeyId: widget.journeyId,
         pose: pose,
         takenAt: takenAt,
         alignment: alignment,
       );
+    } catch (error) {
+      debugPrint(
+        'SnaparaCapture: save failed (${error is StorageException ? error.failure.name : error.runtimeType})',
+      );
       if (!mounted) return;
-      _session.retake();
-      widget.onPhotoSaved();
-      if (saved.duplicate) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppLocalizations.of(context).labDuplicate)),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppLocalizations.of(context).labSaved)),
-        );
-        if (context.canPop()) context.pop();
-      }
-    } catch (_) {
-      if (!mounted) return;
+      setState(() => _savingReview = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLocalizations.of(context).labSaveFailed)),
       );
+      return;
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _savingReview = false;
+      _reviewPose = null;
+      _reviewDate = null;
+      _useAlignment = false;
+    });
+    _session.retake();
+    widget.onPhotoSaved();
+    if (saved.duplicate) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context).labDuplicate)),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context).labSaved)),
+      );
+      final router = GoRouter.maybeOf(context);
+      if (router != null) {
+        if (router.canPop()) router.pop();
+      } else {
+        unawaited(Navigator.maybeOf(context)?.maybePop());
+      }
     }
   }
 
@@ -895,80 +916,97 @@ class _ProductionCameraPageState extends State<ProductionCameraPage>
     final native = pending.photo;
     final pose = _reviewPose ?? pending.pose;
     final date = _reviewDate ?? pending.takenAt;
-    return SnaparaScaffold(
-      content: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SnaparaTopBar(
-            leading: BackButton(
-              onPressed: () {
-                _reviewPose = null;
-                _reviewDate = null;
-                _session.retake();
-              },
-            ),
-          ),
-          SnaparaHeading(s.labReview, page: true),
-          const SizedBox(height: SnaparaSpace.md),
-          if (native is NativePhoto)
-            SnaparaPhotoViewer(
-              image: Image.memory(
-                native.preview,
-                fit: BoxFit.contain,
-                cacheWidth: (MediaQuery.sizeOf(context).width *
-                        MediaQuery.devicePixelRatioOf(context))
-                    .round()
-                    .clamp(480, 1280),
+    return PopScope<void>(
+      canPop: !_savingReview,
+      child: SnaparaScaffold(
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SnaparaTopBar(
+              leading: BackButton(
+                onPressed: _savingReview
+                    ? null
+                    : () {
+                        _reviewPose = null;
+                        _reviewDate = null;
+                        _useAlignment = false;
+                        _session.retake();
+                      },
               ),
-              caption: DomainLabels.capturePose(s, pose),
             ),
-          const SizedBox(height: SnaparaSpace.md),
-          Wrap(
-            spacing: SnaparaSpace.xs,
-            runSpacing: SnaparaSpace.xs,
-            children: [
-              for (final candidate in CapturePose.values)
-                SnaparaAction(
-                  label: DomainLabels.capturePose(s, candidate),
-                  kind: pose == candidate
-                      ? SnaparaActionStyle.primary
-                      : SnaparaActionStyle.secondary,
-                  onPressed: () => setState(() => _reviewPose = candidate),
+            SnaparaHeading(s.labReview, page: true),
+            const SizedBox(height: SnaparaSpace.md),
+            if (native is NativePhoto)
+              SnaparaPhotoViewer(
+                image: Image.memory(
+                  native.preview,
+                  fit: BoxFit.contain,
+                  cacheWidth: (MediaQuery.sizeOf(context).width *
+                          MediaQuery.devicePixelRatioOf(context))
+                      .round()
+                      .clamp(480, 1280),
                 ),
-            ],
-          ),
-          const SizedBox(height: SnaparaSpace.md),
-          SnaparaAction(
-            label:
-                '${s.confirmDateLabel}: ${date.toLocal().toIso8601String().split('T').first}',
-            icon: Icons.calendar_today_rounded,
-            kind: SnaparaActionStyle.secondary,
-            onPressed: () => _pickReviewDate(date),
-          ),
-          const SizedBox(height: SnaparaSpace.sm),
-          SnaparaSwitchRow(
-            label: _useAlignment ? s.alignmentAppliedLabel : s.alignmentManualLabel,
-            value: _useAlignment,
-            onChanged: (v) => setState(() => _useAlignment = v),
-          ),
-          const SizedBox(height: SnaparaSpace.lg),
-          Wrap(
-            spacing: SnaparaSpace.sm,
-            runSpacing: SnaparaSpace.sm,
-            children: [
-              SnaparaAction(label: s.labSave, onPressed: _saveReview),
-              SnaparaAction(
-                label: s.labRetake,
-                kind: SnaparaActionStyle.secondary,
-                onPressed: () {
-                  _reviewPose = null;
-                  _reviewDate = null;
-                  _session.retake();
-                },
+                caption: DomainLabels.capturePose(s, pose),
               ),
-            ],
-          ),
-        ],
+            const SizedBox(height: SnaparaSpace.md),
+            Wrap(
+              spacing: SnaparaSpace.xs,
+              runSpacing: SnaparaSpace.xs,
+              children: [
+                for (final candidate in CapturePose.values)
+                  SnaparaAction(
+                    label: DomainLabels.capturePose(s, candidate),
+                    kind: pose == candidate
+                        ? SnaparaActionStyle.primary
+                        : SnaparaActionStyle.secondary,
+                    onPressed: _savingReview
+                        ? null
+                        : () => setState(() => _reviewPose = candidate),
+                  ),
+              ],
+            ),
+            const SizedBox(height: SnaparaSpace.md),
+            SnaparaAction(
+              label:
+                  '${s.confirmDateLabel}: ${date.toLocal().toIso8601String().split('T').first}',
+              icon: Icons.calendar_today_rounded,
+              kind: SnaparaActionStyle.secondary,
+              onPressed: _savingReview ? null : () => _pickReviewDate(date),
+            ),
+            const SizedBox(height: SnaparaSpace.sm),
+            SnaparaSwitchRow(
+              label:
+                  _useAlignment ? s.alignmentAppliedLabel : s.alignmentManualLabel,
+              value: _useAlignment,
+              onChanged: _savingReview
+                  ? (_) {}
+                  : (v) => setState(() => _useAlignment = v),
+            ),
+            const SizedBox(height: SnaparaSpace.lg),
+            Wrap(
+              spacing: SnaparaSpace.sm,
+              runSpacing: SnaparaSpace.sm,
+              children: [
+                SnaparaAction(
+                  label: s.labSave,
+                  onPressed: _savingReview ? null : _saveReview,
+                ),
+                SnaparaAction(
+                  label: s.labRetake,
+                  kind: SnaparaActionStyle.secondary,
+                  onPressed: _savingReview
+                      ? null
+                      : () {
+                          _reviewPose = null;
+                          _reviewDate = null;
+                          _useAlignment = false;
+                          _session.retake();
+                        },
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -11,6 +11,10 @@ assert.equal(process.env.FIREBASE_AUTH_EMULATOR_HOST, authHost);
 assert.equal(process.env.FIRESTORE_EMULATOR_HOST, firestoreHost);
 
 const authOrigin = `http://${authHost}`;
+const functionsOrigin = process.env.FUNCTIONS_EMULATOR_HOST
+  ? `http://${process.env.FUNCTIONS_EMULATOR_HOST}`
+  : 'http://127.0.0.1:15001';
+const functionsBase = `${functionsOrigin}/${project}/us-central1`;
 const documentsPath = `projects/${project}/databases/(default)/documents`;
 const documents = `http://${firestoreHost}/v1/${documentsPath}`;
 
@@ -255,5 +259,90 @@ test('isolated Auth and Firestore account boundary', async (t) => {
     assert.equal(claims(renewed.idToken).sub, owner.uid);
     assert.equal(claims(renewed.idToken).email_verified, true);
     await firestore(ownerPath, { token: renewed.idToken }, 200);
+  });
+
+  await t.test('server-only billing and deletion collections deny every client read and write', async () => {
+    await seed(`/purchaseBindings/tok-hash-1`, { uid: text(owner.uid), productId: text('snapara_pro_annual') });
+    await seed(`/billingState/${owner.uid}`, { plan: text('pro'), status: text('SUBSCRIPTION_STATE_ACTIVE') });
+    await seed(`/deletionRequests/${owner.uid}`, { status: text('deletionPending') });
+    await seed(`/rtdnEvents/evt-1`, { notificationType: text('RENEWED') });
+
+    for (const path of [
+      '/purchaseBindings/tok-hash-1',
+      `/billingState/${owner.uid}`,
+      `/deletionRequests/${owner.uid}`,
+      '/rtdnEvents/evt-1',
+    ]) {
+      await expectDenied(path, { token });
+      await expectDenied(path, { method: 'PATCH', token, body: { fields: { hacked: text('1') } } });
+      await expectDenied(path, { method: 'DELETE', token });
+    }
+    for (const collectionPath of ['/purchaseBindings', '/billingState', '/deletionRequests', '/rtdnEvents']) {
+      await expectDenied(collectionPath, { token });
+    }
+  });
+
+  await t.test('Cloud Functions emulator provisions verified accounts, fails closed on unconfigured Play billing, and deletes verified accounts', async () => {
+    async function callFn(name, idToken, data = {}) {
+      const response = await fetch(`${functionsBase}/${name}`, {
+        method: 'POST',
+        headers: {
+          ...(idToken && { authorization: `Bearer ${idToken}` }),
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ data }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      return { status: response.status, payload: await response.json() };
+    }
+
+    const fnUser = await verify(await newUser());
+    // Unauthenticated and unverified callers must be rejected.
+    const unauthFn = await callFn('ensureAccountProvisioned', null, {});
+    assert.ok(unauthFn.status >= 400);
+
+    const unverifiedFnUser = await newUser();
+    const unverifiedCall = await callFn('ensureAccountProvisioned', unverifiedFnUser.token, {});
+    assert.ok(unverifiedCall.status >= 400);
+
+    // Verified caller provisions allowlisted /users/{uid} and free /entitlements/{uid}.
+    const provisioned = await callFn('ensureAccountProvisioned', fnUser.token, {
+      displayName: 'Stage Four Tester',
+      username: 'stage4tester',
+    });
+    assert.equal(provisioned.status, 200, JSON.stringify(provisioned.payload));
+    assert.equal(provisioned.payload.result.status, 'active');
+    assert.equal(provisioned.payload.result.plan, 'free');
+    assert.ok(provisioned.payload.result.obfuscatedAccountId);
+
+    const userDoc = await firestore(`/users/${fnUser.uid}`, { token: fnUser.token }, 200);
+    assert.equal(userDoc.fields.status.stringValue, 'active');
+    const entDoc = await firestore(`/entitlements/${fnUser.uid}`, { token: fnUser.token }, 200);
+    assert.equal(entDoc.fields.plan.stringValue, 'free');
+
+    // Play billing callable & RTDN webhook fail closed without live Play Developer API credentials.
+    const verifyBillingRes = await callFn('verifyPlaySubscription', fnUser.token, {
+      productId: 'snapara_pro_annual',
+      purchaseToken: 'fake-token-123456789',
+      packageName: 'app.snapara',
+    });
+    assert.ok(verifyBillingRes.status >= 400);
+
+    const rtdnRes = await fetch(`${functionsBase}/playRtdnWebhook`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ message: { messageId: 'm1', data: '' } }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    assert.equal(rtdnRes.status, 401);
+
+    // Verified fresh sign-in deletes Firestore boundary docs + Firebase Auth account cleanly.
+    const deleted = await callFn('deleteUserAccount', fnUser.token, {});
+    assert.equal(deleted.status, 200, JSON.stringify(deleted.payload));
+    assert.equal(deleted.payload.result.deleted, true);
+
+    await expectDenied(`/users/${fnUser.uid}`, { token: fnUser.token });
+    await expectDenied(`/entitlements/${fnUser.uid}`, { token: fnUser.token });
+    await auth('signInWithPassword', { email: fnUser.email, password: fnUser.password }, 400);
   });
 });

@@ -692,5 +692,10 @@
   "backupCopyRecoveryKeyAction": "คัดลอกคีย์",
   "backupRestoreWrongAccountError": "ไฟล์สำรองนี้เป็นของบัญชีอื่น",
   "backupRestoreWrongPasswordError": "รหัสผ่านหรือคีย์กู้คืนไม่ถูกต้อง",
-  "backupRestoreCorruptError": "ไฟล์สำรองเสียหายหรือไม่ถูกต้อง"
+  "backupRestoreCorruptError": "ไฟล์สำรองเสียหายหรือไม่ถูกต้อง",
+  "deleteAccountReauthPromptTitle": "ยืนยันรหัสผ่านของคุณ",
+  "deleteAccountReauthPromptBody": "เพื่อความปลอดภัย โปรดกรอกรหัสผ่านเพื่อยืนยันการลบบัญชี Snapara และข้อมูลตู้นิรภัยที่เข้ารหัสทั้งหมดบนเครื่อง",
+  "deleteAccountAllDone": "ลบบัญชี Snapara และตู้นิรภัยที่เข้ารหัสบนอุปกรณ์เรียบร้อยแล้ว หากมีการสมัครสมาชิกที่ใช้งานอยู่ ต้องยกเลิกใน Google Play หรือการตั้งค่า Apple",
+  "deleteAccountRemoteFailedLocalPreserved": "ไม่สามารถลบบัญชีบนเซิร์ฟเวอร์ให้เสร็จสิ้นได้ในขณะนี้ ตู้นิรภัยที่เข้ารหัสบนเครื่องของคุณยังคงถูกเก็บรักษาไว้อย่างปลอดภัย",
+  "aboutOpenWebPageAction": "เปิดหน้าเว็บ"
 }

@@ -160,6 +160,20 @@ final class AuthenticationController extends ChangeNotifier {
     success: AuthenticationNotice.passwordResetSent,
   );
 
+  bool get supportsPasswordReauth => _repository is ReauthenticationCapable;
+
+  Future<bool> reauthenticateWithPassword(String password) async {
+    if (_repository case final ReauthenticationCapable reauth) {
+      var succeeded = false;
+      await _perform(
+        () => reauth.reauthenticateWithPassword(password),
+        onSucceeded: () => succeeded = true,
+      );
+      return succeeded;
+    }
+    return false;
+  }
+
   Future<void> refresh() => _perform(_checkSession);
 
   Future<void> signOut() async {

@@ -21,7 +21,7 @@ import '../../progress/presentation/progress_editors.dart';
 import '../../settings/domain/app_preferences.dart';
 import '../../settings/presentation/preferences_controller.dart';
 import '../../workspace/presentation/snapara_tab_dock.dart';
-import '../domain/studio_models.dart';
+import 'account_deletion_helper.dart';
 import 'vault_backup_controller.dart';
 
 class StorageAndBackupPage extends StatefulWidget {
@@ -172,39 +172,12 @@ class _StorageAndBackupPageState extends State<StorageAndBackupPage> {
     }
   }
 
-  Future<void> _deleteAccount() async {
-    final s = AppLocalizations.of(context);
-    final ok = await confirmSnaparaAction(
-      context,
-      title: '${s.deleteAccountAction}\n\n${s.deleteAccountDescription}',
-      confirm: s.deleteAction,
-      cancel: s.cancelAction,
-    );
-    if (!ok || !mounted) return;
-    final outcome = await widget.backup.requestAccountDeletion(
-      onlineVerified: widget.auth.stage == AuthenticationStage.verified,
-    );
-    if (outcome == null || !mounted) return;
-    final message = outcome.status == AccountDeletionStatus.requiresOnlineReauth
-        ? s.deleteAccountReauthRequired
-        : s.deleteAccountLocalDoneBackendPending;
-    await showAdaptiveDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog.adaptive(
-        title: Text(s.deleteAccountAction),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(s.showcaseDone),
-          ),
-        ],
-      ),
-    );
-    if (outcome.localVaultErased && mounted) {
-      widget.onVaultDataChanged();
-    }
-  }
+  Future<void> _deleteAccount() => runAccountDeletionFlow(
+    context,
+    auth: widget.auth,
+    backup: widget.backup,
+    onVaultDataChanged: widget.onVaultDataChanged,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -216,7 +189,7 @@ class _StorageAndBackupPageState extends State<StorageAndBackupPage> {
       builder: (context, _) {
         final diag = widget.backup.diagnostics;
         final lastBackup = widget.preferences.lastBackupAt;
-        final hasError = widget.backup.error != null;
+        final hasDiagnosticsError = widget.backup.diagnosticsError != null;
 
         return SnaparaScaffold(
           content: Column(
@@ -286,7 +259,7 @@ class _StorageAndBackupPageState extends State<StorageAndBackupPage> {
                   kind: SnaparaStateKind.loading,
                   title: s.workspaceLoading,
                 )
-              else if (hasError && diag == null)
+              else if (hasDiagnosticsError && diag == null)
                 SnaparaState(
                   kind: SnaparaStateKind.error,
                   title: s.storageDiagnosticsError,
@@ -296,7 +269,7 @@ class _StorageAndBackupPageState extends State<StorageAndBackupPage> {
                   ),
                 )
               else if (diag != null) ...[
-                if (hasError) ...[
+                if (hasDiagnosticsError) ...[
                   SnaparaSurface(
                     child: Row(
                       children: [

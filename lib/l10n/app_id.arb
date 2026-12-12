@@ -692,5 +692,10 @@
   "backupCopyRecoveryKeyAction": "Salin kunci",
   "backupRestoreWrongAccountError": "Cadangan ini milik akun yang berbeda.",
   "backupRestoreWrongPasswordError": "Kata sandi atau kunci pemulihan salah.",
-  "backupRestoreCorruptError": "File cadangan rusak atau tidak valid."
+  "backupRestoreCorruptError": "File cadangan rusak atau tidak valid.",
+  "deleteAccountReauthPromptTitle": "Konfirmasi kata sandi Anda",
+  "deleteAccountReauthPromptBody": "Demi keamanan, masukkan kata sandi Anda untuk mengonfirmasi penghapusan akun Snapara dan seluruh data brankas terenkripsi lokal.",
+  "deleteAccountAllDone": "Akun Snapara dan brankas terenkripsi di perangkat Anda telah dihapus. Langganan toko yang aktif tetap harus dibatalkan melalui Google Play atau Pengaturan Apple.",
+  "deleteAccountRemoteFailedLocalPreserved": "Tidak dapat menyelesaikan penghapusan akun jarak jauh saat ini. Brankas terenkripsi lokal Anda tetap disimpan dengan aman.",
+  "aboutOpenWebPageAction": "Buka halaman web"
 }

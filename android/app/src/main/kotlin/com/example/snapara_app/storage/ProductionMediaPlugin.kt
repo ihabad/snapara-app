@@ -537,9 +537,6 @@ internal class ProductionMediaPlugin(
         if (closeCamera()) {
             runCatching { channel?.invokeMethod("cameraInterrupted", null) }
         }
-        if (!pickingPhotos && !askingPermission && !pickingDocument) {
-            cleanAllStagingFiles()
-        }
     }
 
     override fun onActivityResumed(target: Activity) {
@@ -557,7 +554,12 @@ internal class ProductionMediaPlugin(
 
     override fun onActivityCreated(target: Activity, savedInstanceState: Bundle?) = Unit
     override fun onActivityStarted(target: Activity) = Unit
-    override fun onActivityStopped(target: Activity) = Unit
+    override fun onActivityStopped(target: Activity) {
+        if (target !== activity) return
+        if (!pickingPhotos && !askingPermission && !pickingDocument) {
+            cleanAllStagingFiles()
+        }
+    }
     override fun onActivitySaveInstanceState(target: Activity, outState: Bundle) = Unit
     override fun onActivityDestroyed(target: Activity) = Unit
 

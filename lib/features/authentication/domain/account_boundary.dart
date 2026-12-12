@@ -49,8 +49,16 @@ final class AccountSummary {
   final bool remoteVerified;
 }
 
+enum RemoteAccountDeletionOutcome { deleted, reauthRequired, failed }
+
 abstract interface class AccountBoundaryRepository {
   Future<AccountSummary?> fetchAccount(String uid);
+}
+
+abstract interface class RemoteAccountLifecycleGateway {
+  Future<String?> fetchObfuscatedAccountId(String uid);
+
+  Future<RemoteAccountDeletionOutcome> deleteRemoteAccount();
 }
 
 /// Fail-closed placeholder used until Cloud Firestore account sync is enabled.

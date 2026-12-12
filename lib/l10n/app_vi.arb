@@ -692,5 +692,10 @@
   "backupCopyRecoveryKeyAction": "Sao chép khóa",
   "backupRestoreWrongAccountError": "Bản sao lưu này thuộc về một tài khoản khác.",
   "backupRestoreWrongPasswordError": "Mật khẩu hoặc khóa khôi phục không đúng.",
-  "backupRestoreCorruptError": "Tệp sao lưu bị hỏng hoặc không hợp lệ."
+  "backupRestoreCorruptError": "Tệp sao lưu bị hỏng hoặc không hợp lệ.",
+  "deleteAccountReauthPromptTitle": "Xác nhận mật khẩu của bạn",
+  "deleteAccountReauthPromptBody": "Để bảo mật, hãy nhập mật khẩu để xác nhận xóa tài khoản Snapara và toàn bộ dữ liệu két mã hóa cục bộ.",
+  "deleteAccountAllDone": "Tài khoản Snapara và két mã hóa trên thiết bị của bạn đã được xóa. Các gói đăng ký đang hoạt động vẫn cần được hủy trong Google Play hoặc Cài đặt Apple.",
+  "deleteAccountRemoteFailedLocalPreserved": "Không thể hoàn tất xóa tài khoản từ xa ngay lúc này. Két mã hóa cục bộ của bạn vẫn được giữ nguyên an toàn.",
+  "aboutOpenWebPageAction": "Mở trang web"
 }

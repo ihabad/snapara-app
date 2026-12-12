@@ -692,5 +692,10 @@
   "backupCopyRecoveryKeyAction": "Copiar chave",
   "backupRestoreWrongAccountError": "Este backup pertence a outra conta.",
   "backupRestoreWrongPasswordError": "Senha ou chave de recuperação incorreta.",
-  "backupRestoreCorruptError": "O arquivo de backup está corrompido ou inválido."
+  "backupRestoreCorruptError": "O arquivo de backup está corrompido ou inválido.",
+  "deleteAccountReauthPromptTitle": "Confirme sua senha",
+  "deleteAccountReauthPromptBody": "Para sua segurança, digite sua senha para confirmar a exclusão da sua conta Snapara e de todos os dados do cofre criptografado local.",
+  "deleteAccountAllDone": "Sua conta Snapara e o cofre criptografado no aparelho foram excluídos. Assinaturas ativas ainda precisam ser canceladas no Google Play ou nos Ajustes da Apple.",
+  "deleteAccountRemoteFailedLocalPreserved": "Não foi possível concluir a exclusão remota da conta agora. Seu cofre criptografado local foi preservado intacto.",
+  "aboutOpenWebPageAction": "Abrir página web"
 }

@@ -10,6 +10,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../capture/presentation/production_capture_controller.dart';
 import '../../capture/presentation/production_compare_page.dart';
 import '../../journeys/presentation/journey_controller.dart';
+import '../../private_storage/domain/private_storage.dart';
 import '../../settings/domain/app_preferences.dart';
 import '../../settings/presentation/preferences_controller.dart';
 import '../../timeline/presentation/today_controller.dart';
@@ -166,8 +167,10 @@ class _ProgressTabViewState extends State<ProgressTabView> {
                 message: s.workspaceErrorBody,
                 action: SnaparaAction(
                   label: s.labRetry,
-                  onPressed: () =>
-                      widget.progress.load(journeyId: activeJourney.id),
+                  onPressed: widget.progress.error == StorageFailure.locked
+                      ? widget.onSyncAll
+                      : () =>
+                          widget.progress.load(journeyId: activeJourney.id),
                 ),
               ),
             ],

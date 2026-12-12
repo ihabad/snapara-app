@@ -45,6 +45,22 @@ service cloud.firestore {
       allow list, create, update, delete: if false;
     }
 
+    match /purchaseBindings/{tokenHash} {
+      allow read, write: if false;
+    }
+
+    match /billingState/{uid} {
+      allow read, write: if false;
+    }
+
+    match /deletionRequests/{uid} {
+      allow read, write: if false;
+    }
+
+    match /rtdnEvents/{eventId} {
+      allow read, write: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

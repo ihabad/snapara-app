@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,7 +13,7 @@ import '../../authentication/presentation/auth_pages.dart';
 import '../domain/billing_plan.dart';
 import 'billing_controller.dart';
 
-class PlanBillingPage extends StatelessWidget {
+class PlanBillingPage extends StatefulWidget {
   const PlanBillingPage({
     required this.accountBoundary,
     required this.billing,
@@ -22,7 +24,20 @@ class PlanBillingPage extends StatelessWidget {
   final BillingController billing;
 
   @override
+  State<PlanBillingPage> createState() => _PlanBillingPageState();
+}
+
+class _PlanBillingPageState extends State<PlanBillingPage> {
+  @override
+  void initState() {
+    super.initState();
+    unawaited(widget.billing.loadStorePrices());
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final accountBoundary = widget.accountBoundary;
+    final billing = widget.billing;
     final s = AppLocalizations.of(context);
     final palette = context.palette;
 
@@ -34,6 +49,10 @@ class PlanBillingPage extends StatelessWidget {
         final period = billing.selectedPeriod;
         final busy = billing.busy;
         final result = billing.lastResult;
+        final monthlyPrice =
+            billing.storePrices.monthlyPrice ?? s.planProMonthlyPrice;
+        final annualPrice =
+            billing.storePrices.annualPrice ?? s.planProAnnualPrice;
 
         final String? statusMessage;
         if (result == null) {
@@ -152,11 +171,11 @@ class PlanBillingPage extends StatelessWidget {
                   _PlanTierCard(
                     title: s.planProName,
                     price: period == BillingPeriod.monthly
-                        ? s.planProMonthlyPrice
-                        : s.planProAnnualPrice,
+                        ? monthlyPrice
+                        : annualPrice,
                     secondaryPriceLine: period == BillingPeriod.monthly
-                        ? '${s.planProAnnualPrice} (${s.planSavePercent})'
-                        : s.planProMonthlyPrice,
+                        ? '$annualPrice (${s.planSavePercent})'
+                        : monthlyPrice,
                     secondaryAccentText: period == BillingPeriod.monthly
                         ? s.planSavePercent
                         : null,
@@ -247,9 +266,9 @@ class PlanBillingPage extends StatelessWidget {
               _BillingPeriodSelector(
                 selected: period,
                 monthlyTitle: s.planBillingMonthly,
-                monthlyPrice: s.planProMonthlyPrice,
+                monthlyPrice: monthlyPrice,
                 annualTitle: s.planBillingAnnual,
-                annualPrice: s.planProAnnualPrice,
+                annualPrice: annualPrice,
                 saveBadge: s.planSavePercent,
                 onSelect: busy ? null : billing.selectPeriod,
               ),

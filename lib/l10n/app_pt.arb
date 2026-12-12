@@ -692,5 +692,10 @@
   "backupCopyRecoveryKeyAction": "Copiar chave",
   "backupRestoreWrongAccountError": "Esta cópia de segurança pertence a outra conta.",
   "backupRestoreWrongPasswordError": "Palavra-passe ou chave de recuperação incorreta.",
-  "backupRestoreCorruptError": "O ficheiro de cópia está corrompido ou é inválido."
+  "backupRestoreCorruptError": "O ficheiro de cópia está corrompido ou é inválido.",
+  "deleteAccountReauthPromptTitle": "Confirme a sua palavra-passe",
+  "deleteAccountReauthPromptBody": "Para sua segurança, introduza a sua palavra-passe para confirmar a eliminação da conta Snapara e de todos os dados do cofre encriptado local.",
+  "deleteAccountAllDone": "A sua conta Snapara e o cofre encriptado no dispositivo foram eliminados. As subscrições ativas devem continuar a ser canceladas no Google Play ou nas Definições da Apple.",
+  "deleteAccountRemoteFailedLocalPreserved": "Não foi possível concluir a eliminação remota da conta neste momento. O seu cofre encriptado local foi preservado intacto.",
+  "aboutOpenWebPageAction": "Abrir página web"
 }

@@ -1,0 +1,674 @@
+import 'dart:async';
+
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:snapara_app/core/theme/app_theme.dart';
+import 'package:snapara_app/features/authentication/data/app_check_bootstrap.dart';
+import 'package:snapara_app/features/authentication/data/authentication_repository.dart';
+import 'package:snapara_app/features/authentication/data/firestore_account_boundary_repository.dart';
+import 'package:snapara_app/features/authentication/domain/account_boundary.dart';
+import 'package:snapara_app/features/authentication/presentation/account_boundary_controller.dart';
+import 'package:snapara_app/features/authentication/presentation/authentication_controller.dart';
+import 'package:snapara_app/features/billing/data/billing_repository.dart';
+import 'package:snapara_app/features/billing/data/store_billing_repository.dart';
+import 'package:snapara_app/features/billing/domain/billing_plan.dart';
+import 'package:snapara_app/features/billing/presentation/billing_controller.dart';
+import 'package:snapara_app/features/billing/presentation/plan_billing_page.dart';
+import 'package:snapara_app/features/private_storage/data/android_private_vault.dart';
+import 'package:snapara_app/features/reports/data/vault_studio_repository.dart';
+import 'package:snapara_app/features/reports/domain/studio_models.dart';
+import 'package:snapara_app/features/reports/presentation/account_deletion_helper.dart';
+import 'package:snapara_app/features/reports/presentation/vault_backup_controller.dart';
+import 'package:snapara_app/features/workspace/presentation/about_support_page.dart';
+import 'package:snapara_app/l10n/generated/app_localizations.dart';
+
+void main() {
+  group('Stage 4: App Check, Firestore Account Boundary & Reauth Deletion', () {
+    test('AppCheckBootstrap picks debug provider cleanly and never crashes on error', () async {
+      bool? observedDebug;
+      final ok = await AppCheckBootstrap.activate(
+        isDebug: true,
+        activator: ({required bool debugMode}) async {
+          observedDebug = debugMode;
+        },
+      );
+      expect(ok, isTrue);
+      expect(observedDebug, isTrue);
+
+      final failSafe = await AppCheckBootstrap.activate(
+        isDebug: false,
+        activator: ({required bool debugMode}) async {
+          throw StateError('emulator-unavailable');
+        },
+      );
+      expect(failSafe, isFalse);
+    });
+
+    test('FirestoreAccountBoundaryRepository auto-provisions, enforces active + future validUntil, and isolates obfuscated IDs', () async {
+      final now = DateTime.utc(2026, 6, 15, 12);
+      var provisioned = false;
+      final repo = FirestoreAccountBoundaryRepository(
+        clockUtc: () => now,
+        snapshotReader: (uid, {required bool allowCacheFallback}) async {
+          if (uid == 'uid-new' && !provisioned) {
+            return const RemoteAccountSnapshot(
+              userExists: false,
+              entitlementExists: false,
+              fromServer: true,
+            );
+          }
+          if (uid == 'uid-new' && provisioned) {
+            return RemoteAccountSnapshot(
+              userExists: true,
+              userData: const {
+                'status': 'active',
+                'username': 'alex_fit',
+                'displayName': 'Alex',
+              },
+              entitlementExists: true,
+              entitlementData: {
+                'plan': 'pro',
+                'validUntil': now.add(const Duration(days: 30)).toIso8601String(),
+              },
+              fromServer: true,
+            );
+          }
+          if (uid == 'uid-expired') {
+            return RemoteAccountSnapshot(
+              userExists: true,
+              userData: const {'status': 'active'},
+              entitlementExists: true,
+              entitlementData: {
+                'plan': 'pro',
+                'validUntil': now.subtract(const Duration(minutes: 1)).toIso8601String(),
+              },
+              fromServer: true,
+            );
+          }
+          return const RemoteAccountSnapshot(
+            userExists: true,
+            userData: {'status': 'deletionPending'},
+            entitlementExists: true,
+            entitlementData: {'plan': 'pro'},
+            fromServer: true,
+          );
+        },
+        callableInvoker: (name, {Map<String, Object?> data = const {}}) async {
+          if (name == 'ensureAccountProvisioned') {
+            provisioned = true;
+            return const {
+              'status': 'active',
+              'plan': 'free',
+              'obfuscatedAccountId': 'obf-uid-new',
+            };
+          }
+          if (name == 'deleteUserAccount') {
+            return const {'deleted': true};
+          }
+          return const {};
+        },
+      );
+
+      final summary = await repo.fetchAccount('uid-new');
+      expect(provisioned, isTrue);
+      expect(summary?.status, AccountStatus.active);
+      expect(summary?.plan, PlanTier.pro);
+      expect(summary?.remoteVerified, isTrue);
+      expect(await repo.fetchObfuscatedAccountId('uid-new'), 'obf-uid-new');
+
+      final expired = await repo.fetchAccount('uid-expired');
+      expect(expired?.status, AccountStatus.active);
+      expect(expired?.plan, PlanTier.free);
+
+      final pendingDelete = await repo.fetchAccount('uid-pending');
+      expect(pendingDelete?.status, AccountStatus.deletionPending);
+      expect(pendingDelete?.plan, PlanTier.free);
+    });
+
+    test('FirestoreAccountBoundaryRepository.deleteRemoteAccount distinguishes deleted, reauthRequired, and failed', () async {
+      var mode = 'reauth';
+      final repo = FirestoreAccountBoundaryRepository(
+        callableInvoker: (name, {Map<String, Object?> data = const {}}) async {
+          if (mode == 'reauth') {
+            throw FirebaseFunctionsException(
+              code: 'failed-precondition',
+              message: 'Recent login required',
+            );
+          }
+          if (mode == 'error') {
+            throw FirebaseFunctionsException(
+              code: 'unavailable',
+              message: 'Network down',
+            );
+          }
+          return const {'deleted': true};
+        },
+      );
+
+      expect(
+        await repo.deleteRemoteAccount(),
+        RemoteAccountDeletionOutcome.reauthRequired,
+      );
+      mode = 'error';
+      expect(
+        await repo.deleteRemoteAccount(),
+        RemoteAccountDeletionOutcome.failed,
+      );
+      mode = 'ok';
+      expect(
+        await repo.deleteRemoteAccount(),
+        RemoteAccountDeletionOutcome.deleted,
+      );
+    });
+
+    test('VaultStudioAndBackupRepository preserves local encrypted vault when remote deletion fails or needs reauth', () async {
+      final catalog = _FakeCatalogGateway();
+      var remoteOutcome = RemoteAccountDeletionOutcome.failed;
+      final repo = VaultStudioAndBackupRepository(
+        catalog,
+        deleteRemoteAccount: () async => remoteOutcome,
+      );
+
+      final failedOutcome = await repo.requestAccountDeletion(
+        onlineVerified: true,
+      );
+      expect(failedOutcome.status, AccountDeletionStatus.failedPreservedLocal);
+      expect(failedOutcome.localVaultErased, isFalse);
+      expect(failedOutcome.backendRecordsErased, isFalse);
+      expect(catalog.eraseCalls, 0);
+
+      remoteOutcome = RemoteAccountDeletionOutcome.reauthRequired;
+      final reauthOutcome = await repo.requestAccountDeletion(
+        onlineVerified: true,
+      );
+      expect(reauthOutcome.status, AccountDeletionStatus.requiresOnlineReauth);
+      expect(reauthOutcome.localVaultErased, isFalse);
+      expect(catalog.eraseCalls, 0);
+
+      remoteOutcome = RemoteAccountDeletionOutcome.deleted;
+      final deletedOutcome = await repo.requestAccountDeletion(
+        onlineVerified: true,
+      );
+      expect(deletedOutcome.status, AccountDeletionStatus.deletedAll);
+      expect(deletedOutcome.localVaultErased, isTrue);
+      expect(deletedOutcome.backendRecordsErased, isTrue);
+      expect(catalog.eraseCalls, 1);
+    });
+
+    testWidgets('runAccountDeletionFlow prompts for password reauth, retries deletion, erases vault, and signs out', (tester) async {
+      final authRepo = _FakeAuthRepo();
+      addTearDown(authRepo.close);
+      final auth = AuthenticationController(authRepo);
+      addTearDown(auth.dispose);
+      authRepo.emit('uid-user-1');
+      await tester.pumpAndSettle();
+
+      final catalog = _FakeCatalogGateway();
+      var attempts = 0;
+      final studioRepo = VaultStudioAndBackupRepository(
+        catalog,
+        deleteRemoteAccount: () async {
+          attempts++;
+          if (attempts == 1) return RemoteAccountDeletionOutcome.reauthRequired;
+          return RemoteAccountDeletionOutcome.deleted;
+        },
+      );
+      final backup = VaultBackupController(studioRepo);
+      addTearDown(backup.dispose);
+      var vaultClearedCallbacks = 0;
+
+      await tester.pumpWidget(
+        _localizedTestApp(
+          Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () => runAccountDeletionFlow(
+                context,
+                auth: auth,
+                backup: backup,
+                onVaultDataChanged: () => vaultClearedCallbacks++,
+              ),
+              child: const Text('Start Delete'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Start Delete'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Confirm your password'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'CorrectPass#2026');
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+
+      expect(attempts, 2);
+      expect(authRepo.reauthPasswords, ['CorrectPass#2026']);
+      expect(catalog.eraseCalls, 1);
+      expect(vaultClearedCallbacks, 1);
+      expect(
+        find.text(
+          'Your Snapara account and on-device encrypted vault have been deleted. Active store subscriptions must still be canceled in Google Play or Apple Settings.',
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(authRepo.signOutCalls, 1);
+    });
+  });
+
+  group('Stage 5: Store Billing Verification, Offline Entitlements & Legal Links', () {
+    test('StoreBillingRepository verifies purchases server-side before completing, rejects UID switches, and enforces offline expiry', () async {
+      final now = DateTime.utc(2026, 6, 15, 12);
+      String? currentUid = 'uid-buyer';
+      final store = _FakeStoreClient();
+      addTearDown(store.dispose);
+      var verifyThrows = false;
+      String? verifiedPayloadToken;
+
+      final billingRepo = StoreBillingRepository(
+        readCurrentUid: () => currentUid,
+        fetchObfuscatedAccountId: (uid) async => 'obf-$uid',
+        storeClient: store,
+        packageName: 'app.snapara',
+        clockUtc: () => now,
+        callableInvoker: (name, {Map<String, Object?> data = const {}}) async {
+          if (name == 'verifyPlaySubscription') {
+            if (verifyThrows) {
+              throw FirebaseFunctionsException(
+                code: 'permission-denied',
+                message: 'Token mismatch',
+              );
+            }
+            verifiedPayloadToken = data['purchaseToken'] as String?;
+            return {
+              'plan': 'pro',
+              'status': 'SUBSCRIPTION_STATE_ACTIVE',
+              'validUntilMs': now.add(const Duration(days: 30)).millisecondsSinceEpoch,
+            };
+          }
+          if (name == 'restorePlayPurchases') {
+            return const {
+              'plan': 'free',
+              'status': 'NO_ACTIVE_SUBSCRIPTION',
+              'validUntilMs': null,
+            };
+          }
+          return const {};
+        },
+      );
+
+      final prices = await billingRepo.fetchStorePrices();
+      expect(prices.monthlyPrice, '\$9.99');
+      expect(prices.annualPrice, '\$39.99');
+
+      // Failed server verification must NOT complete the store purchase.
+      verifyThrows = true;
+      final failFuture = billingRepo.selectPlan(period: BillingPeriod.annual);
+      await Future<void>.delayed(Duration.zero);
+      store.emitPurchase(
+        PurchaseDetails(
+          purchaseID: 'gpa.fail',
+          productID: StoreBillingRepository.annualProductId,
+          verificationData: PurchaseVerificationData(
+            localVerificationData: 'local',
+            serverVerificationData: 'tok-fail',
+            source: 'google_play',
+          ),
+          transactionDate: '1700000000000',
+          status: PurchaseStatus.purchased,
+        )..pendingCompletePurchase = true,
+      );
+      final failResult = await failFuture;
+      expect(failResult.status, BillingOutcomeStatus.unavailable);
+      expect(store.completedPurchaseIds, isEmpty);
+      expect(billingRepo.resolveOfflinePlan('uid-buyer'), PlanTier.free);
+
+      // Valid server verification completes purchase, binds obfuscated ID, and unlocks Pro for buyer UID only.
+      verifyThrows = false;
+      final okFuture = billingRepo.selectPlan(period: BillingPeriod.annual);
+      await Future<void>.delayed(Duration.zero);
+      expect(store.lastObfuscatedAccountId, 'obf-uid-buyer');
+      store.emitPurchase(
+        PurchaseDetails(
+          purchaseID: 'gpa.ok',
+          productID: StoreBillingRepository.annualProductId,
+          verificationData: PurchaseVerificationData(
+            localVerificationData: 'local',
+            serverVerificationData: 'tok-ok',
+            source: 'google_play',
+          ),
+          transactionDate: '1700000000000',
+          status: PurchaseStatus.purchased,
+        )..pendingCompletePurchase = true,
+      );
+      final okResult = await okFuture;
+      expect(okResult.status, BillingOutcomeStatus.updated);
+      expect(okResult.verifiedPlan, PlanTier.pro);
+      expect(verifiedPayloadToken, 'tok-ok');
+      expect(store.completedPurchaseIds, ['gpa.ok']);
+      expect(billingRepo.resolveOfflinePlan('uid-buyer'), PlanTier.pro);
+      expect(billingRepo.resolveOfflinePlan('uid-other'), PlanTier.free);
+    });
+
+    test('OfflineEntitlementSnapshot expires cleanly after validUntil', () {
+      final validUntil = DateTime.utc(2026, 7, 1, 0);
+      final snapshot = OfflineEntitlementSnapshot(
+        uid: 'uid-1',
+        plan: PlanTier.pro,
+        validUntilUtc: validUntil,
+      );
+      expect(
+        snapshot.isEntitledFor(
+          activeUid: 'uid-1',
+          nowUtc: validUntil.subtract(const Duration(seconds: 1)),
+        ),
+        isTrue,
+      );
+      expect(
+        snapshot.isEntitledFor(activeUid: 'uid-1', nowUtc: validUntil),
+        isFalse,
+      );
+    });
+
+    testWidgets('PlanBillingPage loads localized Play Store prices and refreshes AccountBoundary on verified upgrade', (tester) async {
+      var refreshCalls = 0;
+      final boundary = AccountBoundaryController(
+        _BoundaryStub(() async {
+          refreshCalls++;
+          return AccountSummary(
+            uid: 'uid-1',
+            status: AccountStatus.active,
+            plan: refreshCalls > 1 ? PlanTier.pro : PlanTier.free,
+            remoteVerified: true,
+          );
+        }),
+      );
+      addTearDown(boundary.dispose);
+      await boundary.syncForUser('uid-1');
+
+      final store = _FakeStoreClient(
+        monthlyPrice: 'R\$ 49,90',
+        annualPrice: 'R\$ 199,90',
+      );
+      addTearDown(store.dispose);
+      final repo = StoreBillingRepository(
+        readCurrentUid: () => 'uid-1',
+        fetchObfuscatedAccountId: (uid) async => 'obf-$uid',
+        storeClient: store,
+        callableInvoker: (name, {Map<String, Object?> data = const {}}) async => {
+          'plan': 'pro',
+          'status': 'SUBSCRIPTION_STATE_ACTIVE',
+          'validUntilMs': DateTime.utc(2030, 1, 1).millisecondsSinceEpoch,
+        },
+      );
+      final controller = BillingController(
+        repo,
+        onAccountVerifiedRefresh: boundary.retry,
+      );
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        _localizedRouterApp(
+          PlanBillingPage(accountBoundary: boundary, billing: controller),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('R\$ 199,90'), findsWidgets);
+      expect(find.text('Encrypted Backup Included'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Select Plan'));
+      await tester.tap(find.text('Select Plan'));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      expect(store.lastObfuscatedAccountId, 'obf-uid-1');
+      store.emitPurchase(
+        PurchaseDetails(
+          purchaseID: 'gpa.ui',
+          productID: StoreBillingRepository.annualProductId,
+          verificationData: PurchaseVerificationData(
+            localVerificationData: 'local',
+            serverVerificationData: 'tok-ui',
+            source: 'google_play',
+          ),
+          transactionDate: '1700000000000',
+          status: PurchaseStatus.purchased,
+        )..pendingCompletePurchase = true,
+      );
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      await tester.pumpAndSettle();
+
+      expect(store.completedPurchaseIds, ['gpa.ui']);
+      expect(refreshCalls, greaterThan(1));
+      expect(controller.busy, isFalse);
+      expect(controller.lastResult?.status, BillingOutcomeStatus.updated);
+      expect(boundary.summary?.plan, PlanTier.pro);
+      expect(find.text('Active Plan'), findsOneWidget);
+    });
+
+    testWidgets('AboutSupportPage validates HTTPS links and falls back gracefully if browser launch returns false', (tester) async {
+      expect(
+        AboutSupportPage.isAllowedSnaparaUri(AboutSupportPage.privacyUri),
+        isTrue,
+      );
+      expect(
+        AboutSupportPage.isAllowedSnaparaUri(AboutSupportPage.termsUri),
+        isTrue,
+      );
+      expect(
+        AboutSupportPage.isAllowedSnaparaUri(AboutSupportPage.deleteAccountUri),
+        isTrue,
+      );
+      expect(
+        AboutSupportPage.isAllowedSnaparaUri(Uri.parse('http://snapara.app/terms')),
+        isFalse,
+      );
+      expect(
+        AboutSupportPage.isAllowedSnaparaUri(Uri.parse('https://evil.example/terms')),
+        isFalse,
+      );
+
+      final launched = <Uri>[];
+      var allowLaunch = false;
+      await tester.pumpWidget(
+        _localizedRouterApp(
+          AboutSupportPage(
+            launchExternalUri: (uri) async {
+              launched.add(uri);
+              return allowLaunch;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Terms of Service'));
+      await tester.pumpAndSettle();
+
+      expect(launched, [AboutSupportPage.termsUri]);
+      expect(find.text('Open web page'), findsOneWidget);
+
+      allowLaunch = true;
+      await tester.tap(find.text('Open web page'));
+      await tester.pumpAndSettle();
+      expect(launched.length, 2);
+      expect(find.text('Open web page'), findsNothing);
+    });
+  });
+}
+
+Widget _localizedTestApp(Widget home) => MaterialApp(
+  theme: AppTheme.dark,
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: Scaffold(body: Center(child: home)),
+);
+
+Widget _localizedRouterApp(Widget home) => MaterialApp.router(
+  theme: AppTheme.dark,
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  routerConfig: GoRouter(
+    routes: [
+      GoRoute(path: '/', builder: (_, _) => home),
+    ],
+  ),
+);
+
+final class _BoundaryStub implements AccountBoundaryRepository {
+  _BoundaryStub(this._fn);
+  final Future<AccountSummary?> Function() _fn;
+  @override
+  Future<AccountSummary?> fetchAccount(String uid) => _fn();
+}
+
+final class _FakeAuthRepo
+    implements AuthenticationRepository, ReauthenticationCapable {
+  final _controller = StreamController<String?>.broadcast();
+  final List<String> reauthPasswords = [];
+  int signOutCalls = 0;
+
+  void emit(String? uid) => _controller.add(uid);
+
+  @override
+  Stream<String?> get accountChanges => _controller.stream;
+
+  @override
+  String? get currentEmail => 'user@snapara.app';
+
+  @override
+  Future<bool> checkEmailVerification(String uid) async => true;
+
+  @override
+  Future<void> signIn(String email, String password) async {}
+
+  @override
+  Future<void> register(
+    String email,
+    String password, {
+    String? displayName,
+  }) async {}
+
+  @override
+  Future<void> signInWithGoogle() async {}
+
+  @override
+  Future<void> signInWithApple() async {}
+
+  @override
+  Future<void> sendVerification() async {}
+
+  @override
+  Future<void> sendPasswordReset(String email) async {}
+
+  @override
+  Future<void> signOut() async {
+    signOutCalls++;
+    _controller.add(null);
+  }
+
+  @override
+  Future<void> reauthenticateWithPassword(String password) async {
+    reauthPasswords.add(password);
+  }
+
+  @override
+  Future<DateTime?> readLastAuthTimeUtc() async => DateTime.now().toUtc();
+
+  Future<void> close() => _controller.close();
+}
+
+final class _FakeCatalogGateway implements PrivateCatalogGateway {
+  int eraseCalls = 0;
+
+  @override
+  Future<T?> invokeCatalog<T>(
+    String method, [
+    Map<String, Object?> arguments = const {},
+  ]) async {
+    if (method == 'eraseLocalVault') {
+      eraseCalls++;
+    }
+    return null;
+  }
+}
+
+final class _FakeStoreClient implements StorePurchaseClient {
+  _FakeStoreClient({
+    this.monthlyPrice = '\$9.99',
+    this.annualPrice = '\$39.99',
+  });
+
+  final String monthlyPrice;
+  final String annualPrice;
+  final _stream = StreamController<List<PurchaseDetails>>.broadcast();
+  final List<String> completedPurchaseIds = [];
+  String? lastObfuscatedAccountId;
+
+  void emitPurchase(PurchaseDetails details) => _stream.add([details]);
+
+  @override
+  Stream<List<PurchaseDetails>> get purchaseStream => _stream.stream;
+
+  @override
+  Future<bool> isAvailable() async => true;
+
+  @override
+  Future<ProductDetailsResponse> queryProductDetails(
+    Set<String> identifiers,
+  ) async => ProductDetailsResponse(
+    productDetails: [
+      ProductDetails(
+        id: StoreBillingRepository.monthlyProductId,
+        title: 'Snapara Pro Monthly',
+        description: 'Monthly Pro',
+        price: monthlyPrice,
+        rawPrice: 9.99,
+        currencyCode: 'USD',
+      ),
+      ProductDetails(
+        id: StoreBillingRepository.annualProductId,
+        title: 'Snapara Pro Annual',
+        description: 'Annual Pro',
+        price: annualPrice,
+        rawPrice: 39.99,
+        currencyCode: 'USD',
+      ),
+    ],
+    notFoundIDs: const [],
+  );
+
+  @override
+  Future<bool> buySubscription({
+    required ProductDetails productDetails,
+    required String obfuscatedAccountId,
+  }) async {
+    lastObfuscatedAccountId = obfuscatedAccountId;
+    return true;
+  }
+
+  @override
+  Future<void> restorePurchases({String? applicationUserName}) async {
+    lastObfuscatedAccountId = applicationUserName;
+  }
+
+  @override
+  Future<void> completePurchase(PurchaseDetails purchase) async {
+    if (purchase.purchaseID != null) {
+      completedPurchaseIds.add(purchase.purchaseID!);
+    }
+  }
+
+  Future<void> dispose() => _stream.close();
+}

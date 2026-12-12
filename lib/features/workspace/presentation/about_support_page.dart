@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/snapara_tokens.dart';
 import '../../../core/widgets/snapara_components.dart';
@@ -9,18 +10,42 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../authentication/presentation/auth_pages.dart';
 import 'snapara_tab_dock.dart';
 
+typedef ExternalUriLauncher = Future<bool> Function(Uri uri);
+
 class AboutSupportPage extends StatelessWidget {
-  const AboutSupportPage({super.key});
+  const AboutSupportPage({this.launchExternalUri, super.key});
+
+  final ExternalUriLauncher? launchExternalUri;
 
   static const String appVersion = '1.0.0';
   static const String appBuildNumber = '1';
   static const String supportEmail = 'support@snapara.app';
+  static final Uri privacyUri = Uri.https('snapara.app', '/privacy');
+  static final Uri termsUri = Uri.https('snapara.app', '/terms');
+  static final Uri deleteAccountUri = Uri.https('snapara.app', '/delete-account');
+
+  static bool isAllowedSnaparaUri(Uri uri) =>
+      uri.scheme == 'https' && uri.host == 'snapara.app';
+
+  Future<bool> _openValidatedUri(Uri uri) async {
+    if (!isAllowedSnaparaUri(uri)) return false;
+    try {
+      final launcher = launchExternalUri;
+      if (launcher != null) {
+        return await launcher(uri);
+      }
+      return await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      return false;
+    }
+  }
 
   Future<void> _showInfoSheet(
     BuildContext context, {
     required String title,
     required String body,
     String? copyValue,
+    Uri? externalUri,
   }) async {
     final s = AppLocalizations.of(context);
     await showSnaparaSheet<void>(
@@ -31,6 +56,19 @@ class AboutSupportPage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(body, style: sheetCtx.readingText),
+          if (externalUri != null && isAllowedSnaparaUri(externalUri)) ...[
+            const SizedBox(height: SnaparaSpace.md),
+            SnaparaAction(
+              label: s.aboutOpenWebPageAction,
+              icon: Icons.open_in_new_rounded,
+              kind: SnaparaActionStyle.secondary,
+              outlined: true,
+              onPressed: () async {
+                final opened = await _openValidatedUri(externalUri);
+                if (opened && sheetCtx.mounted) Navigator.pop(sheetCtx);
+              },
+            ),
+          ],
           if (copyValue != null) ...[
             const SizedBox(height: SnaparaSpace.md),
             SnaparaAction(
@@ -198,11 +236,17 @@ class AboutSupportPage extends StatelessWidget {
                 const SnaparaDivider(indent: SnaparaSpace.lg),
                 _AboutRow(
                   title: s.aboutTermsOfService,
-                  onTap: () => _showInfoSheet(
-                    context,
-                    title: s.aboutTermsOfService,
-                    body: s.aboutTermsBody,
-                  ),
+                  onTap: () async {
+                    final opened = await _openValidatedUri(termsUri);
+                    if (!opened && context.mounted) {
+                      await _showInfoSheet(
+                        context,
+                        title: s.aboutTermsOfService,
+                        body: s.aboutTermsBody,
+                        externalUri: termsUri,
+                      );
+                    }
+                  },
                 ),
               ],
             ),
@@ -229,6 +273,7 @@ class AboutSupportPage extends StatelessWidget {
                     title: s.aboutSupportHelpCenter,
                     body: '${s.privacyTransparencyBody}\n\n${s.privacyGuaranteeBody}',
                     copyValue: supportEmail,
+                    externalUri: deleteAccountUri,
                   ),
                 ),
                 const SnaparaDivider(indent: SnaparaSpace.lg),

@@ -424,6 +424,7 @@ final class ZipExportReceipt {
 enum AccountDeletionStatus {
   deletedLocalOnlyBackendPending,
   requiresOnlineReauth,
+  failedPreservedLocal,
   deletedAll,
 }
 
