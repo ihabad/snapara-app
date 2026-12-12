@@ -47,6 +47,7 @@ internal class PreferencesBridge(context: Context) : MethodChannel.MethodCallHan
                 val weeklyProgressEnabled = prefs.getBoolean(KEY_WEEKLY_PROGRESS_ENABLED, true)
                 val milestoneAlertsEnabled = prefs.getBoolean(KEY_MILESTONE_ALERTS_ENABLED, true)
                 val securityNotificationsEnabled = prefs.getBoolean(KEY_SECURITY_NOTIFICATIONS_ENABLED, true)
+                val lockVaultOnAppOpen = prefs.getBoolean(KEY_LOCK_VAULT_ON_OPEN, false)
                 result.success(
                     mapOf(
                         "themeMode" to if (themeMode in allowedThemeModes) themeMode else "system",
@@ -65,6 +66,7 @@ internal class PreferencesBridge(context: Context) : MethodChannel.MethodCallHan
                         "weeklyProgressEnabled" to weeklyProgressEnabled,
                         "milestoneAlertsEnabled" to milestoneAlertsEnabled,
                         "securityNotificationsEnabled" to securityNotificationsEnabled,
+                        "lockVaultOnAppOpen" to lockVaultOnAppOpen,
                     ),
                 )
             }
@@ -111,6 +113,15 @@ internal class PreferencesBridge(context: Context) : MethodChannel.MethodCallHan
                     return
                 }
                 prefs.edit().putBoolean(KEY_HIDE_WEIGHT, hidden).apply()
+                result.success(null)
+            }
+            "saveLockVaultOnAppOpen" -> {
+                val enabled = call.argument<Boolean>("enabled")
+                if (enabled == null) {
+                    result.error("invalidArgs", "Boolean value required.", null)
+                    return
+                }
+                prefs.edit().putBoolean(KEY_LOCK_VAULT_ON_OPEN, enabled).apply()
                 result.success(null)
             }
             "saveLastBackupAtMs" -> {
@@ -210,10 +221,16 @@ internal class PreferencesBridge(context: Context) : MethodChannel.MethodCallHan
         private const val KEY_WEEKLY_PROGRESS_ENABLED = "weekly_progress_enabled"
         private const val KEY_MILESTONE_ALERTS_ENABLED = "milestone_alerts_enabled"
         private const val KEY_SECURITY_NOTIFICATIONS_ENABLED = "security_notifications_enabled"
+        private const val KEY_LOCK_VAULT_ON_OPEN = "lock_vault_on_open"
         private val allowedThemeModes = setOf("system", "dark", "light")
         private val allowedLocales = setOf("", "en", "es", "th", "id", "vi", "pt_BR")
         private val allowedWeightUnits = setOf("kg", "lb", "st_lb", "lb_oz")
         private val allowedLengthUnits = setOf("cm", "in", "ft_in")
         private val allowedFacePrivacyModes = setOf("none", "blur", "pixelate", "mask")
+
+        fun isLockVaultOnAppOpen(context: Context): Boolean =
+            context.applicationContext
+                .getSharedPreferences("snapara_preferences", Context.MODE_PRIVATE)
+                .getBoolean(KEY_LOCK_VAULT_ON_OPEN, false)
     }
 }

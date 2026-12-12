@@ -133,6 +133,7 @@ class _MyAppState extends State<MyApp> {
                 session: _vaultSession,
                 isOnlineVerified: () =>
                     _authentication.stage == AuthenticationStage.verified,
+                requireBiometricUnlock: () => _preferences.lockVaultOnAppOpen,
               )
             : const PendingLocalVaultWorkspaceRepository()),
   );
@@ -141,6 +142,7 @@ class _MyAppState extends State<MyApp> {
   String? _offlineAuthorizedUid;
   String? _syncedJourneyId;
   int _offlineCheckGeneration = 0;
+  bool _wasPreferencesLoaded = false;
 
   late final _router = createAppRouter(
     authentication: _authentication,
@@ -169,12 +171,20 @@ class _MyAppState extends State<MyApp> {
   @override
   void initState() {
     super.initState();
+    _wasPreferencesLoaded = _preferences.loaded;
+    _preferences.addListener(_onPreferencesChanged);
     _authentication.addListener(_syncAccountState);
     _accountBoundary.addListener(_syncWorkspaceState);
     _vaultSession?.addListener(_onVaultSessionChanged);
     _workspace.addListener(_onWorkspaceChanged);
     _journeys?.addListener(_onJourneysChanged);
     _syncAccountState();
+  }
+
+  void _onPreferencesChanged() {
+    if (_wasPreferencesLoaded || !_preferences.loaded) return;
+    _wasPreferencesLoaded = true;
+    _syncWorkspaceState();
   }
 
   void _syncAccountState() {
@@ -245,6 +255,7 @@ class _MyAppState extends State<MyApp> {
 
   void _syncWorkspaceState() {
     if (widget.emulatorPreview) return;
+    if (widget.vaultGateway != null && !_preferences.loaded) return;
     final effectiveUid = _accountBoundary.allowsProductAccess
         ? (_authentication.uid ?? _offlineAuthorizedUid)
         : null;
@@ -341,6 +352,7 @@ class _MyAppState extends State<MyApp> {
 
   @override
   void dispose() {
+    _preferences.removeListener(_onPreferencesChanged);
     _authentication.removeListener(_syncAccountState);
     _accountBoundary.removeListener(_syncWorkspaceState);
     _vaultSession?.removeListener(_onVaultSessionChanged);

@@ -865,6 +865,17 @@ class _PrivacyTransparencyPageState extends State<PrivacyTransparencyPage> {
               if (prefs != null) ...[
                 const SizedBox(height: SnaparaSpace.md),
                 SnaparaSurface(
+                  child: SnaparaSwitchRow(
+                    label: s.lockVaultOnAppOpenLabel,
+                    subtitle: s.lockVaultOnAppOpenSubtitle,
+                    value: prefs.lockVaultOnAppOpen,
+                    onChanged: prefs.setLockVaultOnAppOpen,
+                  ),
+                ),
+              ],
+              if (prefs != null) ...[
+                const SizedBox(height: SnaparaSpace.md),
+                SnaparaSurface(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [

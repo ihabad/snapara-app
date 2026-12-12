@@ -113,7 +113,8 @@ GoRouter createAppRouter({
       }
       if ((location.startsWith('/capture') ||
               location.startsWith('/reports') ||
-              location == '/profile/storage-backup') &&
+              location == '/profile' ||
+              location.startsWith('/profile/')) &&
           (workspace.stage == WorkspaceStage.vaultLocked ||
               workspace.stage == WorkspaceStage.offlineExpired)) {
         return SnaparaTab.today.path;

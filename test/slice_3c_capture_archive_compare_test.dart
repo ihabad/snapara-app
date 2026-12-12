@@ -259,6 +259,7 @@ void main() {
         tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
         final auth = _FakeAuthRepo();
         final prefs = _InMemoryPreferencesRepository();
+        await prefs.saveLockVaultOnAppOpen(true);
         final gateway = _CaptureFakeGateway();
         final repo = _InMemoryCaptureRepository(
           onSavedPhoto: () => gateway.bumpPhotos(),
@@ -834,6 +835,10 @@ final class _InMemoryPreferencesRepository implements PreferencesRepository {
   @override
   Future<void> saveHideWeightTracking(bool hide) async =>
       _prefs = _prefs.copyWith(hideWeightTracking: hide);
+
+  @override
+  Future<void> saveLockVaultOnAppOpen(bool enabled) async =>
+      _prefs = _prefs.copyWith(lockVaultOnAppOpen: enabled);
 
   @override
   Future<void> saveLengthUnit(LengthUnit unit) async =>

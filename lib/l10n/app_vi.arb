@@ -688,5 +688,7 @@
   "journeyHeightOptional": "Chiều cao ({unit}, không bắt buộc)",
   "heightOptionalValidationError": "Nhập chiều cao hợp lệ (50–280 cm hoặc tương đương), hoặc để trống.",
   "weightOptionalValidationError": "Nhập cân nặng hợp lệ (20–400 kg hoặc tương đương), hoặc để trống.",
-  "privacyUnitsSectionTitle": "Đơn vị Cân nặng & Chiều cao"
+  "privacyUnitsSectionTitle": "Đơn vị Cân nặng & Chiều cao",
+  "lockVaultOnAppOpenLabel": "Yêu cầu mở khóa két khi mở ứng dụng",
+  "lockVaultOnAppOpenSubtitle": "Yêu cầu sinh trắc học hoặc mật mã thiết bị khi mở Snapara. Mã hóa SQLCipher trên thiết bị luôn được bật."
 }

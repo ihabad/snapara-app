@@ -66,6 +66,7 @@ void main() {
         tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
         final auth = _AuthFake()..verifiedNext = true;
         final prefs = LocalMemoryPreferencesRepository();
+        await prefs.saveLockVaultOnAppOpen(true);
         final gateway = _VaultGatewayFake()..nextAuthResult = true;
         final studioAndBackup = _StudioBackupFake();
         final capture = _CaptureRepoFake();

@@ -10,6 +10,7 @@ abstract interface class PreferencesRepository {
   Future<void> saveWeightUnit(WeightUnit unit);
   Future<void> saveLengthUnit(LengthUnit unit);
   Future<void> saveHideWeightTracking(bool hidden);
+  Future<void> saveLockVaultOnAppOpen(bool enabled);
 }
 
 abstract interface class BackupAndPrivacyPreferencesStore
@@ -84,6 +85,7 @@ final class AndroidPreferencesRepository
         milestoneAlertsEnabled: raw['milestoneAlertsEnabled'] as bool? ?? true,
         securityNotificationsEnabled:
             raw['securityNotificationsEnabled'] as bool? ?? true,
+        lockVaultOnAppOpen: raw['lockVaultOnAppOpen'] as bool? ?? false,
       );
     } on MissingPluginException {
       return const AppPreferences();
@@ -111,6 +113,10 @@ final class AndroidPreferencesRepository
   @override
   Future<void> saveHideWeightTracking(bool hidden) =>
       _invokeIgnoreMissing('saveHideWeightTracking', {'hidden': hidden});
+
+  @override
+  Future<void> saveLockVaultOnAppOpen(bool enabled) =>
+      _invokeIgnoreMissing('saveLockVaultOnAppOpen', {'enabled': enabled});
 
   @override
   Future<void> saveLastBackupAt(DateTime? timestamp) =>
@@ -231,6 +237,11 @@ final class LocalMemoryPreferencesRepository
   @override
   Future<void> saveHideWeightTracking(bool hidden) async {
     _current = _current.copyWith(hideWeightTracking: hidden);
+  }
+
+  @override
+  Future<void> saveLockVaultOnAppOpen(bool enabled) async {
+    _current = _current.copyWith(lockVaultOnAppOpen: enabled);
   }
 
   @override

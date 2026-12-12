@@ -1848,5 +1848,9 @@
   "weightOptionalValidationError": "Enter a valid weight (20-400 kg or equivalent), or leave blank.",
   "@weightOptionalValidationError": { "description": "Validation error for optional weight input." },
   "privacyUnitsSectionTitle": "Weight & Height Units",
-  "@privacyUnitsSectionTitle": { "description": "Units card title inside Privacy & Vault." }
+  "@privacyUnitsSectionTitle": { "description": "Units card title inside Privacy & Vault." },
+  "lockVaultOnAppOpenLabel": "Require Vault Unlock on Open",
+  "@lockVaultOnAppOpenLabel": { "description": "Toggle label requiring biometric/passcode unlock before opening the encrypted vault." },
+  "lockVaultOnAppOpenSubtitle": "Ask for biometrics or device passcode when opening Snapara. On-device SQLCipher encryption stays active either way.",
+  "@lockVaultOnAppOpenSubtitle": { "description": "Helper subtitle for the optional app-open vault lock toggle." }
 }

@@ -198,6 +198,7 @@ final class PrivateVaultSessionController extends ChangeNotifier
     required bool interactiveUnlock,
     required String promptTitle,
     required String promptSubtitle,
+    bool requireBiometricUnlock = true,
   }) async {
     final identity = productionIdentity(uid);
     if (_identity != identity) {
@@ -219,52 +220,70 @@ final class PrivateVaultSessionController extends ChangeNotifier
     if (_disposed || generation != _generation || _identity != identity) {
       throw const StorageException(StorageFailure.locked);
     }
-    if (facts == null) {
-      _presence.updateSecurity(DeviceSecurity.unavailable);
-      throw const StorageException(StorageFailure.unavailable);
-    }
-    if (!facts.credentialConfigured) {
-      _presence.updateSecurity(DeviceSecurity.credentialRequired);
-      throw const StorageException(StorageFailure.locked);
-    }
-    if (facts.deviceLocked) {
-      _presence.updateSecurity(DeviceSecurity.locked);
-      throw const StorageException(StorageFailure.locked);
-    }
-    _presence.updateSecurity(DeviceSecurity.ready);
 
-    if (!_presence.permits(identity)) {
-      if (!interactiveUnlock && _userCanceledLastPrompt) {
+    if (requireBiometricUnlock) {
+      if (facts == null) {
+        _presence.updateSecurity(DeviceSecurity.unavailable);
+        throw const StorageException(StorageFailure.unavailable);
+      }
+      if (!facts.credentialConfigured) {
+        _presence.updateSecurity(DeviceSecurity.credentialRequired);
         throw const StorageException(StorageFailure.locked);
       }
-      final request = _presence.begin();
-      if (request == null) {
+      if (facts.deviceLocked) {
+        _presence.updateSecurity(DeviceSecurity.locked);
         throw const StorageException(StorageFailure.locked);
       }
-      final authenticated = await _gateway.authenticateUser(
-        account: uid,
-        title: promptTitle,
-        subtitle: promptSubtitle,
-      );
-      if (_disposed || generation != _generation || _identity != identity) {
-        _presence.revoke();
+      _presence.updateSecurity(DeviceSecurity.ready);
+
+      if (!_presence.permits(identity)) {
+        if (!interactiveUnlock && _userCanceledLastPrompt) {
+          throw const StorageException(StorageFailure.locked);
+        }
+        final request = _presence.begin();
+        if (request == null) {
+          throw const StorageException(StorageFailure.locked);
+        }
+        final authenticated = await _gateway.authenticateUser(
+          account: uid,
+          title: promptTitle,
+          subtitle: promptSubtitle,
+        );
+        if (_disposed || generation != _generation || _identity != identity) {
+          _presence.revoke();
+          throw const StorageException(StorageFailure.locked);
+        }
+        _presence.complete(request, authenticated: authenticated);
+        if (!authenticated) {
+          _userCanceledLastPrompt = true;
+          throw const StorageException(StorageFailure.locked);
+        }
+        _userCanceledLastPrompt = false;
+        if (!_presence.permits(identity) && observeAppLifecycle) {
+          await _waitForForegroundResume();
+        }
+        if (_disposed ||
+            generation != _generation ||
+            _identity != identity ||
+            !_presence.permits(identity)) {
+          throw const StorageException(StorageFailure.locked);
+        }
+      }
+    } else {
+      if (observeAppLifecycle &&
+          _visibility == PrivateAppVisibility.background) {
         throw const StorageException(StorageFailure.locked);
       }
-      _presence.complete(request, authenticated: authenticated);
-      if (!authenticated) {
-        _userCanceledLastPrompt = true;
-        throw const StorageException(StorageFailure.locked);
+      if (facts != null) {
+        _presence.updateSecurity(
+          facts.deviceLocked
+              ? DeviceSecurity.locked
+              : (facts.credentialConfigured
+                  ? DeviceSecurity.ready
+                  : DeviceSecurity.credentialRequired),
+        );
       }
       _userCanceledLastPrompt = false;
-      if (!_presence.permits(identity) && observeAppLifecycle) {
-        await _waitForForegroundResume();
-      }
-      if (_disposed ||
-          generation != _generation ||
-          _identity != identity ||
-          !_presence.permits(identity)) {
-        throw const StorageException(StorageFailure.locked);
-      }
     }
 
     if (!_vaultOpen) {

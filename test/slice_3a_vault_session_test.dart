@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:snapara_app/app/snapara_app.dart';
 import 'package:snapara_app/features/authentication/data/authentication_repository.dart';
@@ -254,12 +255,16 @@ void main() {
   });
 
   testWidgets(
-    'MyApp locks vault on pause, unlocks on tap, and enforces offline grant policy',
+    'MyApp enters directly by default (even without biometric prompt), requires Unlock Vault when lockVaultOnAppOpen is enabled, and enforces offline grant policy',
     (tester) async {
       final auth = _FakeAuthRepo();
       final gateway = _FakeVaultGateway();
       addTearDown(auth.close);
 
+      // Default lockVaultOnAppOpen == false: verified user enters straight into workspace
+      // with encrypted SQLCipher vault open, without triggering BiometricPrompt.
+      gateway.nextAuthResult = false;
+      gateway.credentialConfigured = false;
       await tester.pumpWidget(
         MyApp(
           authentication: auth,
@@ -270,27 +275,31 @@ void main() {
         ),
       );
 
-      // Verified online user authenticates and opens workspace.
       auth.checks['uid-offline-test'] = () async => true;
       auth.emitAccount('uid-offline-test');
       await tester.pumpAndSettle();
       expect(find.text('Today’s journey'), findsOneWidget);
+      expect(gateway.authCalls, 0);
+      expect(gateway.opened?.account, 'uid-offline-test');
       expect(gateway.savedGrants['uid-offline-test'], isNotNull);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
 
-      // User backgrounds app -> vault locks cleanly; returning shows Unlock button until user taps it.
+      // When lockVaultOnAppOpen == true: pausing closes vault and resuming requires Unlock Vault.
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       final lifecycleAuth = _FakeAuthRepo();
       addTearDown(lifecycleAuth.close);
+      final lockedPrefs = LocalMemoryPreferencesRepository();
+      await lockedPrefs.saveLockVaultOnAppOpen(true);
+      gateway.credentialConfigured = true;
       gateway.nextAuthResult = true;
       await tester.pumpWidget(
         MyApp(
           key: const ValueKey('lifecycle-app'),
           authentication: lifecycleAuth,
           accountBoundary: const _ActiveAccountBoundaryRepository(),
-          preferences: LocalMemoryPreferencesRepository(),
+          preferences: lockedPrefs,
           vaultGateway: gateway,
         ),
       );
@@ -308,6 +317,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Biometric Unlock'), findsOneWidget);
       expect(find.text('No active journey yet'), findsNothing);
+
+      // Protected /profile sub-route redirects to Unlock Vault while locked.
+      final router =
+          tester.widget<MaterialApp>(find.byType(MaterialApp)).routerConfig
+              as GoRouter;
+      router.go('/profile');
+      await tester.pumpAndSettle();
+      expect(find.text('Biometric Unlock'), findsOneWidget);
 
       gateway.nextAuthResult = true;
       await tester.tap(find.text('Biometric Unlock'));
@@ -355,6 +372,7 @@ final class _FakeVaultGateway implements PrivateVaultGateway {
   bool credentialConfigured = true;
   bool deviceLocked = false;
   bool nextAuthResult = true;
+  int authCalls = 0;
   int openCalls = 0;
   int closeCalls = 0;
   StorageIdentity? opened;
@@ -378,7 +396,10 @@ final class _FakeVaultGateway implements PrivateVaultGateway {
     required String account,
     required String title,
     required String subtitle,
-  }) async => nextAuthResult;
+  }) async {
+    authCalls++;
+    return nextAuthResult;
+  }
 
   @override
   Future<void> saveOfflineGrant({

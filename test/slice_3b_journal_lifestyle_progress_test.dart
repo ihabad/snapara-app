@@ -197,6 +197,8 @@ void main() {
     (tester) async {
       final auth = _FakeAuthRepo();
       final gateway = _InMemoryCatalogVaultGateway();
+      final prefs = LocalMemoryPreferencesRepository();
+      await prefs.saveLockVaultOnAppOpen(true);
       addTearDown(auth.close);
 
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -204,7 +206,7 @@ void main() {
         MyApp(
           authentication: auth,
           accountBoundary: const _ActiveAccountBoundaryRepository(),
-          preferences: LocalMemoryPreferencesRepository(),
+          preferences: prefs,
           vaultGateway: gateway,
         ),
       );

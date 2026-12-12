@@ -104,10 +104,12 @@ class SnaparaSwitchRow extends StatelessWidget {
     required this.label,
     required this.value,
     required this.onChanged,
+    this.subtitle,
     super.key,
   });
 
   final String label;
+  final String? subtitle;
   final bool value;
   final ValueChanged<bool> onChanged;
 
@@ -117,6 +119,9 @@ class SnaparaSwitchRow extends StatelessWidget {
     activeThumbColor: context.palette.surface,
     activeTrackColor: context.palette.primary,
     title: Text(label, style: context.readingText),
+    subtitle: subtitle == null
+        ? null
+        : Text(subtitle!, style: context.secondaryText),
     value: value,
     onChanged: onChanged,
   );

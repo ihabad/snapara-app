@@ -15,6 +15,7 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import com.example.snapara_app.PreferencesBridge
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -447,11 +448,13 @@ internal class VaultHost private constructor(
             }
             "open" -> {
                 val identity = ProductionIdentity(arg("account"))
-                val verified = verifiedForEpoch
-                if (verified == null || verified.owner !== owner ||
-                    verified.account != identity.account || verified.epoch !== epoch
-                ) {
-                    fail("locked")
+                if (PreferencesBridge.isLockVaultOnAppOpen(context)) {
+                    val verified = verifiedForEpoch
+                    if (verified == null || verified.owner !== owner ||
+                        verified.account != identity.account || verified.epoch !== epoch
+                    ) {
+                        fail("locked")
+                    }
                 }
                 close()
                 if (!root.isDirectory && !root.mkdirs()) fail("recovery")

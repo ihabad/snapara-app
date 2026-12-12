@@ -589,6 +589,18 @@ class ProfilePage extends StatelessWidget {
                         ),
                       ),
                     ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: SnaparaSpace.lg,
+                      ),
+                      child: SnaparaSwitchRow(
+                        label: s.lockVaultOnAppOpenLabel,
+                        subtitle: s.lockVaultOnAppOpenSubtitle,
+                        value: preferences.lockVaultOnAppOpen,
+                        onChanged: preferences.setLockVaultOnAppOpen,
+                      ),
+                    ),
+                    const SnaparaDivider(indent: SnaparaSpace.lg),
                     _ProfileNavRow(
                       title: s.settingsPrivacyAndVault,
                       subtitle: s.privacyTransparencyTitle,

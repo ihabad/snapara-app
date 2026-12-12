@@ -688,5 +688,7 @@
   "journeyHeightOptional": "Tinggi badan ({unit}, opsional)",
   "heightOptionalValidationError": "Masukkan tinggi yang valid (50–280 cm atau setara), atau kosongkan.",
   "weightOptionalValidationError": "Masukkan berat yang valid (20–400 kg atau setara), atau kosongkan.",
-  "privacyUnitsSectionTitle": "Satuan Berat & Tinggi"
+  "privacyUnitsSectionTitle": "Satuan Berat & Tinggi",
+  "lockVaultOnAppOpenLabel": "Wajibkan buka brankas saat aplikasi dibuka",
+  "lockVaultOnAppOpenSubtitle": "Minta biometrik atau kode sandi perangkat saat membuka Snapara. Enkripsi SQLCipher di perangkat tetap selalu aktif."
 }

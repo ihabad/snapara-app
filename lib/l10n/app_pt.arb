@@ -688,5 +688,7 @@
   "journeyHeightOptional": "Altura ({unit}, opcional)",
   "heightOptionalValidationError": "Introduza uma altura válida (50–280 cm ou equivalente) ou deixe em branco.",
   "weightOptionalValidationError": "Introduza um peso válido (20–400 kg ou equivalente) ou deixe em branco.",
-  "privacyUnitsSectionTitle": "Unidades de Peso e Altura"
+  "privacyUnitsSectionTitle": "Unidades de Peso e Altura",
+  "lockVaultOnAppOpenLabel": "Pedir desbloqueio do cofre ao abrir",
+  "lockVaultOnAppOpenSubtitle": "Solicitar biometria ou código do dispositivo ao abrir a Snapara. A encriptação SQLCipher local permanece sempre ativa."
 }

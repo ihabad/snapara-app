@@ -10,10 +10,12 @@ final class VaultWorkspaceRepository implements WorkspaceRepository {
   VaultWorkspaceRepository({
     required this.session,
     required this.isOnlineVerified,
+    this.requireBiometricUnlock,
   });
 
   final PrivateVaultSessionController session;
   final bool Function() isOnlineVerified;
+  final bool Function()? requireBiometricUnlock;
 
   String promptTitle = 'Unlock Snapara private vault';
   String promptSubtitle =
@@ -41,6 +43,7 @@ final class VaultWorkspaceRepository implements WorkspaceRepository {
       interactiveUnlock: interactiveUnlock,
       promptTitle: promptTitle,
       promptSubtitle: promptSubtitle,
+      requireBiometricUnlock: requireBiometricUnlock?.call() ?? true,
     );
     return WorkspaceOverview(
       uid: uid,

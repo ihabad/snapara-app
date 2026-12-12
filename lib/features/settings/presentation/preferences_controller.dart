@@ -14,7 +14,9 @@ final class PreferencesController extends ChangeNotifier {
   AppPreferences _preferences = const AppPreferences();
   int _generation = 0;
   bool _disposed = false;
+  bool _loaded = false;
 
+  bool get loaded => _loaded;
   ThemeMode get themeMode => _preferences.themeMode;
   Locale? get locale => _preferences.locale;
   WeightUnit get weightUnit => _preferences.weightUnit;
@@ -32,6 +34,7 @@ final class PreferencesController extends ChangeNotifier {
   bool get milestoneAlertsEnabled => _preferences.milestoneAlertsEnabled;
   bool get securityNotificationsEnabled =>
       _preferences.securityNotificationsEnabled;
+  bool get lockVaultOnAppOpen => _preferences.lockVaultOnAppOpen;
 
   Future<void> _load() async {
     final generation = ++_generation;
@@ -39,9 +42,13 @@ final class PreferencesController extends ChangeNotifier {
       final loaded = await _repository.load();
       if (_disposed || generation != _generation) return;
       _preferences = loaded;
-      notifyListeners();
     } catch (_) {
       // Keep default appearance and display settings if local read fails.
+    } finally {
+      if (!_disposed) {
+        _loaded = true;
+        notifyListeners();
+      }
     }
   }
 
@@ -76,6 +83,12 @@ final class PreferencesController extends ChangeNotifier {
     changed: hidden != _preferences.hideWeightTracking,
     next: () => _preferences.copyWith(hideWeightTracking: hidden),
     persist: () => _repository.saveHideWeightTracking(hidden),
+  );
+
+  Future<void> setLockVaultOnAppOpen(bool enabled) => _update(
+    changed: enabled != _preferences.lockVaultOnAppOpen,
+    next: () => _preferences.copyWith(lockVaultOnAppOpen: enabled),
+    persist: () => _repository.saveLockVaultOnAppOpen(enabled),
   );
 
   Future<void> setLastBackupAt(DateTime? timestamp) => _update(

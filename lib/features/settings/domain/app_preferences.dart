@@ -67,6 +67,7 @@ final class AppPreferences {
     this.weeklyProgressEnabled = true,
     this.milestoneAlertsEnabled = true,
     this.securityNotificationsEnabled = true,
+    this.lockVaultOnAppOpen = false,
   });
 
   final ThemeMode themeMode;
@@ -85,6 +86,7 @@ final class AppPreferences {
   final bool weeklyProgressEnabled;
   final bool milestoneAlertsEnabled;
   final bool securityNotificationsEnabled;
+  final bool lockVaultOnAppOpen;
 
   static const supportedLocales = [
     Locale('en'),
@@ -114,6 +116,7 @@ final class AppPreferences {
     bool? weeklyProgressEnabled,
     bool? milestoneAlertsEnabled,
     bool? securityNotificationsEnabled,
+    bool? lockVaultOnAppOpen,
   }) => AppPreferences(
     themeMode: themeMode ?? this.themeMode,
     locale: clearLocale ? null : (locale ?? this.locale),
@@ -133,6 +136,7 @@ final class AppPreferences {
         milestoneAlertsEnabled ?? this.milestoneAlertsEnabled,
     securityNotificationsEnabled:
         securityNotificationsEnabled ?? this.securityNotificationsEnabled,
+    lockVaultOnAppOpen: lockVaultOnAppOpen ?? this.lockVaultOnAppOpen,
   );
 
   @override
@@ -154,7 +158,8 @@ final class AppPreferences {
           dailyCheckInMinute == other.dailyCheckInMinute &&
           weeklyProgressEnabled == other.weeklyProgressEnabled &&
           milestoneAlertsEnabled == other.milestoneAlertsEnabled &&
-          securityNotificationsEnabled == other.securityNotificationsEnabled;
+          securityNotificationsEnabled == other.securityNotificationsEnabled &&
+          lockVaultOnAppOpen == other.lockVaultOnAppOpen;
 
   @override
   int get hashCode => Object.hash(
@@ -174,5 +179,6 @@ final class AppPreferences {
     weeklyProgressEnabled,
     milestoneAlertsEnabled,
     securityNotificationsEnabled,
+    lockVaultOnAppOpen,
   );
 }

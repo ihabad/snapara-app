@@ -688,5 +688,7 @@
   "journeyHeightOptional": "ส่วนสูง ({unit}, ไม่บังคับ)",
   "heightOptionalValidationError": "กรอกส่วนสูงที่ถูกต้อง (50–280 ซม. หรือเทียบเท่า) หรือเว้นว่างไว้",
   "weightOptionalValidationError": "กรอกน้ำหนักที่ถูกต้อง (20–400 กก. หรือเทียบเท่า) หรือเว้นว่างไว้",
-  "privacyUnitsSectionTitle": "หน่วยน้ำหนักและส่วนสูง"
+  "privacyUnitsSectionTitle": "หน่วยน้ำหนักและส่วนสูง",
+  "lockVaultOnAppOpenLabel": "ต้องปลดล็อกตู้นิรภัยเมื่อเปิดแอป",
+  "lockVaultOnAppOpenSubtitle": "ขอสแกนชีวมิติหรือรหัสผ่านอุปกรณ์ทุกครั้งที่เปิด Snapara การเข้ารหัส SQLCipher บนเครื่องยังคงทำงานตลอดเวลา"
 }

@@ -397,6 +397,9 @@ final class _InMemoryPrivacyPrefsRepo
   Future<void> saveHideWeightTracking(bool hidden) async =>
       _prefs = _prefs.copyWith(hideWeightTracking: hidden);
   @override
+  Future<void> saveLockVaultOnAppOpen(bool enabled) async =>
+      _prefs = _prefs.copyWith(lockVaultOnAppOpen: enabled);
+  @override
   Future<void> saveLastBackupAt(DateTime? timestamp) async => _prefs = _prefs
       .copyWith(lastBackupAt: timestamp, clearLastBackupAt: timestamp == null);
   @override
