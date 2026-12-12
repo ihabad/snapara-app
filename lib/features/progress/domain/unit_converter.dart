@@ -17,6 +17,8 @@ abstract final class UnitConverter {
   static const int gentleDailyDeltaGrams = 5000;
   static const int minMeasurementMm = 10;
   static const int maxMeasurementMm = 3000;
+  static const int minHeightMm = 500;
+  static const int maxHeightMm = 2800;
 
   static const double gramsPerPound = 453.59237;
   static const double mmPerInch = 25.4;
@@ -122,8 +124,63 @@ abstract final class UnitConverter {
   static double mmToCm(int mm) => mm / 10.0;
   static double mmToInches(int mm) => mm / mmPerInch;
 
-  static int? parseLengthInputToMm(String raw, LengthUnit unit) {
+  static ({int feet, double inches}) splitMmToFeetInches(int mm) {
+    final totalInches = mmToInches(mm);
+    var feet = totalInches ~/ 12;
+    var remInches = ((totalInches - (feet * 12)) * 10.0).round() / 10.0;
+    if (remInches >= 12.0) {
+      feet += 1;
+      remInches = 0.0;
+    }
+    if (remInches < 0) remInches = 0.0;
+    return (feet: feet, inches: remInches);
+  }
+
+  static int? parseFeetInchesToMm(
+    int feet,
+    double inches, {
+    bool heightRange = false,
+  }) {
+    if (feet < 0 || inches.isNaN || inches.isInfinite || inches < 0 || inches >= 12.0) {
+      return null;
+    }
+    final mm = ((feet * 12.0 + inches) * mmPerInch).round();
+    final minMm = heightRange ? minHeightMm : minMeasurementMm;
+    final maxMm = heightRange ? maxHeightMm : maxMeasurementMm;
+    if (mm < minMm || mm > maxMm) return null;
+    return mm;
+  }
+
+  static int? parseLengthInputToMm(
+    String raw,
+    LengthUnit unit, {
+    bool heightRange = false,
+  }) {
     final normalized = raw.trim().replaceAll(',', '.');
+    if (normalized.isEmpty) return null;
+    final minMm = heightRange ? minHeightMm : minMeasurementMm;
+    final maxMm = heightRange ? maxHeightMm : maxMeasurementMm;
+    if (unit == LengthUnit.ftIn) {
+      final compound = RegExp(
+        r"""^\s*(\d+)\s*(?:ft|')\s*(\d+(?:\.\d+)?)\s*(?:in|")?\s*$""",
+        caseSensitive: false,
+      ).firstMatch(normalized);
+      if (compound != null) {
+        final feet = int.tryParse(compound.group(1)!);
+        final inches = double.tryParse(compound.group(2)!);
+        if (feet == null || inches == null) return null;
+        return parseFeetInchesToMm(feet, inches, heightRange: heightRange);
+      }
+      final spaced = RegExp(r'^\s*(\d+)\s+(\d+(?:\.\d+)?)\s*$').firstMatch(
+        normalized,
+      );
+      if (spaced != null) {
+        final feet = int.tryParse(spaced.group(1)!);
+        final inches = double.tryParse(spaced.group(2)!);
+        if (feet == null || inches == null) return null;
+        return parseFeetInchesToMm(feet, inches, heightRange: heightRange);
+      }
+    }
     final parsed = double.tryParse(normalized);
     if (parsed == null || parsed.isNaN || parsed.isInfinite) return null;
     final mm = switch (unit) {
@@ -131,7 +188,7 @@ abstract final class UnitConverter {
       LengthUnit.inch => (parsed * mmPerInch).round(),
       LengthUnit.ftIn => (parsed * 12.0 * mmPerInch).round(),
     };
-    if (mm < minMeasurementMm || mm > maxMeasurementMm) return null;
+    if (mm < minMm || mm > maxMm) return null;
     return mm;
   }
 
@@ -139,7 +196,11 @@ abstract final class UnitConverter {
       switch (unit) {
         LengthUnit.cm => mmToCm(mm).toStringAsFixed(1),
         LengthUnit.inch => mmToInches(mm).toStringAsFixed(1),
-        LengthUnit.ftIn => (mmToInches(mm) / 12.0).toStringAsFixed(1),
+        LengthUnit.ftIn =>
+          () {
+            final parts = splitMmToFeetInches(mm);
+            return '${parts.feet} ${parts.inches.toStringAsFixed(1)}';
+          }(),
       };
 
   static String formatLength(int mm, LengthUnit unit, {String? locale}) {
@@ -149,10 +210,8 @@ abstract final class UnitConverter {
       LengthUnit.inch => '${numFmt.format(mmToInches(mm))} in',
       LengthUnit.ftIn =>
         () {
-          final totalIn = mmToInches(mm);
-          final ft = totalIn ~/ 12;
-          final remIn = totalIn - (ft * 12);
-          return '$ft ft ${numFmt.format(remIn)} in';
+          final parts = splitMmToFeetInches(mm);
+          return '${parts.feet} ft ${numFmt.format(parts.inches)} in';
         }(),
     };
   }

@@ -677,5 +677,16 @@
   "aboutRateSnapara": "Avaliar o Snapara",
   "aboutTermsBody": "O Snapara é apenas para diário pessoal de bem-estar e acompanhamento visual. Você mantém controle total sobre os registros criptografados locais.",
   "aboutFaqBody": "Onde as fotos ficam salvas? Criptografadas no armazenamento privado do dispositivo (SQLCipher e libsodium), nunca enviadas à nuvem.\n\nO backup criptografado inclui Grátis e Pro? Sim—Grátis ($0) e Pro ($9.99/mês ou $39.99/ano) incluem .snaparabak.\n\nApagar o cofre local exclui minha conta? Não—a exclusão de conta é separada e exige reautenticação online.",
-  "aboutRatePendingBody": "O link de avaliação abrirá a Google Play ou App Store quando a loja pública estiver no ar."
+  "aboutRatePendingBody": "O link de avaliação abrirá a Google Play ou App Store quando a loja pública estiver no ar.",
+  "measurementMetricHeight": "Altura",
+  "unitsHeightTitle": "Unidade de altura",
+  "unitsFeetLabel": "Pés (ft)",
+  "unitsInchesLabel": "Polegadas (in)",
+  "heightSectionTitle": "Altura",
+  "heightLogAction": "Registrar altura",
+  "journeyStartingWeightOptional": "Peso inicial ({unit}, opcional)",
+  "journeyHeightOptional": "Altura ({unit}, opcional)",
+  "heightOptionalValidationError": "Informe uma altura válida (50–280 cm ou equivalente) ou deixe em branco.",
+  "weightOptionalValidationError": "Informe um peso válido (20–400 kg ou equivalente) ou deixe em branco.",
+  "privacyUnitsSectionTitle": "Unidades de Peso e Altura"
 }

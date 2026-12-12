@@ -677,5 +677,16 @@
   "aboutRateSnapara": "Đánh giá Snapara",
   "aboutTermsBody": "Snapara chỉ phục vụ nhật ký sức khỏe cá nhân và theo dõi tiến trình trực quan. Bạn giữ toàn quyền kiểm soát dữ liệu mã hóa trên thiết bị.",
   "aboutFaqBody": "Ảnh được lưu ở đâu? Được mã hóa chặt chẽ trong bộ nhớ riêng trên thiết bị (SQLCipher & libsodium), không tải lên đám mây.\n\nSao lưu mã hóa có ở cả Miễn phí và Pro không? Có—cả Miễn phí ($0) và Pro ($9.99/tháng hoặc $39.99/năm) đều hỗ trợ .snaparabak.\n\nXóa kho cục bộ có xóa tài khoản không? Không—xóa tài khoản tách riêng và yêu cầu xác thực trực tuyến lại.",
-  "aboutRatePendingBody": "Liên kết đánh giá sẽ mở Google Play hoặc App Store khi ứng dụng phát hành công khai."
+  "aboutRatePendingBody": "Liên kết đánh giá sẽ mở Google Play hoặc App Store khi ứng dụng phát hành công khai.",
+  "measurementMetricHeight": "Chiều cao",
+  "unitsHeightTitle": "Đơn vị chiều cao",
+  "unitsFeetLabel": "Feet (ft)",
+  "unitsInchesLabel": "Inch (in)",
+  "heightSectionTitle": "Chiều cao",
+  "heightLogAction": "Ghi chiều cao",
+  "journeyStartingWeightOptional": "Cân nặng ban đầu ({unit}, không bắt buộc)",
+  "journeyHeightOptional": "Chiều cao ({unit}, không bắt buộc)",
+  "heightOptionalValidationError": "Nhập chiều cao hợp lệ (50–280 cm hoặc tương đương), hoặc để trống.",
+  "weightOptionalValidationError": "Nhập cân nặng hợp lệ (20–400 kg hoặc tương đương), hoặc để trống.",
+  "privacyUnitsSectionTitle": "Đơn vị Cân nặng & Chiều cao"
 }

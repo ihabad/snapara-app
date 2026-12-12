@@ -677,5 +677,16 @@
   "aboutRateSnapara": "ให้คะแนน Snapara",
   "aboutTermsBody": "Snapara มีไว้เพื่อการบันทึกสุขภาพส่วนตัวและการติดตามพัฒนาการด้วยภาพเท่านั้น คุณเป็นผู้ควบคุมข้อมูลเข้ารหัสและการส่งออกด้วยตนเอง",
   "aboutFaqBody": "ภาพเก็บไว้ที่ไหน? เข้ารหัสในพื้นที่ส่วนตัวบนอุปกรณ์ (SQLCipher และ libsodium) ไม่มีการอัปโหลดขึ้นคลาวด์\n\nการสำรองข้อมูลเข้ารหัสใช้ได้ทั้งฟรีและ Pro ไหม? ใช่ ทั้งแผนฟรี ($0) และ Pro ($9.99/เดือน หรือ $39.99/ปี) รองรับ .snaparabak\n\nลบตู้นิรภัยจะลบบัญชีไหม? ไม่ การลบบัญชีแยกต่างหากและต้องยืนยันตัวตนออนไลน์ใหม่",
-  "aboutRatePendingBody": "ลิงก์ให้คะแนนจะเปิด Google Play หรือ App Store เมื่อแอปเผยแพร่สู่สาธารณะแล้ว"
+  "aboutRatePendingBody": "ลิงก์ให้คะแนนจะเปิด Google Play หรือ App Store เมื่อแอปเผยแพร่สู่สาธารณะแล้ว",
+  "measurementMetricHeight": "ส่วนสูง",
+  "unitsHeightTitle": "หน่วยส่วนสูง",
+  "unitsFeetLabel": "ฟุต (ft)",
+  "unitsInchesLabel": "นิ้ว (in)",
+  "heightSectionTitle": "ส่วนสูง",
+  "heightLogAction": "บันทึกส่วนสูง",
+  "journeyStartingWeightOptional": "น้ำหนักเริ่มต้น ({unit}, ไม่บังคับ)",
+  "journeyHeightOptional": "ส่วนสูง ({unit}, ไม่บังคับ)",
+  "heightOptionalValidationError": "กรอกส่วนสูงที่ถูกต้อง (50–280 ซม. หรือเทียบเท่า) หรือเว้นว่างไว้",
+  "weightOptionalValidationError": "กรอกน้ำหนักที่ถูกต้อง (20–400 กก. หรือเทียบเท่า) หรือเว้นว่างไว้",
+  "privacyUnitsSectionTitle": "หน่วยน้ำหนักและส่วนสูง"
 }

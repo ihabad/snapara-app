@@ -10,6 +10,7 @@ internal object JournalCatalogDao {
     private val mealSlots = setOf("breakfast", "lunch", "dinner", "snack", "other")
     private val activityTypes = setOf("walk", "run", "strength", "mobility", "cycling", "other")
     private val standardMetrics = setOf(
+        "height",
         "waist",
         "chest",
         "hips",
@@ -781,7 +782,11 @@ internal object JournalCatalogDao {
         val cleanJourney = requireJourneyExists(db, journeyId)
         val cleanRecordedAt = requireTimestamp(recordedAt)
         val cleanMetric = requireMetric(metric)
-        if (valueMillimeters !in 10..3000) fail("invalidMedia")
+        if (cleanMetric == "height") {
+            if (valueMillimeters !in 500..2800) fail("invalidMedia")
+        } else if (valueMillimeters !in 10..3000) {
+            fail("invalidMedia")
+        }
         val cleanNote = cleanNote(note)
         val recordId = id?.let(::requireOpaque) ?: newOpaqueId()
         val now = System.currentTimeMillis()

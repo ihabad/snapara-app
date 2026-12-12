@@ -12,6 +12,7 @@ enum ProgressRange {
 }
 
 enum MeasurementMetric {
+  height('height'),
   waist('waist'),
   chest('chest'),
   hips('hips'),

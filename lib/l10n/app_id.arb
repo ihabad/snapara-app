@@ -677,5 +677,16 @@
   "aboutRateSnapara": "Beri Nilai Snapara",
   "aboutTermsBody": "Snapara disediakan hanya untuk catatan kebugaran pribadi dan pelacakan progres visual. Anda memegang kendali penuh atas data terenkripsi lokal.",
   "aboutFaqBody": "Di mana foto disimpan? Terenkripsi ketat di penyimpanan privat perangkat (SQLCipher & libsodium), tidak pernah diunggah ke cloud.\n\nApakah Cadangan Terenkripsi ada di Gratis dan Pro? Ya—Gratis ($0) dan Pro ($9.99/bulan atau $39.99/tahun) menyertakan .snaparabak.\n\nApakah Hapus Brankas Lokal menghapus akun? Tidak—hapus akun terpisah dan butuh verifikasi daring ulang.",
-  "aboutRatePendingBody": "Tautan penilaian akan membuka Google Play atau App Store setelah daftar toko publik tersedia."
+  "aboutRatePendingBody": "Tautan penilaian akan membuka Google Play atau App Store setelah daftar toko publik tersedia.",
+  "measurementMetricHeight": "Tinggi badan",
+  "unitsHeightTitle": "Satuan tinggi",
+  "unitsFeetLabel": "Kaki (ft)",
+  "unitsInchesLabel": "Inci (in)",
+  "heightSectionTitle": "Tinggi badan",
+  "heightLogAction": "Catat tinggi",
+  "journeyStartingWeightOptional": "Berat awal ({unit}, opsional)",
+  "journeyHeightOptional": "Tinggi badan ({unit}, opsional)",
+  "heightOptionalValidationError": "Masukkan tinggi yang valid (50–280 cm atau setara), atau kosongkan.",
+  "weightOptionalValidationError": "Masukkan berat yang valid (20–400 kg atau setara), atau kosongkan.",
+  "privacyUnitsSectionTitle": "Satuan Berat & Tinggi"
 }
