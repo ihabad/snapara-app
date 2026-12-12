@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import '../../private_storage/domain/private_storage.dart';
 import '../data/vault_studio_repository.dart';
@@ -190,6 +191,30 @@ final class VaultBackupController extends ChangeNotifier {
         _busy = false;
         notifyListeners();
       }
+    }
+  }
+
+  Future<bool> copyRecoveryKey(String key) async {
+    if (_disposed || key.isEmpty) return false;
+    try {
+      if (_repository case final SensitiveClipboardWriter writer) {
+        await writer.copySensitiveText(key);
+      } else {
+        await Clipboard.setData(ClipboardData(text: key));
+      }
+      return true;
+    } on StorageException catch (e) {
+      if (!_disposed) {
+        _error = e.failure;
+        notifyListeners();
+      }
+      return false;
+    } catch (_) {
+      if (!_disposed) {
+        _error = StorageFailure.unavailable;
+        notifyListeners();
+      }
+      return false;
     }
   }
 

@@ -129,16 +129,6 @@ final class VaultProfileSettings {
   final int? heightMillimeters;
   final bool showBmi;
   final int updatedAtMs;
-
-  double? computeBmiForGrams(int weightGrams) {
-    final hMm = heightMillimeters;
-    if (hMm == null || hMm < 1000 || hMm > 2500 || weightGrams <= 0) {
-      return null;
-    }
-    final kg = weightGrams / 1000.0;
-    final meters = hMm / 1000.0;
-    return kg / (meters * meters);
-  }
 }
 
 final class StudioRangeSummary {

@@ -26,6 +26,17 @@ internal object JournalCatalogDao {
         "neck",
     )
     private val customMetricRegex = Regex("custom:[A-Za-z0-9 _-]{1,32}")
+    private val derivativeKinds = setOf("archive_thumb", "aligned", "thumb")
+    private val timelineEventTypes = setOf(
+        "photo",
+        "nutrition",
+        "sleep",
+        "activity",
+        "habit",
+        "weight",
+        "measurement",
+    )
+    private val sha256Hex = Regex("[0-9a-f]{64}")
     private const val maxTimestampMs = 4102444800000L
 
     private fun requireOpaque(id: String): String =
@@ -1350,17 +1361,30 @@ internal object JournalCatalogDao {
             val journeys = root.optJSONArray("journeys") ?: JSONArray()
             for (i in 0 until journeys.length()) {
                 val r = journeys.getJSONObject(i)
+                val title = cleanText(r.getString("title"), 80)
+                val goalType = r.getString("goal_type").also {
+                    if (it !in goalTypes) fail("invalidMedia")
+                }
+                val startedAt = requireTimestamp(r.getLong("started_at"))
+                val durationDays = optNullableInt(r, "duration_days")?.also {
+                    if (it !in 1..3650) fail("invalidMedia")
+                }
+                val createdAt = requireTimestamp(r.getLong("created_at"))
+                val updatedAt = requireTimestamp(r.getLong("updated_at"))
+                val archived = r.getInt("archived").also {
+                    if (it !in 0..1) fail("invalidMedia")
+                }
                 db.execSQL(
                     "INSERT INTO journeys(id,title,goal_type,started_at,duration_days,created_at,updated_at,archived) VALUES(?,?,?,?,?,?,?,?)",
                     arrayOf<Any?>(
                         requireOpaque(r.getString("id")),
-                        r.getString("title"),
-                        r.getString("goal_type"),
-                        r.getLong("started_at"),
-                        optNullableInt(r, "duration_days"),
-                        r.getLong("created_at"),
-                        r.getLong("updated_at"),
-                        r.getInt("archived"),
+                        title,
+                        goalType,
+                        startedAt,
+                        durationDays,
+                        createdAt,
+                        updatedAt,
+                        archived,
                     ),
                 )
             }
@@ -1368,12 +1392,16 @@ internal object JournalCatalogDao {
             val media = root.optJSONArray("media") ?: JSONArray()
             for (i in 0 until media.length()) {
                 val r = media.getJSONObject(i)
+                val size = r.getInt("size").also { if (it <= 0) fail("invalidMedia") }
+                val digest = r.getString("digest").also {
+                    if (!sha256Hex.matches(it)) fail("invalidMedia")
+                }
                 db.execSQL(
                     "INSERT INTO media(id,size,digest,parent,pending) VALUES(?,?,?,?,0)",
                     arrayOf<Any?>(
                         requireOpaque(r.getString("id")),
-                        r.getInt("size"),
-                        r.getString("digest"),
+                        size,
+                        digest,
                         optNullableString(r, "parent")?.let(::requireOpaque),
                     ),
                 )
@@ -1382,15 +1410,25 @@ internal object JournalCatalogDao {
             val captures = root.optJSONArray("capture_details") ?: JSONArray()
             for (i in 0 until captures.length()) {
                 val r = captures.getJSONObject(i)
+                val takenAt = requireTimestamp(r.getLong("taken_at"))
+                val pose = r.getString("pose").also {
+                    if (it !in setOf("front", "left", "right", "back")) fail("invalidMedia")
+                }
+                val orientation = r.getInt("orientation").also {
+                    if (it !in 1..8) fail("invalidMedia")
+                }
+                val exifDate = optNullableString(r, "exif_date")?.also {
+                    if (!CaptureDetails.exifDate.matches(it)) fail("invalidMedia")
+                }
                 db.execSQL(
                     "INSERT INTO capture_details(original,journey,taken_at,pose,orientation,exif_date) VALUES(?,?,?,?,?,?)",
                     arrayOf<Any?>(
                         requireOpaque(r.getString("original")),
                         requireOpaque(r.getString("journey")),
-                        r.getLong("taken_at"),
-                        r.getString("pose"),
-                        r.getInt("orientation"),
-                        optNullableString(r, "exif_date"),
+                        takenAt,
+                        pose,
+                        orientation,
+                        exifDate,
                     ),
                 )
             }
@@ -1398,15 +1436,21 @@ internal object JournalCatalogDao {
             val derivatives = root.optJSONArray("photo_derivatives") ?: JSONArray()
             for (i in 0 until derivatives.length()) {
                 val r = derivatives.getJSONObject(i)
+                val kind = r.getString("kind").also {
+                    if (it !in derivativeKinds) fail("invalidMedia")
+                }
+                val width = r.getInt("width").also { if (it !in 1..16_384) fail("invalidMedia") }
+                val height = r.getInt("height").also { if (it !in 1..16_384) fail("invalidMedia") }
+                val createdAt = requireTimestamp(r.getLong("created_at"))
                 db.execSQL(
                     "INSERT INTO photo_derivatives(id,original_id,kind,width,height,created_at) VALUES(?,?,?,?,?,?)",
                     arrayOf<Any?>(
                         requireOpaque(r.getString("id")),
                         requireOpaque(r.getString("original_id")),
-                        r.getString("kind"),
-                        r.getInt("width"),
-                        r.getInt("height"),
-                        r.getLong("created_at"),
+                        kind,
+                        width,
+                        height,
+                        createdAt,
                     ),
                 )
             }
@@ -1414,17 +1458,24 @@ internal object JournalCatalogDao {
             val events = root.optJSONArray("timeline_events") ?: JSONArray()
             for (i in 0 until events.length()) {
                 val r = events.getJSONObject(i)
+                val eventType = r.getString("event_type").also {
+                    if (it !in timelineEventTypes) fail("invalidMedia")
+                }
+                val occurredAt = requireTimestamp(r.getLong("occurred_at"))
+                val referenceId = optNullableString(r, "reference_id")?.let { cleanText(it, 128) }
+                val summary = cleanNote(optNullableString(r, "summary"))
+                val createdAt = requireTimestamp(r.getLong("created_at"))
                 db.execSQL(
                     "INSERT INTO timeline_events(id,journey_id,event_type,occurred_at,media_id,reference_id,summary,created_at) VALUES(?,?,?,?,?,?,?,?)",
                     arrayOf<Any?>(
                         requireOpaque(r.getString("id")),
                         requireOpaque(r.getString("journey_id")),
-                        r.getString("event_type"),
-                        r.getLong("occurred_at"),
+                        eventType,
+                        occurredAt,
                         optNullableString(r, "media_id")?.let(::requireOpaque),
-                        optNullableString(r, "reference_id"),
-                        optNullableString(r, "summary"),
-                        r.getLong("created_at"),
+                        referenceId,
+                        summary,
+                        createdAt,
                     ),
                 )
             }
@@ -1432,14 +1483,19 @@ internal object JournalCatalogDao {
             val weights = root.optJSONArray("weight_records") ?: JSONArray()
             for (i in 0 until weights.length()) {
                 val r = weights.getJSONObject(i)
+                val recordedAt = requireTimestamp(r.getLong("recorded_at"))
+                val weightGrams = r.getInt("weight_grams").also {
+                    if (it !in 20_000..400_000) fail("invalidMedia")
+                }
+                val note = cleanNote(optNullableString(r, "note"))
                 db.execSQL(
                     "INSERT INTO weight_records(id,journey_id,recorded_at,weight_grams,note) VALUES(?,?,?,?,?)",
                     arrayOf<Any?>(
                         requireOpaque(r.getString("id")),
                         requireOpaque(r.getString("journey_id")),
-                        r.getLong("recorded_at"),
-                        r.getInt("weight_grams"),
-                        optNullableString(r, "note"),
+                        recordedAt,
+                        weightGrams,
+                        note,
                     ),
                 )
             }
@@ -1447,15 +1503,22 @@ internal object JournalCatalogDao {
             val measurements = root.optJSONArray("measurement_records") ?: JSONArray()
             for (i in 0 until measurements.length()) {
                 val r = measurements.getJSONObject(i)
+                val recordedAt = requireTimestamp(r.getLong("recorded_at"))
+                val metric = requireMetric(r.getString("metric"))
+                val valueMm = r.getInt("value_millimeters").also { value ->
+                    val range = if (metric == "height") 500..2800 else 10..3000
+                    if (value !in range) fail("invalidMedia")
+                }
+                val note = cleanNote(optNullableString(r, "note"))
                 db.execSQL(
                     "INSERT INTO measurement_records(id,journey_id,recorded_at,metric,value_millimeters,note) VALUES(?,?,?,?,?,?)",
                     arrayOf<Any?>(
                         requireOpaque(r.getString("id")),
                         requireOpaque(r.getString("journey_id")),
-                        r.getLong("recorded_at"),
-                        r.getString("metric"),
-                        r.getInt("value_millimeters"),
-                        optNullableString(r, "note"),
+                        recordedAt,
+                        metric,
+                        valueMm,
+                        note,
                     ),
                 )
             }
@@ -1463,16 +1526,27 @@ internal object JournalCatalogDao {
             val nutrition = root.optJSONArray("nutrition_entries") ?: JSONArray()
             for (i in 0 until nutrition.length()) {
                 val r = nutrition.getJSONObject(i)
+                val loggedAt = requireTimestamp(r.getLong("logged_at"))
+                val mealSlot = r.getString("meal_slot").also {
+                    if (it !in mealSlots) fail("invalidMedia")
+                }
+                val calories = optNullableInt(r, "calories")?.also {
+                    if (it !in 0..20_000) fail("invalidMedia")
+                }
+                val protein = optNullableInt(r, "protein_tenths_g")?.also {
+                    if (it !in 0..10_000) fail("invalidMedia")
+                }
+                val note = cleanNote(optNullableString(r, "note"))
                 db.execSQL(
                     "INSERT INTO nutrition_entries(id,journey_id,logged_at,meal_slot,calories,protein_tenths_g,note) VALUES(?,?,?,?,?,?,?)",
                     arrayOf<Any?>(
                         requireOpaque(r.getString("id")),
                         requireOpaque(r.getString("journey_id")),
-                        r.getLong("logged_at"),
-                        r.getString("meal_slot"),
-                        optNullableInt(r, "calories"),
-                        optNullableInt(r, "protein_tenths_g"),
-                        optNullableString(r, "note"),
+                        loggedAt,
+                        mealSlot,
+                        calories,
+                        protein,
+                        note,
                     ),
                 )
             }
@@ -1480,15 +1554,23 @@ internal object JournalCatalogDao {
             val sleep = root.optJSONArray("sleep_entries") ?: JSONArray()
             for (i in 0 until sleep.length()) {
                 val r = sleep.getJSONObject(i)
+                val sleepDate = requireTimestamp(r.getLong("sleep_date"))
+                val durationMinutes = r.getInt("duration_minutes").also {
+                    if (it !in 1..1440) fail("invalidMedia")
+                }
+                val quality = r.getInt("quality").also {
+                    if (it !in 1..5) fail("invalidMedia")
+                }
+                val note = cleanNote(optNullableString(r, "note"))
                 db.execSQL(
                     "INSERT INTO sleep_entries(id,journey_id,sleep_date,duration_minutes,quality,note) VALUES(?,?,?,?,?,?)",
                     arrayOf<Any?>(
                         requireOpaque(r.getString("id")),
                         requireOpaque(r.getString("journey_id")),
-                        r.getLong("sleep_date"),
-                        r.getInt("duration_minutes"),
-                        r.getInt("quality"),
-                        optNullableString(r, "note"),
+                        sleepDate,
+                        durationMinutes,
+                        quality,
+                        note,
                     ),
                 )
             }
@@ -1496,16 +1578,27 @@ internal object JournalCatalogDao {
             val activity = root.optJSONArray("activity_entries") ?: JSONArray()
             for (i in 0 until activity.length()) {
                 val r = activity.getJSONObject(i)
+                val loggedAt = requireTimestamp(r.getLong("logged_at"))
+                val activityType = r.getString("activity_type").also {
+                    if (it !in activityTypes) fail("invalidMedia")
+                }
+                val durationMinutes = r.getInt("duration_minutes").also {
+                    if (it !in 1..1440) fail("invalidMedia")
+                }
+                val calories = optNullableInt(r, "calories")?.also {
+                    if (it !in 0..20_000) fail("invalidMedia")
+                }
+                val note = cleanNote(optNullableString(r, "note"))
                 db.execSQL(
                     "INSERT INTO activity_entries(id,journey_id,logged_at,activity_type,duration_minutes,calories,note) VALUES(?,?,?,?,?,?,?)",
                     arrayOf<Any?>(
                         requireOpaque(r.getString("id")),
                         requireOpaque(r.getString("journey_id")),
-                        r.getLong("logged_at"),
-                        r.getString("activity_type"),
-                        r.getInt("duration_minutes"),
-                        optNullableInt(r, "calories"),
-                        optNullableString(r, "note"),
+                        loggedAt,
+                        activityType,
+                        durationMinutes,
+                        calories,
+                        note,
                     ),
                 )
             }
@@ -1513,15 +1606,23 @@ internal object JournalCatalogDao {
             val habitDefs = root.optJSONArray("habit_definitions") ?: JSONArray()
             for (i in 0 until habitDefs.length()) {
                 val r = habitDefs.getJSONObject(i)
+                val title = cleanText(r.getString("title"), 60)
+                val targetPerDay = r.getInt("target_per_day").also {
+                    if (it !in 1..100) fail("invalidMedia")
+                }
+                val archived = r.getInt("archived").also {
+                    if (it !in 0..1) fail("invalidMedia")
+                }
+                val createdAt = requireTimestamp(r.getLong("created_at"))
                 db.execSQL(
                     "INSERT INTO habit_definitions(id,journey_id,title,target_per_day,archived,created_at) VALUES(?,?,?,?,?,?)",
                     arrayOf<Any?>(
                         requireOpaque(r.getString("id")),
                         requireOpaque(r.getString("journey_id")),
-                        r.getString("title"),
-                        r.getInt("target_per_day"),
-                        r.getInt("archived"),
-                        r.getLong("created_at"),
+                        title,
+                        targetPerDay,
+                        archived,
+                        createdAt,
                     ),
                 )
             }
@@ -1529,14 +1630,19 @@ internal object JournalCatalogDao {
             val habitLogs = root.optJSONArray("habit_logs") ?: JSONArray()
             for (i in 0 until habitLogs.length()) {
                 val r = habitLogs.getJSONObject(i)
+                val loggedDate = requireTimestamp(r.getLong("logged_date"))
+                val completedCount = r.getInt("completed_count").also {
+                    if (it !in 0..500) fail("invalidMedia")
+                }
+                val createdAt = requireTimestamp(r.getLong("created_at"))
                 db.execSQL(
                     "INSERT INTO habit_logs(id,habit_id,logged_date,completed_count,created_at) VALUES(?,?,?,?,?)",
                     arrayOf<Any?>(
                         requireOpaque(r.getString("id")),
                         requireOpaque(r.getString("habit_id")),
-                        r.getLong("logged_date"),
-                        r.getInt("completed_count"),
-                        r.getLong("created_at"),
+                        loggedDate,
+                        completedCount,
+                        createdAt,
                     ),
                 )
             }
@@ -1544,17 +1650,29 @@ internal object JournalCatalogDao {
             val projects = root.optJSONArray("saved_studio_projects") ?: JSONArray()
             for (i in 0 until projects.length()) {
                 val r = projects.getJSONObject(i)
+                val kind = r.getString("kind").also {
+                    if (it !in projectKinds) fail("invalidMedia")
+                }
+                val title = cleanText(r.getString("title"), 80)
+                val configJson = r.getString("config_json").also {
+                    if (it.isBlank() || it.length > 32_768) fail("invalidMedia")
+                }
+                val status = r.getString("status").also {
+                    if (it !in projectStatuses) fail("invalidMedia")
+                }
+                val createdAt = requireTimestamp(r.getLong("created_at"))
+                val updatedAt = requireTimestamp(r.getLong("updated_at"))
                 db.execSQL(
                     "INSERT INTO saved_studio_projects(id,journey_id,kind,title,config_json,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)",
                     arrayOf<Any?>(
                         requireOpaque(r.getString("id")),
                         requireOpaque(r.getString("journey_id")),
-                        r.getString("kind"),
-                        r.getString("title"),
-                        r.getString("config_json"),
-                        r.getString("status"),
-                        r.getLong("created_at"),
-                        r.getLong("updated_at"),
+                        kind,
+                        title,
+                        configJson,
+                        status,
+                        createdAt,
+                        updatedAt,
                     ),
                 )
             }
@@ -1562,12 +1680,20 @@ internal object JournalCatalogDao {
             val profile = root.optJSONArray("vault_profile_settings") ?: JSONArray()
             if (profile.length() > 0) {
                 val r = profile.getJSONObject(0)
+                val heightMm = optNullableInt(r, "height_mm")?.also {
+                    if (it !in 1000..2500) fail("invalidMedia")
+                }
+                val showBmi = r.getInt("show_bmi").also {
+                    if (it !in 0..1) fail("invalidMedia")
+                }
+                val updatedAt = optNullableLong(r, "updated_at")?.let(::requireTimestamp)
+                    ?: System.currentTimeMillis()
                 db.execSQL(
                     "INSERT OR REPLACE INTO vault_profile_settings(id,height_mm,show_bmi,updated_at) VALUES(1,?,?,?)",
                     arrayOf<Any?>(
-                        optNullableInt(r, "height_mm"),
-                        r.getInt("show_bmi"),
-                        optNullableLong(r, "updated_at") ?: System.currentTimeMillis(),
+                        heightMm,
+                        showBmi,
+                        updatedAt,
                     ),
                 )
             }

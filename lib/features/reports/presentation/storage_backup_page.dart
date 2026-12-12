@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,6 +13,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../authentication/presentation/auth_pages.dart';
 import '../../authentication/presentation/authentication_controller.dart';
 import '../../journeys/presentation/journey_controller.dart';
+import '../../private_storage/domain/private_storage.dart';
 import '../../progress/domain/progress_records.dart';
 import '../../progress/domain/unit_converter.dart';
 import '../../progress/presentation/progress_controller.dart';
@@ -109,9 +109,12 @@ class _StorageAndBackupPageState extends State<StorageAndBackupPage> {
         actions: [
           TextButton(
             onPressed: () {
-              unawaited(Clipboard.setData(ClipboardData(text: key)));
-              Navigator.pop(dialogContext);
+              unawaited(widget.backup.copyRecoveryKey(key));
             },
+            child: Text(s.backupCopyRecoveryKeyAction),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
             child: Text(s.showcaseDone),
           ),
         ],
@@ -1381,7 +1384,17 @@ class _RestoreBackupSheetState extends State<_RestoreBackupSheet> {
                       _secretCtrl.clear();
                       navigator.pop(true);
                     } else {
-                      setState(() => _errorMsg = s.labFailed);
+                      final message = switch (widget.backup.error) {
+                        StorageFailure.wrongAccount =>
+                          s.backupRestoreWrongAccountError,
+                        StorageFailure.wrongPassword =>
+                          s.backupRestoreWrongPasswordError,
+                        StorageFailure.integrity ||
+                        StorageFailure.invalidMedia =>
+                          s.backupRestoreCorruptError,
+                        _ => s.labFailed,
+                      };
+                      setState(() => _errorMsg = message);
                     }
                   },
           ),

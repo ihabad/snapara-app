@@ -5,6 +5,7 @@ import '../../../core/widgets/snapara_components.dart';
 import '../../../core/widgets/snapara_scaffold.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../authentication/presentation/auth_pages.dart';
+import '../../private_storage/domain/private_storage.dart';
 import '../../reports/presentation/vault_backup_controller.dart';
 
 class UnlockVaultView extends StatelessWidget {
@@ -318,7 +319,17 @@ class _VaultRecoveryKeySheetState extends State<_VaultRecoveryKeySheet> {
                       _keyCtrl.clear();
                       navigator.pop(true);
                     } else {
-                      setState(() => _errorText = s.labFailed);
+                      final message = switch (widget.backup.error) {
+                        StorageFailure.wrongAccount =>
+                          s.backupRestoreWrongAccountError,
+                        StorageFailure.wrongPassword =>
+                          s.backupRestoreWrongPasswordError,
+                        StorageFailure.integrity ||
+                        StorageFailure.invalidMedia =>
+                          s.backupRestoreCorruptError,
+                        _ => s.labFailed,
+                      };
+                      setState(() => _errorText = message);
                     }
                   },
           ),

@@ -401,9 +401,6 @@
   "hideIdentityExportLabel": "ซ่อนชื่อและชื่อเป้าหมาย",
   "hideDatesExportLabel": "ซ่อนวันที่จริง",
   "includeWeightOverlayLabel": "แสดงน้ำหนักบนภาพ (ปิดเป็นค่าเริ่มต้น)",
-  "bmiShowLabel": "แสดงค่าอ้างอิง BMI (ตัวเลือก)",
-  "bmiHeightLabel": "ส่วนสูง (ซม.)",
-  "bmiDisclaimer": "เพื่อการอ้างอิงทั่วไปเท่านั้น BMI ไม่ได้คำนึงถึงมวลกล้ามเนื้อ กระดูก หรือรูปร่าง และไม่ใช่การวินิจฉัยทางการแพทย์",
   "coachCheckInSummaryCopied": "สรุปเช็กอินพร้อมแล้ว",
   "storageUsedSummary": "พื้นที่จัดเก็บเข้ารหัสในเครื่อง",
   "storageOriginalsLabel": "ภาพต้นฉบับ",
@@ -690,5 +687,9 @@
   "weightOptionalValidationError": "กรอกน้ำหนักที่ถูกต้อง (20–400 กก. หรือเทียบเท่า) หรือเว้นว่างไว้",
   "privacyUnitsSectionTitle": "หน่วยน้ำหนักและส่วนสูง",
   "lockVaultOnAppOpenLabel": "ต้องปลดล็อกตู้นิรภัยเมื่อเปิดแอป",
-  "lockVaultOnAppOpenSubtitle": "ขอสแกนชีวมิติหรือรหัสผ่านอุปกรณ์ทุกครั้งที่เปิด Snapara การเข้ารหัส SQLCipher บนเครื่องยังคงทำงานตลอดเวลา"
+  "lockVaultOnAppOpenSubtitle": "ขอสแกนชีวมิติหรือรหัสผ่านอุปกรณ์ทุกครั้งที่เปิด Snapara การเข้ารหัส SQLCipher บนเครื่องยังคงทำงานตลอดเวลา",
+  "backupCopyRecoveryKeyAction": "คัดลอกคีย์",
+  "backupRestoreWrongAccountError": "ไฟล์สำรองนี้เป็นของบัญชีอื่น",
+  "backupRestoreWrongPasswordError": "รหัสผ่านหรือคีย์กู้คืนไม่ถูกต้อง",
+  "backupRestoreCorruptError": "ไฟล์สำรองเสียหายหรือไม่ถูกต้อง"
 }

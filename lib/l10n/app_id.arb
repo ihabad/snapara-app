@@ -401,9 +401,6 @@
   "hideIdentityExportLabel": "Sembunyikan nama & perjalanan",
   "hideDatesExportLabel": "Sembunyikan tanggal pasti",
   "includeWeightOverlayLabel": "Tampilkan berat di overlay (mati bawaan)",
-  "bmiShowLabel": "Tampilkan referensi BMI opsional",
-  "bmiHeightLabel": "Tinggi badan (cm)",
-  "bmiDisclaimer": "Hanya referensi umum. BMI tidak memperhitungkan otot, tulang, atau bentuk tubuh, dan bukan diagnosis medis.",
   "coachCheckInSummaryCopied": "Ringkasan check-in pelatih siap",
   "storageUsedSummary": "Penyimpanan lokal terenkripsi",
   "storageOriginalsLabel": "Foto asli",
@@ -690,5 +687,9 @@
   "weightOptionalValidationError": "Masukkan berat yang valid (20–400 kg atau setara), atau kosongkan.",
   "privacyUnitsSectionTitle": "Satuan Berat & Tinggi",
   "lockVaultOnAppOpenLabel": "Wajibkan buka brankas saat aplikasi dibuka",
-  "lockVaultOnAppOpenSubtitle": "Minta biometrik atau kode sandi perangkat saat membuka Snapara. Enkripsi SQLCipher di perangkat tetap selalu aktif."
+  "lockVaultOnAppOpenSubtitle": "Minta biometrik atau kode sandi perangkat saat membuka Snapara. Enkripsi SQLCipher di perangkat tetap selalu aktif.",
+  "backupCopyRecoveryKeyAction": "Salin kunci",
+  "backupRestoreWrongAccountError": "Cadangan ini milik akun yang berbeda.",
+  "backupRestoreWrongPasswordError": "Kata sandi atau kunci pemulihan salah.",
+  "backupRestoreCorruptError": "File cadangan rusak atau tidak valid."
 }

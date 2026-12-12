@@ -194,10 +194,6 @@ void main() {
       expect(ctrl.movieConfig?.frames.length, 3);
       // Only p1 and p3 are included initially because p2 shares sha256 with p1
       expect(ctrl.movieConfig?.includedFrames.map((f) => f.photo.id), ['p1', 'p3']);
-      expect(
-        ctrl.summary!.profileSettings.computeBmiForGrams(76000),
-        closeTo(23.45, 0.05),
-      );
 
       // Simulate failure mid-render -> saved project status transitions to interrupted
       studioRepo.failRender = true;

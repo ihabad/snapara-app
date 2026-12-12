@@ -199,6 +199,7 @@ class _MyAppState extends State<MyApp> {
       }
       _lastKnownUid = uid;
       if (_vaultSession != null) {
+        unawaited(_vaultSession.setSecureWindow(true));
         unawaited(_vaultSession.syncAccount(uid, onlineVerified: true));
       }
       unawaited(_accountBoundary.syncForUser(uid));
@@ -215,8 +216,13 @@ class _MyAppState extends State<MyApp> {
       final revokeUid = _lastKnownUid;
       _lastKnownUid = null;
       _clearDomainControllers();
-      if (_vaultSession != null && revokeUid != null) {
-        unawaited(_vaultSession.revokeAndClearAccount(revokeUid));
+      if (_vaultSession != null) {
+        unawaited(_vaultSession.setSecureWindow(false));
+        if (revokeUid != null) {
+          unawaited(_vaultSession.revokeAndClearAccount(revokeUid));
+        } else {
+          unawaited(_vaultSession.clearAllOfflineGrantsOnSignOut());
+        }
       }
       unawaited(_accountBoundary.syncForUser(null));
       return;
@@ -234,6 +240,7 @@ class _MyAppState extends State<MyApp> {
           _offlineAccessRevision.value++;
         }
         _clearDomainControllers();
+        unawaited(_vaultSession?.setSecureWindow(false));
         unawaited(_accountBoundary.syncForUser(null));
       }
     }
@@ -250,6 +257,7 @@ class _MyAppState extends State<MyApp> {
       _offlineAuthorizedUid = nextOfflineUid;
       _offlineAccessRevision.value++;
     }
+    unawaited(session.setSecureWindow(allowed));
     await _accountBoundary.syncForUser(nextOfflineUid);
   }
 

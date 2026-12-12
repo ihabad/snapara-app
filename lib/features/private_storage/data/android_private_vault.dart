@@ -46,8 +46,21 @@ abstract interface class PrivateCatalogGateway {
   ]);
 }
 
+abstract interface class OfflineGrantCleaner {
+  Future<void> clearAllOfflineGrants();
+}
+
+abstract interface class SecureWindowController {
+  Future<void> setSecureWindow(bool secure);
+}
+
 final class AndroidPrivateVaultGateway
-    implements PrivateVaultGateway, PrivateStorage, PrivateCatalogGateway {
+    implements
+        PrivateVaultGateway,
+        PrivateStorage,
+        PrivateCatalogGateway,
+        OfflineGrantCleaner,
+        SecureWindowController {
   AndroidPrivateVaultGateway({MethodChannel? channel})
     : _channel = channel ?? const MethodChannel('app.snapara/private_vault');
 
@@ -141,6 +154,28 @@ final class AndroidPrivateVaultGateway
       // No-op in unit tests without Android channel.
     } on PlatformException {
       // Best-effort clearing during sign-out.
+    }
+  }
+
+  @override
+  Future<void> clearAllOfflineGrants() async {
+    try {
+      await _channel.invokeMethod<void>('clearAllOfflineGrants');
+    } on MissingPluginException {
+      // No-op in unit tests without Android channel.
+    } on PlatformException {
+      // Best-effort clearing during sign-out or account switch.
+    }
+  }
+
+  @override
+  Future<void> setSecureWindow(bool secure) async {
+    try {
+      await _channel.invokeMethod<void>('setSecureWindow', {'secure': secure});
+    } on MissingPluginException {
+      // No-op in unit tests without Android channel.
+    } on PlatformException {
+      // Best-effort secure-window synchronization.
     }
   }
 

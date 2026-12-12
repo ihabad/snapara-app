@@ -401,9 +401,6 @@
   "hideIdentityExportLabel": "Ẩn tên và tên hành trình",
   "hideDatesExportLabel": "Ẩn ngày chính xác",
   "includeWeightOverlayLabel": "Hiện cân nặng trên ảnh (tắt mặc định)",
-  "bmiShowLabel": "Hiện tham chiếu BMI tùy chọn",
-  "bmiHeightLabel": "Chiều cao (cm)",
-  "bmiDisclaimer": "Chỉ mang tính tham khảo chung. BMI không tính đến cơ bắp, xương hay vóc dáng và không phải chẩn đoán y khoa.",
   "coachCheckInSummaryCopied": "Đã tạo tóm tắt cho huấn luyện viên",
   "storageUsedSummary": "Bộ nhớ mã hóa trên máy",
   "storageOriginalsLabel": "Ảnh gốc",
@@ -690,5 +687,9 @@
   "weightOptionalValidationError": "Nhập cân nặng hợp lệ (20–400 kg hoặc tương đương), hoặc để trống.",
   "privacyUnitsSectionTitle": "Đơn vị Cân nặng & Chiều cao",
   "lockVaultOnAppOpenLabel": "Yêu cầu mở khóa két khi mở ứng dụng",
-  "lockVaultOnAppOpenSubtitle": "Yêu cầu sinh trắc học hoặc mật mã thiết bị khi mở Snapara. Mã hóa SQLCipher trên thiết bị luôn được bật."
+  "lockVaultOnAppOpenSubtitle": "Yêu cầu sinh trắc học hoặc mật mã thiết bị khi mở Snapara. Mã hóa SQLCipher trên thiết bị luôn được bật.",
+  "backupCopyRecoveryKeyAction": "Sao chép khóa",
+  "backupRestoreWrongAccountError": "Bản sao lưu này thuộc về một tài khoản khác.",
+  "backupRestoreWrongPasswordError": "Mật khẩu hoặc khóa khôi phục không đúng.",
+  "backupRestoreCorruptError": "Tệp sao lưu bị hỏng hoặc không hợp lệ."
 }

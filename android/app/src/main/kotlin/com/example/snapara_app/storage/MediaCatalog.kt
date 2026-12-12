@@ -88,6 +88,7 @@ internal object MediaCatalog {
         db.execSQL("PRAGMA temp_store=MEMORY")
         db.execSQL("PRAGMA synchronous=FULL")
         db.execSQL("PRAGMA foreign_keys=ON")
+        db.execSQL("PRAGMA secure_delete=ON")
         when {
             db.version == 0 && create -> transaction(db) {
                 db.execSQL(

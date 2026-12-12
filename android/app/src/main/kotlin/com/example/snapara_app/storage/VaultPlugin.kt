@@ -131,6 +131,8 @@ internal class VaultHost private constructor(
     private var verifiedForEpoch: VerifiedAuth? = null
     private var biometricActive = false
     private var registered = false
+    private var secureScreenRequired = false
+    private var coldStartSwept = false
     private var renderCancelFlag: AtomicBoolean? = null
 
     companion object {
@@ -142,8 +144,32 @@ internal class VaultHost private constructor(
             return synchronized(this) {
                 instance ?: VaultHost(context.applicationContext).also { host ->
                     host.registerCallbacks(context.applicationContext)
+                    host.scheduleColdStartCleanup()
                     instance = host
                 }
+            }
+        }
+    }
+
+    private fun scheduleColdStartCleanup() {
+        lifecycleCleanup.execute {
+            synchronized(this) {
+                if (coldStartSwept) return@execute
+                coldStartSwept = true
+                if (root.isDirectory) {
+                    root.listFiles()?.forEach { child ->
+                        // Sweep interrupted restore staging only; preserve *.prev-* rollback dirs.
+                        if (child.name.startsWith("restore-")) {
+                            child.deleteRecursively()
+                        }
+                    }
+                }
+                if (stagingRoot.isDirectory) {
+                    stagingRoot.listFiles()?.forEach { child ->
+                        child.deleteRecursively()
+                    }
+                }
+                StudioExportEngine.clearAllExports(context)
             }
         }
     }
@@ -197,7 +223,7 @@ internal class VaultHost private constructor(
         }
         completedAuth = null
         biometricActive = false
-        updateSecureWindowFlag(activity, active != null)
+        updateSecureWindowFlag(activity, secureScreenRequired || active != null)
     }
 
     @Synchronized
@@ -205,7 +231,6 @@ internal class VaultHost private constructor(
         foreground.set(null)
         verifiedForEpoch = null
         cleanup { closeStale() }
-        updateSecureWindowFlag(activity, false)
     }
 
     @Synchronized
@@ -272,7 +297,9 @@ internal class VaultHost private constructor(
         val prior = active
         active = null
         renderCancelFlag?.set(true)
-        prior?.let { updateSecureWindowFlag(providers[it.owner]?.invoke(), false) }
+        if (!secureScreenRequired) {
+            prior?.let { updateSecureWindowFlag(providers[it.owner]?.invoke(), false) }
+        }
         prior?.vault?.close()
     }
 
@@ -403,6 +430,22 @@ internal class VaultHost private constructor(
                 completedAuth = null
                 return null
             }
+            "clearAllOfflineGrants" -> {
+                VaultDocumentUris.clear()
+                StudioExportEngine.clearAllExports(context)
+                PartitionKeys.clearAllOfflineGrants(grantsDir)
+                close()
+                verifiedForEpoch = null
+                completedAuth = null
+                return null
+            }
+            "setSecureWindow" -> {
+                val secure = call.argument<Boolean>("secure") == true
+                secureScreenRequired = secure
+                val activity = providers.values.firstNotNullOfOrNull { it() }
+                updateSecureWindowFlag(activity, secure || active != null)
+                return null
+            }
             "readDevicePrivacyFacts" -> {
                 val facts = DevicePrivacyFacts.read(context).toMutableMap()
                 val canAuth = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -461,6 +504,7 @@ internal class VaultHost private constructor(
                 val lease = newOpaqueId()
                 val vault = PrivateVault.open(root, identity)
                 active = Session(owner, lease, epoch, identity, vault)
+                secureScreenRequired = true
                 updateSecureWindowFlag(providers[owner]?.invoke(), true)
                 lease
             }
@@ -800,6 +844,7 @@ internal class VaultHost private constructor(
                             val newLease = newOpaqueId()
                             val reopened = PrivateVault.open(root, targetIdentity)
                             active = Session(targetOwner, newLease, priorEpoch, targetIdentity, reopened)
+                            secureScreenRequired = true
                             updateSecureWindowFlag(providers[targetOwner]?.invoke(), true)
                             restored + ("lease" to newLease)
                         }

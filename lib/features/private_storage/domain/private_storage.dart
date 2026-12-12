@@ -18,6 +18,8 @@ enum StorageFailure {
   limit,
   lowSpace,
   invalidMedia,
+  wrongAccount,
+  wrongPassword,
   unavailable,
 }
 

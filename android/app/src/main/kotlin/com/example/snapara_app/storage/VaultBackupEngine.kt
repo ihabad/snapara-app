@@ -364,12 +364,12 @@ internal object VaultBackupEngine {
                 if (version != FORMAT_VERSION) fail("invalidMedia")
                 val uidHash = ByteArray(32).also { input.readFully(it) }
                 val expectedUidHash = sha256(identity.account.toByteArray(Charsets.UTF_8))
-                if (!MessageDigest.isEqual(uidHash, expectedUidHash)) fail("locked")
+                if (!MessageDigest.isEqual(uidHash, expectedUidHash)) fail("wrongAccount")
 
                 val salt = ByteArray(SALT_BYTES).also { input.readFully(it) }
                 val ops = input.readLong()
                 val mem = input.readLong()
-                if (ops !in 1L..16L || mem !in 8_388_608L..536_870_912L) fail("invalidMedia")
+                if (ops !in 1L..4L || mem !in 8_388_608L..67_108_864L) fail("invalidMedia")
                 val pwNonce = ByteArray(NONCE_BYTES).also { input.readFully(it) }
                 val pwWrapped = ByteArray(KEY_BYTES + TAG_BYTES).also { input.readFully(it) }
                 val rkEnabled = input.readByte().toInt() == 1
@@ -377,16 +377,16 @@ internal object VaultBackupEngine {
                 val rkWrapped = ByteArray(KEY_BYTES + TAG_BYTES).also { input.readFully(it) }
 
                 val unwrapped = if (usingRecoveryKey) {
-                    if (!rkEnabled) fail("locked")
-                    val rkBytes = decodeHex(secret.trim()) ?: fail("locked")
-                    if (rkBytes.size != KEY_BYTES) fail("locked")
+                    if (!rkEnabled) fail("wrongPassword")
+                    val rkBytes = decodeHex(secret.trim()) ?: fail("wrongPassword")
+                    if (rkBytes.size != KEY_BYTES) fail("wrongPassword")
                     try {
                         unwrapKey(rkWrapped, rkBytes, rkNonce, uidHash + "rk".toByteArray(Charsets.US_ASCII))
                     } finally {
                         rkBytes.fill(0)
                     }
                 } else {
-                    if (secretBytes.isEmpty()) fail("locked")
+                    if (secretBytes.isEmpty()) fail("wrongPassword")
                     if (sodium.crypto_pwhash(
                             derivedKey,
                             KEY_BYTES.toLong(),
@@ -402,7 +402,7 @@ internal object VaultBackupEngine {
                     }
                     unwrapKey(pwWrapped, derivedKey, pwNonce, uidHash + "pw".toByteArray(Charsets.US_ASCII))
                 }
-                if (unwrapped == null) fail("locked")
+                if (unwrapped == null) fail("wrongPassword")
                 unwrapped.copyInto(masterKey)
                 unwrapped.fill(0)
 
@@ -493,7 +493,7 @@ internal object VaultBackupEngine {
                         for (i in 0 until mediaRows.length()) {
                             val row = mediaRows.getJSONObject(i)
                             val id = row.getString("id")
-                            if (!opaqueId.matches(id)) fail("integrity")
+                            if (!opaqueId.matches(id) || expectedById.containsKey(id)) fail("integrity")
                             val expectedSize = row.getInt("size")
                             if (expectedSize !in 1..identity.maxOriginalBytes) fail("integrity")
                             expectedById[id] = expectedSize to row.getString("digest")
@@ -526,19 +526,26 @@ internal object VaultBackupEngine {
                                     buf.flush()
                                 }
                                 if (digest.digest().hex() != expected.second) fail("integrity")
-                                val isThumb = parentMap[mediaId] != null
-                                val objKey = if (isThumb) prodKeys.thumbnail else prodKeys.original
-                                val aad = "${identity.environment}\u0000${identity.account}\u0000$mediaId".toByteArray(Charsets.UTF_8)
+                                val parentId = parentMap[mediaId]
+                                val objKey = if (parentId != null) prodKeys.thumbnail else prodKeys.original
+                                val aad = PrivateVault.mediaAad(identity.partition, mediaId, parentId)
                                 val outObj = File(stagedMediaDir, mediaId)
                                 tmpPlain.inputStream().use { inS ->
                                     EncryptedMedia.writeStream(outObj, inS, size, objKey, aad)
                                 }
+                                EncryptedMedia.read(
+                                    outObj,
+                                    MediaRecord(mediaId, size, expected.second, parentId, false),
+                                    objKey,
+                                    aad,
+                                    materialize = false,
+                                )
                                 restoredMediaCount++
                             } finally {
                                 tmpPlain.delete()
                             }
                         }
-                        if (!sawFinal) fail("integrity")
+                        if (!sawFinal || restoredMediaCount != expectedById.size) fail("integrity")
 
                         stagedDb.rawQuery("PRAGMA quick_check(1)", null).use { c ->
                             if (!c.moveToFirst() || c.getString(0) != "ok") fail("recovery")
@@ -556,7 +563,7 @@ internal object VaultBackupEngine {
             val slotToDelete = PartitionKeys.readKeySlot(stagingDir)
             stagingDir.deleteRecursively()
             if (slotToDelete != null) {
-                PartitionKeys.deleteProductionKeys(identity.partition, slotToDelete)
+                PartitionKeys.deleteKeySlot(identity.partition, slotToDelete)
             }
             throw error
         } finally {

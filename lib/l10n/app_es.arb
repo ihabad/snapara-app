@@ -401,9 +401,6 @@
   "hideIdentityExportLabel": "Ocultar nombre y viaje",
   "hideDatesExportLabel": "Ocultar fechas exactas",
   "includeWeightOverlayLabel": "Mostrar peso superpuesto (desactivado por defecto)",
-  "bmiShowLabel": "Mostrar referencia opcional de IMC",
-  "bmiHeightLabel": "Altura (cm)",
-  "bmiDisclaimer": "Solo referencia general. El IMC no considera músculo, hueso ni forma corporal y no es un diagnóstico médico.",
   "coachCheckInSummaryCopied": "Resumen para entrenador listo",
   "storageUsedSummary": "Almacenamiento local cifrado",
   "storageOriginalsLabel": "Fotos originales",
@@ -690,5 +687,9 @@
   "weightOptionalValidationError": "Ingresa un peso válido (20–400 kg o equivalente) o déjalo vacío.",
   "privacyUnitsSectionTitle": "Unidades de peso y altura",
   "lockVaultOnAppOpenLabel": "Pedir desbloqueo de bóveda al abrir",
-  "lockVaultOnAppOpenSubtitle": "Solicita biometría o código del dispositivo al abrir Snapara. El cifrado SQLCipher local sigue activo siempre."
+  "lockVaultOnAppOpenSubtitle": "Solicita biometría o código del dispositivo al abrir Snapara. El cifrado SQLCipher local sigue activo siempre.",
+  "backupCopyRecoveryKeyAction": "Copiar clave",
+  "backupRestoreWrongAccountError": "Esta copia de seguridad pertenece a otra cuenta.",
+  "backupRestoreWrongPasswordError": "Contraseña o clave de recuperación incorrecta.",
+  "backupRestoreCorruptError": "El archivo de copia está dañado o no es válido."
 }

@@ -109,8 +109,11 @@ final class PrivateVaultSessionController extends ChangeNotifier
         _vaultOpen = false;
         await _gateway.close();
       }
-      if (previous != null && explicitlySignedOut) {
+      if (previous != null && (explicitlySignedOut || next != null)) {
         await _gateway.clearOfflineGrant(previous.account);
+        if (_gateway case final OfflineGrantCleaner cleaner) {
+          await cleaner.clearAllOfflineGrants();
+        }
       }
       if (next != null && !onlineVerified) {
         await _restoreGrantFromDevice(next);
@@ -134,7 +137,22 @@ final class PrivateVaultSessionController extends ChangeNotifier
     if (uid != null) {
       await _gateway.clearOfflineGrant(uid);
     }
+    if (_gateway case final OfflineGrantCleaner cleaner) {
+      await cleaner.clearAllOfflineGrants();
+    }
     if (!_disposed) notifyListeners();
+  }
+
+  Future<void> clearAllOfflineGrantsOnSignOut() async {
+    if (_gateway case final OfflineGrantCleaner cleaner) {
+      await cleaner.clearAllOfflineGrants();
+    }
+  }
+
+  Future<void> setSecureWindow(bool secure) async {
+    if (_gateway case final SecureWindowController controller) {
+      await controller.setSecureWindow(secure);
+    }
   }
 
   Future<void> recordOnlineVerification(String uid) async {

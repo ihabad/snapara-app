@@ -4,6 +4,9 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Application
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -20,6 +23,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PersistableBundle
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Size
@@ -163,6 +167,22 @@ internal class ProductionMediaPlugin(
                 "deleteExportTicket" -> {
                     val ticket = call.argument<String>("ticket") ?: fail("missing")
                     StudioExportEngine.deleteExportTicket(activity, ticket)
+                    result.success(null)
+                }
+                "copySensitiveText" -> {
+                    val text = call.argument<String>("text") ?: fail("missing")
+                    if (text.isEmpty() || text.length > 4096) fail("invalidMedia")
+                    val label = call.argument<String>("label")?.takeIf { it.isNotBlank() } ?: "Snapara"
+                    val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                        ?: fail("unavailable")
+                    val clip = ClipData.newPlainText(label, text)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        val extras = PersistableBundle().apply {
+                            putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+                        }
+                        clip.description.extras = extras
+                    }
+                    clipboard.setPrimaryClip(clip)
                     result.success(null)
                 }
                 else -> result.notImplemented()

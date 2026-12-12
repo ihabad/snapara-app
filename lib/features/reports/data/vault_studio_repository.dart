@@ -119,8 +119,15 @@ abstract interface class BackupAndDeletionRepository {
   });
 }
 
+abstract interface class SensitiveClipboardWriter {
+  Future<void> copySensitiveText(String text, {String label = 'Recovery Key'});
+}
+
 final class VaultStudioAndBackupRepository
-    implements StudioRepository, BackupAndDeletionRepository {
+    implements
+        StudioRepository,
+        BackupAndDeletionRepository,
+        SensitiveClipboardWriter {
   VaultStudioAndBackupRepository(
     this._catalog, {
     MethodChannel? mediaChannel,
@@ -541,6 +548,24 @@ final class VaultStudioAndBackupRepository
       localVaultErased: true,
       backendRecordsErased: false,
     );
+  }
+
+  @override
+  Future<void> copySensitiveText(
+    String text, {
+    String label = 'Recovery Key',
+  }) async {
+    try {
+      await _media.invokeMethod<void>('copySensitiveText', {
+        'text': text,
+        'label': label,
+      });
+    } on MissingPluginException {
+      // Fallback for headless Flutter tests without Android clipboard channel.
+      await Clipboard.setData(ClipboardData(text: text));
+    } on PlatformException {
+      throw const StorageException(StorageFailure.unavailable);
+    }
   }
 
   static VaultProfileSettings _parseProfile(Map<Object?, Object?>? raw) =>

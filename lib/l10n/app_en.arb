@@ -1273,12 +1273,6 @@
   "@hideDatesExportLabel": { "description": "Switch to hide exact calendar dates in exports." },
   "includeWeightOverlayLabel": "Show weight overlay (off by default)",
   "@includeWeightOverlayLabel": { "description": "Opt-in toggle for weight overlays in video/card." },
-  "bmiShowLabel": "Show optional BMI reference",
-  "@bmiShowLabel": { "description": "Toggle for optional BMI reference." },
-  "bmiHeightLabel": "Height (cm)",
-  "@bmiHeightLabel": { "description": "Optional height field for BMI calculation." },
-  "bmiDisclaimer": "A general reference only. BMI does not account for muscle, bone, or body shape, and is not a medical diagnosis.",
-  "@bmiDisclaimer": { "description": "Mandatory neutral BMI disclaimer." },
   "coachCheckInSummaryCopied": "Coach check-in summary ready",
   "@coachCheckInSummaryCopied": { "description": "Coach check-in feedback." },
   "storageUsedSummary": "Local encrypted storage",
@@ -1852,5 +1846,13 @@
   "lockVaultOnAppOpenLabel": "Require Vault Unlock on Open",
   "@lockVaultOnAppOpenLabel": { "description": "Toggle label requiring biometric/passcode unlock before opening the encrypted vault." },
   "lockVaultOnAppOpenSubtitle": "Ask for biometrics or device passcode when opening Snapara. On-device SQLCipher encryption stays active either way.",
-  "@lockVaultOnAppOpenSubtitle": { "description": "Helper subtitle for the optional app-open vault lock toggle." }
+  "@lockVaultOnAppOpenSubtitle": { "description": "Helper subtitle for the optional app-open vault lock toggle." },
+  "backupCopyRecoveryKeyAction": "Copy key",
+  "@backupCopyRecoveryKeyAction": { "description": "Explicit sensitive-copy action button in recovery key dialog." },
+  "backupRestoreWrongAccountError": "This backup belongs to a different account.",
+  "@backupRestoreWrongAccountError": { "description": "Error shown when backup UID hash does not match active signed-in account." },
+  "backupRestoreWrongPasswordError": "Incorrect password or recovery key.",
+  "@backupRestoreWrongPasswordError": { "description": "Error shown when backup password or recovery key fails authentication." },
+  "backupRestoreCorruptError": "Backup file is corrupted or invalid.",
+  "@backupRestoreCorruptError": { "description": "Error shown when encrypted backup fails format or integrity checks." }
 }

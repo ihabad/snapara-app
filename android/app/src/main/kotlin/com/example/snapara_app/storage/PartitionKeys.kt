@@ -217,6 +217,29 @@ internal class PartitionKeys(
             runCatching { keyStore().deleteEntry(grantAlias(partition)) }
         }
 
+        fun clearAllOfflineGrants(grantsDir: File) {
+            if (grantsDir.isDirectory) {
+                grantsDir.listFiles()?.forEach { file ->
+                    if (file.name.endsWith(".grant") || file.name.endsWith(".grant.bak")) {
+                        file.delete()
+                    }
+                }
+            }
+            runCatching {
+                val store = keyStore()
+                val aliases = store.aliases().toList()
+                for (alias in aliases) {
+                    if (alias.startsWith("snapara.offline.grant.v1.")) {
+                        store.deleteEntry(alias)
+                    }
+                }
+            }
+        }
+
+        fun deleteKeySlot(partition: String, slot: String) {
+            runCatching { keyStore().deleteEntry(alias(partition, synthetic = false, slot = slot)) }
+        }
+
         fun deleteProductionKeys(partition: String, oldSlot: String? = null) {
             runCatching { keyStore().deleteEntry(alias(partition, synthetic = false, slot = null)) }
             if (oldSlot != null) {

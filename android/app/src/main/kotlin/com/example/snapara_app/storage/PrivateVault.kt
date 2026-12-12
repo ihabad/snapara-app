@@ -80,7 +80,6 @@ internal class PrivateVault private constructor(
                 try {
                     val db = MediaCatalog.connect(file, keys.database, create)
                     try {
-                        val backupFile = File(dir, "catalog.pre-v4.bak")
                         MediaCatalog.prepare(
                             db = db,
                             create = create,
@@ -92,7 +91,6 @@ internal class PrivateVault private constructor(
                         vault.reconcile()
                         cleanupOldSnapshots(dir)
                         if (create) syncDirectory(dir)
-                        backupFile.delete()
                         return vault
                     } catch (error: Throwable) {
                         db.close()
@@ -107,6 +105,9 @@ internal class PrivateVault private constructor(
                 throw error
             }
         }
+
+        internal fun mediaAad(partition: String, mediaId: String, parentId: String?): ByteArray =
+            "snapara-media-v1:$partition:$mediaId:${parentId.orEmpty()}".toByteArray(Charsets.UTF_8)
 
         private fun writeEncryptedCatalogSnapshot(dir: File, source: File, destination: File) {
             if (!source.isFile) return
@@ -166,8 +167,7 @@ internal class PrivateVault private constructor(
     private fun stage(record: MediaRecord) = File(journals, record.id)
     internal fun published(record: MediaRecord) = File(objects, record.id)
     private fun key(record: MediaRecord) = if (record.parent == null) keys.original else keys.thumbnail
-    private fun aad(record: MediaRecord) =
-        "snapara-media-v1:${identity.partition}:${record.id}:${record.parent.orEmpty()}".toByteArray(Charsets.UTF_8)
+    private fun aad(record: MediaRecord) = mediaAad(identity.partition, record.id, record.parent)
 
     fun save(
         bytes: ByteArray,
