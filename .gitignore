@@ -65,6 +65,7 @@ app.*.map.json
 *.xcarchive/
 
 # Local secrets and signing material
+/android/app/src/staging/google-services.json
 *.env
 *.env.*
 !.env.example

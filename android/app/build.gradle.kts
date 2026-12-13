@@ -8,12 +8,28 @@ plugins {
 import java.util.Properties
 
 val localFirebase = providers.environmentVariable("SNAPARA_LOCAL_FIREBASE").orNull == "true"
+val stagingFirebase = providers.environmentVariable("SNAPARA_STAGING_FIREBASE").orNull == "true"
 val localStorage = providers.environmentVariable("SNAPARA_LOCAL_STORAGE").orNull == "true"
 val isolatedFixture = providers.environmentVariable("SNAPARA_ISOLATED_STORAGE_FIXTURE").orNull == "true"
 val nativeMedia = providers.environmentVariable("SNAPARA_NATIVE_MEDIA").orNull == "true"
+require(!(localFirebase && stagingFirebase)) { "Cannot enable local and staging flavors simultaneously." }
 require(!localStorage || localFirebase) { "The storage probe requires the local Android flavor." }
 require(!isolatedFixture || localStorage) { "The isolated fixture requires the local storage probe." }
 require(!nativeMedia || (localStorage && !isolatedFixture)) { "Native media requires the emulator storage flavor." }
+
+if (stagingFirebase) {
+    val stagingGoogleServices = file("src/staging/google-services.json")
+    require(stagingGoogleServices.isFile) {
+        "Staging build requires android/app/src/staging/google-services.json from your dedicated staging Firebase project."
+    }
+    val projectIdMatch = Regex("\"project_id\"\\s*:\\s*\"([^\"]+)\"").find(
+        stagingGoogleServices.readText(Charsets.UTF_8),
+    )
+    val stagingProjectId = projectIdMatch?.groupValues?.get(1)
+    require(!stagingProjectId.isNullOrBlank() && stagingProjectId != "snapara-app-6c224" && stagingProjectId != "demo-snapara-phase2a") {
+        "android/app/src/staging/google-services.json must target a dedicated staging Firebase project (not snapara-app-6c224 or demo-snapara-phase2a)."
+    }
+}
 
 if (!isolatedFixture) {
     apply(plugin = "com.google.gms.google-services")
@@ -56,6 +72,14 @@ android {
                 } else {
                     "android.app.Application"
                 }
+            }
+        }
+    } else if (stagingFirebase) {
+        flavorDimensions += "backend"
+        productFlavors {
+            create("staging") {
+                dimension = "backend"
+                applicationIdSuffix = ".staging"
             }
         }
     }

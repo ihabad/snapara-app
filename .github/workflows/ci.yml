@@ -75,3 +75,26 @@ jobs:
             echo "ERROR: IntegrationTestPlugin leaked into release registrant."
             exit 1
           fi
+
+  firebase-functions-and-rules-check:
+    runs-on: ubuntu-latest
+    needs: [secret-and-hygiene-scan]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: functions/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - name: Install Cloud Functions dependencies & run unit tests
+        working-directory: functions
+        run: |
+          npm ci
+          npm test
+      - name: Verify Firebase Auth, Firestore rules & Functions emulator boundary
+        run: |
+          npx --yes firebase-tools@15.38.1 --config dev/firebase/firebase.json --project demo-snapara-phase2a emulators:exec --only auth,firestore,functions "node --test dev/firebase/account-boundary.test.mjs"

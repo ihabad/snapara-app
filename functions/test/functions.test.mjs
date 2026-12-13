@@ -13,6 +13,12 @@ import {
   restorePlayPurchasesHandler,
   verifyPlaySubscriptionHandler,
 } from '../src/playBilling.js';
+import {
+  ANDROID_PUBLISHER_BASE_URL,
+  ANDROID_PUBLISHER_SCOPE,
+  createPlayDeveloperApiClient,
+  createPubSubOidcVerifier,
+} from '../src/googlePlayClient.js';
 
 function createFakeDb() {
   const store = new Map();
@@ -405,4 +411,202 @@ test('verifyPlaySubscription binds token to UID, prevents cross-UID replay, ackn
     lineItems: [{ expiryTime: futureExpiry }],
   }, nowMs());
   assert.equal(hold.plan, 'free');
+});
+
+test('createPlayDeveloperApiClient and createPubSubOidcVerifier fail closed until configured and wire subscriptionsv2/acknowledge/RTDN cleanly', async () => {
+  const unconfiguredClient = createPlayDeveloperApiClient({ env: {} });
+  await assert.rejects(
+    () => unconfiguredClient.getSubscriptionV2({
+      packageName: 'app.snapara.staging',
+      purchaseToken: 'tok-unconfigured-1',
+    }),
+    (e) => e instanceof CallableRejection && e.code === 'failed-precondition',
+  );
+  await assert.rejects(
+    () => unconfiguredClient.acknowledgeSubscription({
+      packageName: 'app.snapara.staging',
+      productId: 'snapara_pro_monthly',
+      purchaseToken: 'tok-unconfigured-1',
+    }),
+    (e) => e instanceof CallableRejection && e.code === 'failed-precondition',
+  );
+
+  const disabledVerifier = createPubSubOidcVerifier({ env: {} });
+  await assert.rejects(
+    () => disabledVerifier('oidc-token', 'https://rtdn.snapara.test'),
+    /OIDC verifier not configured/,
+  );
+
+  const db = createFakeDb();
+  await ensureAccountProvisionedHandler({
+    auth: verifiedAuth('uid-staging-1'),
+    data: { displayName: 'Staging Member' },
+    db,
+    serverTimestamp,
+    obfuscationSalt: 'staging-salt-value',
+  });
+
+  const calls = [];
+  const futureExpiry = new Date(nowMs() + 30 * 86_400_000).toISOString();
+  let subPayload = {
+    subscriptionState: 'SUBSCRIPTION_STATE_ACTIVE',
+    acknowledgementState: 'ACKNOWLEDGEMENT_STATE_PENDING',
+    externalAccountIdentifiers: {
+      obfuscatedExternalAccountId: computeObfuscatedAccountId(
+        'uid-staging-1',
+        'staging-salt-value',
+      ),
+    },
+    lineItems: [
+      {
+        expiryTime: futureExpiry,
+        autoRenewingPlan: { autoRenewEnabled: true },
+      },
+    ],
+  };
+
+  const playApi = createPlayDeveloperApiClient({
+    env: { SNAPARA_PLAY_BILLING_ENABLED: 'true' },
+    authClientFactory: async ({ scopes }) => {
+      assert.deepEqual(scopes, [ANDROID_PUBLISHER_SCOPE]);
+      return {
+        getAccessToken: async () => ({ token: 'stub-oauth-access-token' }),
+      };
+    },
+    fetchImpl: async (url, init) => {
+      calls.push({ url, method: init.method, auth: init.headers.authorization });
+      if (init.method === 'POST') {
+        return new Response(null, { status: 204 });
+      }
+      if (url.includes('missing-tok')) {
+        return new Response(JSON.stringify({ error: { code: 404 } }), {
+          status: 404,
+        });
+      }
+      if (url.includes('error-503')) {
+        return new Response('unavailable', { status: 503 });
+      }
+      return new Response(JSON.stringify(subPayload), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    },
+  });
+
+  const verified = await verifyPlaySubscriptionHandler({
+    auth: verifiedAuth('uid-staging-1'),
+    data: {
+      productId: 'snapara_pro_monthly',
+      purchaseToken: 'tok-staging-monthly-1',
+      packageName: 'app.snapara.staging',
+    },
+    db,
+    playApi,
+    obfuscationSalt: 'staging-salt-value',
+    nowMs,
+    serverTimestamp,
+    timestampFromMillis,
+  });
+  assert.equal(verified.plan, 'pro');
+  assert.equal(calls.length, 2);
+  assert.equal(
+    calls[0].url,
+    `${ANDROID_PUBLISHER_BASE_URL}/applications/app.snapara.staging/purchases/subscriptionsv2/tokens/tok-staging-monthly-1`,
+  );
+  assert.equal(calls[0].auth, 'Bearer stub-oauth-access-token');
+  assert.equal(
+    calls[1].url,
+    `${ANDROID_PUBLISHER_BASE_URL}/applications/app.snapara.staging/purchases/subscriptions/snapara_pro_monthly/tokens/tok-staging-monthly-1:acknowledge`,
+  );
+  assert.equal(calls[1].method, 'POST');
+
+  await assert.rejects(
+    () => playApi.getSubscriptionV2({
+      packageName: 'app.snapara.staging',
+      purchaseToken: 'missing-tok-1234',
+    }),
+    (e) => e instanceof CallableRejection && e.code === 'not-found',
+  );
+  await assert.rejects(
+    () => playApi.getSubscriptionV2({
+      packageName: 'app.snapara.staging',
+      purchaseToken: 'error-503-token',
+    }),
+    (e) => e instanceof CallableRejection && e.code === 'unavailable',
+  );
+
+  subPayload = {
+    subscriptionState: 'SUBSCRIPTION_STATE_EXPIRED',
+    acknowledgementState: 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED',
+    lineItems: [{ expiryTime: new Date(nowMs() - 60_000).toISOString() }],
+  };
+
+  const oidcVerifier = createPubSubOidcVerifier({
+    env: {
+      SNAPARA_RTDN_ENABLED: 'true',
+      SNAPARA_RTDN_AUDIENCE: 'https://rtdn.snapara.staging',
+      SNAPARA_RTDN_SERVICE_ACCOUNT: 'pubsub-rtdn@snapara-staging.iam.gserviceaccount.com',
+    },
+    oauthClient: {
+      async verifyIdToken({ idToken, audience }) {
+        assert.equal(audience, 'https://rtdn.snapara.staging');
+        if (idToken === 'bad-issuer') {
+          return { getPayload: () => ({ iss: 'https://evil.example', email_verified: true }) };
+        }
+        return {
+          getPayload: () => ({
+            iss: 'https://accounts.google.com',
+            aud: audience,
+            email: 'pubsub-rtdn@snapara-staging.iam.gserviceaccount.com',
+            email_verified: true,
+          }),
+        };
+      },
+    },
+  });
+
+  const rtdnBody = {
+    message: {
+      messageId: 'evt-staging-1',
+      data: Buffer.from(
+        JSON.stringify({
+          packageName: 'app.snapara.staging',
+          subscriptionNotification: {
+            notificationType: 13,
+            purchaseToken: 'tok-staging-monthly-1',
+          },
+        }),
+      ).toString('base64'),
+    },
+  };
+
+  const badIssuerRes = await playRtdnWebhookHandler({
+    headers: { authorization: 'Bearer bad-issuer' },
+    body: rtdnBody,
+    db,
+    playApi,
+    verifyPubSubJwt: oidcVerifier,
+    expectedAudience: 'https://rtdn.snapara.staging',
+    expectedServiceAccount: 'pubsub-rtdn@snapara-staging.iam.gserviceaccount.com',
+    nowMs,
+    serverTimestamp,
+    timestampFromMillis,
+  });
+  assert.equal(badIssuerRes.status, 403);
+
+  const okRtdnRes = await playRtdnWebhookHandler({
+    headers: { authorization: 'Bearer valid-oidc' },
+    body: rtdnBody,
+    db,
+    playApi,
+    verifyPubSubJwt: oidcVerifier,
+    expectedAudience: 'https://rtdn.snapara.staging',
+    expectedServiceAccount: 'pubsub-rtdn@snapara-staging.iam.gserviceaccount.com',
+    nowMs,
+    serverTimestamp,
+    timestampFromMillis,
+  });
+  assert.equal(okRtdnRes.status, 200);
+  assert.equal(okRtdnRes.body.plan, 'free');
+  assert.equal(db.store.get('entitlements/uid-staging-1').plan, 'free');
 });
