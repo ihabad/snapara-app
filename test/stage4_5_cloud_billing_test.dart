@@ -623,12 +623,9 @@ void main() {
       authRepo.nextCheckError = const AuthFailure(AuthFailureReason.network);
       final auth = AuthenticationController(authRepo);
       addTearDown(auth.dispose);
-      authRepo.emit('uid-offline-user');
-      await Future<void>.delayed(Duration.zero);
 
       final workspace = WorkspaceController(const _FakeReadyWorkspaceRepo());
       addTearDown(workspace.dispose);
-      await workspace.loadForUser('uid-offline-user');
 
       var verifyOnlineTaps = 0;
       await tester.pumpWidget(
@@ -641,6 +638,9 @@ void main() {
           ),
         ),
       );
+      authRepo.emit('uid-offline-user');
+      await tester.pump();
+      await tester.runAsync(() => workspace.loadForUser('uid-offline-user'));
       await tester.pumpAndSettle();
 
       expect(find.text('Offline mode · On-device vault active'), findsOneWidget);
@@ -650,7 +650,6 @@ void main() {
 
       final journeys = JourneyController(_EmptyJourneyRepo());
       addTearDown(journeys.dispose);
-      await journeys.load();
       final capture = ProductionCaptureController(
         VaultCaptureRepository(_FakeCatalogGateway()),
       );
@@ -665,6 +664,7 @@ void main() {
           ),
         ),
       );
+      await tester.runAsync(() => journeys.load());
       await tester.pumpAndSettle();
 
       expect(find.text('Start your first journey'), findsOneWidget);
