@@ -64,10 +64,10 @@ jobs:
       - name: Generate Android Gradle local configuration
         run: flutter build apk --config-only --debug
       - name: Native Kotlin JVM security tests
+        working-directory: android
         run: |
-          cd android
           chmod +x ./gradlew
-          ./gradlew :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin
+          bash ./gradlew :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin
       - name: Clean Flutter Android release APK build (R8 + no dev plugins)
         run: |
           flutter build apk --release
