@@ -264,6 +264,7 @@ test('verifyPlaySubscription binds token to UID, prevents cross-UID replay, ackn
     },
     lineItems: [
       {
+        productId: 'snapara_pro_annual',
         expiryTime: futureExpiry,
         autoRenewingPlan: { autoRenewEnabled: true },
       },
@@ -459,6 +460,7 @@ test('createPlayDeveloperApiClient and createPubSubOidcVerifier fail closed unti
     },
     lineItems: [
       {
+        productId: 'snapara_pro_monthly',
         expiryTime: futureExpiry,
         autoRenewingPlan: { autoRenewEnabled: true },
       },
@@ -609,4 +611,467 @@ test('createPlayDeveloperApiClient and createPubSubOidcVerifier fail closed unti
   assert.equal(okRtdnRes.status, 200);
   assert.equal(okRtdnRes.body.plan, 'free');
   assert.equal(db.store.get('entitlements/uid-staging-1').plan, 'free');
+});
+
+test('playRtdnWebhookHandler recovers from transient 503/transaction failures, deduplicates concurrent deliveries, and retries unbound tokens up to deliveryAttempt cap', async () => {
+  const db = createFakeDb();
+  const salt = 'rtdn-retry-salt';
+  await ensureAccountProvisionedHandler({
+    auth: verifiedAuth('uid-rtdn-1'),
+    data: { displayName: 'RTDN Tester' },
+    db,
+    serverTimestamp,
+    obfuscationSalt: salt,
+  });
+
+  const token = 'play-token-rtdn-retry-1';
+  const futureExpiry = new Date(nowMs() + 30 * 86_400_000).toISOString();
+  let currentSub = {
+    subscriptionState: 'SUBSCRIPTION_STATE_ACTIVE',
+    acknowledgementState: 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED',
+    externalAccountIdentifiers: {
+      obfuscatedExternalAccountId: computeObfuscatedAccountId('uid-rtdn-1', salt),
+    },
+    lineItems: [
+      {
+        productId: 'snapara_pro_annual',
+        expiryTime: futureExpiry,
+        autoRenewingPlan: { autoRenewEnabled: true },
+      },
+    ],
+  };
+
+  let failGetCount = 0;
+  const playApi = {
+    async getSubscriptionV2() {
+      if (failGetCount > 0) {
+        failGetCount--;
+        throw new CallableRejection('unavailable', 'Play API transient 503');
+      }
+      return currentSub;
+    },
+    async acknowledgeSubscription() {},
+  };
+
+  const oidcOk = async () => ({
+    email_verified: true,
+    aud: 'https://rtdn.snapara.staging',
+    email: 'pubsub@snapara-staging.iam.gserviceaccount.com',
+  });
+  const baseWebhookArgs = {
+    headers: { authorization: 'Bearer oidc-ok' },
+    playApi,
+    verifyPubSubJwt: oidcOk,
+    expectedAudience: 'https://rtdn.snapara.staging',
+    expectedServiceAccount: 'pubsub@snapara-staging.iam.gserviceaccount.com',
+    nowMs,
+    serverTimestamp,
+    timestampFromMillis,
+  };
+
+  function makeRtdnBody(messageId, extra = {}) {
+    return {
+      ...extra,
+      message: {
+        messageId,
+        data: Buffer.from(
+          JSON.stringify({
+            packageName: 'app.snapara.staging',
+            subscriptionNotification: {
+              notificationType: 4,
+              purchaseToken: token,
+            },
+          }),
+        ).toString('base64'),
+      },
+    };
+  }
+
+  // 3a) Missing binding returns 503 without poisoning rtdnEvents, then returns 202 when deliveryAttempt >= 5.
+  const unboundEarly = await playRtdnWebhookHandler({
+    ...baseWebhookArgs,
+    db,
+    body: makeRtdnBody('evt-unbound-1', { deliveryAttempt: 2 }),
+  });
+  assert.equal(unboundEarly.status, 503);
+  assert.equal(unboundEarly.body.retryable, true);
+  assert.equal(db.store.has('rtdnEvents/evt-unbound-1'), false);
+
+  const unboundCapped = await playRtdnWebhookHandler({
+    ...baseWebhookArgs,
+    db,
+    body: makeRtdnBody('evt-unbound-1', { deliveryAttempt: 5 }),
+  });
+  assert.equal(unboundCapped.status, 202);
+  assert.equal(unboundCapped.body.unbound, true);
+  assert.equal(db.store.has('rtdnEvents/evt-unbound-1'), false);
+
+  // Once bound via verifyPlaySubscriptionHandler, replaying the same messageId processes cleanly.
+  await verifyPlaySubscriptionHandler({
+    auth: verifiedAuth('uid-rtdn-1'),
+    data: {
+      productId: 'snapara_pro_annual',
+      purchaseToken: token,
+      packageName: 'app.snapara.staging',
+    },
+    db,
+    playApi,
+    obfuscationSalt: salt,
+    nowMs,
+    serverTimestamp,
+    timestampFromMillis,
+  });
+  assert.equal(db.store.get('entitlements/uid-rtdn-1').plan, 'pro');
+
+  currentSub = {
+    subscriptionState: 'SUBSCRIPTION_STATE_REVOKED',
+    acknowledgementState: 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED',
+    lineItems: [{ expiryTime: new Date(nowMs() - 1000).toISOString() }],
+  };
+  const boundReplay = await playRtdnWebhookHandler({
+    ...baseWebhookArgs,
+    db,
+    body: makeRtdnBody('evt-unbound-1'),
+  });
+  assert.equal(boundReplay.status, 200);
+  assert.equal(boundReplay.body.processed, true);
+  assert.equal(boundReplay.body.plan, 'free');
+  assert.equal(db.store.get('entitlements/uid-rtdn-1').plan, 'free');
+  assert.equal(db.store.get('rtdnEvents/evt-unbound-1').status, 'processed');
+
+  // 1a) Transient 503 during getSubscriptionV2 does not write rtdnEvents and succeeds on retry.
+  currentSub = {
+    subscriptionState: 'SUBSCRIPTION_STATE_ACTIVE',
+    acknowledgementState: 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED',
+    lineItems: [
+      {
+        productId: 'snapara_pro_monthly',
+        expiryTime: futureExpiry,
+        autoRenewingPlan: { autoRenewEnabled: true },
+      },
+    ],
+  };
+  failGetCount = 1;
+  await assert.rejects(
+    () =>
+      playRtdnWebhookHandler({
+        ...baseWebhookArgs,
+        db,
+        body: makeRtdnBody('evt-transient-api'),
+      }),
+    (e) => e instanceof CallableRejection && e.code === 'unavailable',
+  );
+  assert.equal(db.store.has('rtdnEvents/evt-transient-api'), false);
+
+  const retryAfterApi = await playRtdnWebhookHandler({
+    ...baseWebhookArgs,
+    db,
+    body: makeRtdnBody('evt-transient-api'),
+  });
+  assert.equal(retryAfterApi.status, 200);
+  assert.equal(retryAfterApi.body.processed, true);
+  assert.equal(retryAfterApi.body.plan, 'pro');
+  assert.equal(db.store.get('entitlements/uid-rtdn-1').plan, 'pro');
+  assert.equal(db.store.get('rtdnEvents/evt-transient-api').status, 'processed');
+
+  // 1b) Transient Firestore transaction failure does not poison rtdnEvents and succeeds on retry.
+  currentSub = {
+    subscriptionState: 'SUBSCRIPTION_STATE_EXPIRED',
+    acknowledgementState: 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED',
+    lineItems: [{ expiryTime: new Date(nowMs() - 5000).toISOString() }],
+  };
+  let failTxOnce = true;
+  const wrappedDb = {
+    collection: (name) => db.collection(name),
+    async runTransaction(fn) {
+      if (failTxOnce) {
+        failTxOnce = false;
+        throw new Error('Simulated Firestore transaction abort');
+      }
+      return db.runTransaction(fn);
+    },
+  };
+  await assert.rejects(
+    () =>
+      playRtdnWebhookHandler({
+        ...baseWebhookArgs,
+        db: wrappedDb,
+        body: makeRtdnBody('evt-transient-tx'),
+      }),
+    /Simulated Firestore transaction abort/,
+  );
+  assert.equal(db.store.has('rtdnEvents/evt-transient-tx'), false);
+  assert.equal(db.store.get('entitlements/uid-rtdn-1').plan, 'pro');
+
+  const retryAfterTx = await playRtdnWebhookHandler({
+    ...baseWebhookArgs,
+    db: wrappedDb,
+    body: makeRtdnBody('evt-transient-tx'),
+  });
+  assert.equal(retryAfterTx.status, 200);
+  assert.equal(retryAfterTx.body.processed, true);
+  assert.equal(retryAfterTx.body.plan, 'free');
+  assert.equal(db.store.get('entitlements/uid-rtdn-1').plan, 'free');
+  assert.equal(db.store.get('rtdnEvents/evt-transient-tx').status, 'processed');
+
+  // 2) Concurrent duplicate messageId deliveries pass the pre-check together and deduplicate inside the transaction.
+  let txExecutions = 0;
+  let releaseBarrier;
+  const barrier = new Promise((resolve) => {
+    releaseBarrier = resolve;
+  });
+  let arrivedAtPlay = 0;
+  let playCalls = 0;
+  const barrierPlayApi = {
+    async getSubscriptionV2() {
+      playCalls++;
+      arrivedAtPlay++;
+      if (arrivedAtPlay === 2) {
+        releaseBarrier();
+      } else {
+        await barrier;
+      }
+      return {
+        subscriptionState: 'SUBSCRIPTION_STATE_ACTIVE',
+        acknowledgementState: 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED',
+        lineItems: [{ expiryTime: futureExpiry }],
+      };
+    },
+  };
+
+  let txWrites = 0;
+  let txChain = Promise.resolve();
+  const serializedDb = {
+    collection: (name) => db.collection(name),
+    runTransaction(fn) {
+      txExecutions++;
+      const run = txChain.then(() =>
+        db.runTransaction(async (tx) => {
+          return fn({
+            get: (ref) => tx.get(ref),
+            set: (ref, data, options) => {
+              if (ref.collection === 'entitlements') txWrites++;
+              return tx.set(ref, data, options);
+            },
+            delete: (ref) => tx.delete(ref),
+          });
+        }),
+      );
+      txChain = run.catch(() => {});
+      return run;
+    },
+  };
+
+  const [firstConcurrent, secondConcurrent] = await Promise.all([
+    playRtdnWebhookHandler({
+      ...baseWebhookArgs,
+      db: serializedDb,
+      playApi: barrierPlayApi,
+      body: makeRtdnBody('evt-concurrent-1'),
+    }),
+    playRtdnWebhookHandler({
+      ...baseWebhookArgs,
+      db: serializedDb,
+      playApi: barrierPlayApi,
+      body: makeRtdnBody('evt-concurrent-1'),
+    }),
+  ]);
+  assert.equal(playCalls, 2);
+  assert.equal(txExecutions, 2);
+  assert.equal(txWrites, 1);
+  const bodies = [firstConcurrent.body, secondConcurrent.body];
+  assert.equal(bodies.filter((b) => b.processed === true).length, 1);
+  assert.equal(bodies.filter((b) => b.deduplicated === true).length, 1);
+  assert.equal(db.store.get('entitlements/uid-rtdn-1').plan, 'pro');
+});
+
+test('verifyPlaySubscriptionHandler rejects productId mismatches/missing lineItems and retries transient acknowledgeSubscription failures', async () => {
+  const db = createFakeDb();
+  const salt = 'ack-product-salt';
+  await ensureAccountProvisionedHandler({
+    auth: verifiedAuth('uid-ack-1'),
+    data: { displayName: 'Ack Tester' },
+    db,
+    serverTimestamp,
+    obfuscationSalt: salt,
+  });
+
+  const futureExpiry = new Date(nowMs() + 30 * 86_400_000).toISOString();
+  const token = 'play-token-ack-retry-1';
+  const tokenHash = hashPurchaseToken(token);
+  let ackAttempts = 0;
+  let ackShouldFail = false;
+  let currentSub = {
+    subscriptionState: 'SUBSCRIPTION_STATE_ACTIVE',
+    acknowledgementState: 'ACKNOWLEDGEMENT_STATE_PENDING',
+    externalAccountIdentifiers: {
+      obfuscatedExternalAccountId: computeObfuscatedAccountId('uid-ack-1', salt),
+    },
+    lineItems: [
+      {
+        productId: 'snapara_pro_annual',
+        expiryTime: futureExpiry,
+        autoRenewingPlan: { autoRenewEnabled: true },
+      },
+    ],
+  };
+
+  const playApi = {
+    async getSubscriptionV2() {
+      return currentSub;
+    },
+    async acknowledgeSubscription(args) {
+      ackAttempts++;
+      if (ackShouldFail) {
+        throw new CallableRejection('unavailable', 'Play acknowledge 503');
+      }
+      assert.equal(args.productId, 'snapara_pro_annual');
+      assert.equal(args.purchaseToken, token);
+    },
+  };
+
+  // 1a) Client submits snapara_pro_monthly for a snapara_pro_annual purchase -> rejected fail-closed.
+  await assert.rejects(
+    () =>
+      verifyPlaySubscriptionHandler({
+        auth: verifiedAuth('uid-ack-1'),
+        data: {
+          productId: 'snapara_pro_monthly',
+          purchaseToken: token,
+          packageName: 'app.snapara.staging',
+        },
+        db,
+        playApi,
+        obfuscationSalt: salt,
+        nowMs,
+        serverTimestamp,
+        timestampFromMillis,
+      }),
+    (e) => e instanceof CallableRejection && e.code === 'invalid-argument',
+  );
+  assert.equal(ackAttempts, 0);
+  assert.equal(db.store.has(`purchaseBindings/${tokenHash}`), false);
+  assert.equal(db.store.get('entitlements/uid-ack-1').plan, 'free');
+
+  // 1b) Play response missing lineItems[].productId -> rejected fail-closed.
+  currentSub = {
+    subscriptionState: 'SUBSCRIPTION_STATE_ACTIVE',
+    acknowledgementState: 'ACKNOWLEDGEMENT_STATE_PENDING',
+    lineItems: [{ expiryTime: futureExpiry }],
+  };
+  await assert.rejects(
+    () =>
+      verifyPlaySubscriptionHandler({
+        auth: verifiedAuth('uid-ack-1'),
+        data: {
+          productId: 'snapara_pro_annual',
+          purchaseToken: token,
+          packageName: 'app.snapara.staging',
+        },
+        db,
+        playApi,
+        obfuscationSalt: salt,
+        nowMs,
+        serverTimestamp,
+        timestampFromMillis,
+      }),
+    (e) => e instanceof CallableRejection && e.code === 'invalid-argument',
+  );
+  assert.equal(ackAttempts, 0);
+
+  // 2) Transient acknowledge failure leaves Firestore acknowledgementState = PENDING, and retry completes it.
+  currentSub = {
+    subscriptionState: 'SUBSCRIPTION_STATE_ACTIVE',
+    acknowledgementState: 'ACKNOWLEDGEMENT_STATE_PENDING',
+    externalAccountIdentifiers: {
+      obfuscatedExternalAccountId: computeObfuscatedAccountId('uid-ack-1', salt),
+    },
+    lineItems: [
+      {
+        productId: 'snapara_pro_annual',
+        expiryTime: futureExpiry,
+        autoRenewingPlan: { autoRenewEnabled: true },
+      },
+    ],
+  };
+  ackShouldFail = true;
+  await assert.rejects(
+    () =>
+      verifyPlaySubscriptionHandler({
+        auth: verifiedAuth('uid-ack-1'),
+        data: {
+          productId: 'snapara_pro_annual',
+          purchaseToken: token,
+          packageName: 'app.snapara.staging',
+        },
+        db,
+        playApi,
+        obfuscationSalt: salt,
+        nowMs,
+        serverTimestamp,
+        timestampFromMillis,
+      }),
+    (e) => e instanceof CallableRejection && e.code === 'unavailable',
+  );
+  assert.equal(ackAttempts, 1);
+  assert.equal(
+    db.store.get(`purchaseBindings/${tokenHash}`).acknowledgementState,
+    'ACKNOWLEDGEMENT_STATE_PENDING',
+  );
+  assert.equal(
+    db.store.get('billingState/uid-ack-1').acknowledgementState,
+    'ACKNOWLEDGEMENT_STATE_PENDING',
+  );
+
+  // Even if Play omits explicit PENDING on retry (UNSPECIFIED), priorBindingAck PENDING forces retry.
+  ackShouldFail = false;
+  currentSub = {
+    ...currentSub,
+    acknowledgementState: 'ACKNOWLEDGEMENT_STATE_UNSPECIFIED',
+  };
+  const retried = await verifyPlaySubscriptionHandler({
+    auth: verifiedAuth('uid-ack-1'),
+    data: {
+      productId: 'snapara_pro_annual',
+      purchaseToken: token,
+      packageName: 'app.snapara.staging',
+    },
+    db,
+    playApi,
+    obfuscationSalt: salt,
+    nowMs,
+    serverTimestamp,
+    timestampFromMillis,
+  });
+  assert.equal(retried.plan, 'pro');
+  assert.equal(ackAttempts, 2);
+  assert.equal(
+    db.store.get(`purchaseBindings/${tokenHash}`).acknowledgementState,
+    'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED',
+  );
+  assert.equal(
+    db.store.get('billingState/uid-ack-1').acknowledgementState,
+    'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED',
+  );
+
+  // Subsequent retry after ACKNOWLEDGED does not double-acknowledge.
+  currentSub = {
+    ...currentSub,
+    acknowledgementState: 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED',
+  };
+  await verifyPlaySubscriptionHandler({
+    auth: verifiedAuth('uid-ack-1'),
+    data: {
+      productId: 'snapara_pro_annual',
+      purchaseToken: token,
+      packageName: 'app.snapara.staging',
+    },
+    db,
+    playApi,
+    obfuscationSalt: salt,
+    nowMs,
+    serverTimestamp,
+    timestampFromMillis,
+  });
+  assert.equal(ackAttempts, 2);
 });

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
@@ -535,6 +536,207 @@ void main() {
       expect(repo.resolveOfflinePlan('uid-pending'), PlanTier.pro);
     });
 
+    test('StoreBillingRepository uses a single serialized stream, deduplicates tokens, handles selective restore, and maps typed failure reasons', () async {
+      final now = DateTime.utc(2026, 6, 15, 12);
+      String? currentUid = 'uid-refactor';
+      final store = _FakeStoreClient();
+      addTearDown(store.dispose);
+
+      var verifyCount = 0;
+      Completer<void>? verifyGate;
+      Object? callableError;
+      Map<String, Object?> restoreResponse = {
+        'plan': 'pro',
+        'status': 'SUBSCRIPTION_STATE_ACTIVE',
+        'productId': StoreBillingRepository.annualProductId,
+        'validUntilMs': now.add(const Duration(days: 30)).millisecondsSinceEpoch,
+      };
+
+      final repo = StoreBillingRepository(
+        readCurrentUid: () => currentUid,
+        fetchObfuscatedAccountId: (uid) async => 'obf-$uid',
+        storeClient: store,
+        clockUtc: () => now,
+        postRestoreDrain: const Duration(milliseconds: 20),
+        restoreWindow: const Duration(milliseconds: 200),
+        callableInvoker: (name, {Map<String, Object?> data = const {}}) async {
+          final err = callableError;
+          if (err != null) throw err;
+          if (name == 'verifyPlaySubscription') {
+            verifyCount++;
+            final gate = verifyGate;
+            if (gate != null) {
+              await gate.future;
+            }
+            return {
+              'plan': 'pro',
+              'status': 'SUBSCRIPTION_STATE_ACTIVE',
+              'validUntilMs': now.add(const Duration(days: 30)).millisecondsSinceEpoch,
+            };
+          }
+          if (name == 'restorePlayPurchases') {
+            return restoreResponse;
+          }
+          return const {};
+        },
+      );
+      addTearDown(repo.disposeMonitor);
+
+      repo.startMonitoring();
+      expect(store.streamListenerCount, 1);
+
+      // 1) Duplicate token emission during checkout invokes verifyPlaySubscription only once.
+      verifyGate = Completer<void>();
+      final checkoutFuture = repo.selectPlan(period: BillingPeriod.annual);
+      await Future<void>.delayed(Duration.zero);
+      expect(store.streamListenerCount, 1);
+
+      // Concurrent foreground action fails closed while checkout is active.
+      final concurrentRestore = await repo.restorePurchases();
+      expect(concurrentRestore.status, BillingOutcomeStatus.unavailable);
+      expect(concurrentRestore.failureReason, BillingFailureReason.unknown);
+      expect(store.streamListenerCount, 1);
+
+      PurchaseDetails makePurchase(String id, String productId, String token, PurchaseStatus status) =>
+          PurchaseDetails(
+            purchaseID: id,
+            productID: productId,
+            verificationData: PurchaseVerificationData(
+              localVerificationData: 'local',
+              serverVerificationData: token,
+              source: 'google_play',
+            ),
+            transactionDate: '1700000000000',
+            status: status,
+          )..pendingCompletePurchase = true;
+
+      store.emitPurchase(
+        makePurchase('gpa.dup1', StoreBillingRepository.annualProductId, 'tok-dup', PurchaseStatus.purchased),
+      );
+      store.emitPurchase(
+        makePurchase('gpa.dup1', StoreBillingRepository.annualProductId, 'tok-dup', PurchaseStatus.purchased),
+      );
+      await Future<void>.delayed(Duration.zero);
+      verifyGate.complete();
+      verifyGate = null;
+
+      final checkoutResult = await checkoutFuture;
+      expect(checkoutResult.status, BillingOutcomeStatus.updated);
+      expect(verifyCount, 1);
+      expect(store.completedPurchaseIds, ['gpa.dup1']);
+      expect(store.streamListenerCount, 1);
+
+      // 2) Restore with empty store completes quickly via postRestoreDrain without completing anything.
+      store.completedPurchaseIds.clear();
+      final emptyRestore = await repo.restorePurchases();
+      expect(emptyRestore.status, BillingOutcomeStatus.restoredNoActivePlan);
+      expect(store.completedPurchaseIds, isEmpty);
+      expect(store.streamListenerCount, 1);
+
+      // 3) Restore returning free/no-active-plan does NOT complete pending purchases.
+      restoreResponse = const {
+        'plan': 'free',
+        'status': 'NO_ACTIVE_SUBSCRIPTION',
+        'validUntilMs': null,
+      };
+      store.onRestore = (_) async {
+        store.emitPurchase(
+          makePurchase('gpa.exp', StoreBillingRepository.annualProductId, 'tok-exp', PurchaseStatus.restored),
+        );
+      };
+      final freeRestore = await repo.restorePurchases();
+      expect(freeRestore.status, BillingOutcomeStatus.restoredNoActivePlan);
+      expect(store.completedPurchaseIds, isEmpty);
+
+      // 4) Restore returning Pro with productId completes only the matching product purchase.
+      restoreResponse = {
+        'plan': 'pro',
+        'status': 'SUBSCRIPTION_STATE_ACTIVE',
+        'productId': StoreBillingRepository.annualProductId,
+        'validUntilMs': now.add(const Duration(days: 30)).millisecondsSinceEpoch,
+      };
+      store.onRestore = (_) async {
+        store.emitPurchase(
+          makePurchase('gpa.other', StoreBillingRepository.monthlyProductId, 'tok-other', PurchaseStatus.restored),
+        );
+        store.emitPurchase(
+          makePurchase('gpa.owned', StoreBillingRepository.annualProductId, 'tok-owned', PurchaseStatus.restored),
+        );
+      };
+      final proRestore = await repo.restorePurchases();
+      expect(proRestore.status, BillingOutcomeStatus.updated);
+      expect(store.completedPurchaseIds, ['gpa.owned']);
+
+      // 5) Error-reason mapping: canceled, network error, backendUnconfigured, accountMismatch, timeout, unauthenticated.
+      store.onRestore = null;
+      store.completedPurchaseIds.clear();
+
+      final cancelFuture = repo.selectPlan(period: BillingPeriod.monthly);
+      await Future<void>.delayed(Duration.zero);
+      store.emitPurchase(
+        makePurchase('gpa.can', StoreBillingRepository.monthlyProductId, 'tok-can', PurchaseStatus.canceled),
+      );
+      final cancelRes = await cancelFuture;
+      expect(cancelRes.status, BillingOutcomeStatus.unavailable);
+      expect(cancelRes.failureReason, BillingFailureReason.cancelled);
+      expect(store.completedPurchaseIds, ['gpa.can']);
+
+      final netErrFuture = repo.selectPlan(period: BillingPeriod.monthly);
+      await Future<void>.delayed(Duration.zero);
+      store.emitPurchase(
+        PurchaseDetails(
+          purchaseID: 'gpa.net',
+          productID: StoreBillingRepository.monthlyProductId,
+          verificationData: PurchaseVerificationData(
+            localVerificationData: 'local',
+            serverVerificationData: 'tok-net',
+            source: 'google_play',
+          ),
+          transactionDate: '1700000000000',
+          status: PurchaseStatus.error,
+        )..error = IAPError(source: 'google_play', code: 'network_error', message: 'Network timeout'),
+      );
+      final netRes = await netErrFuture;
+      expect(netRes.status, BillingOutcomeStatus.unavailable);
+      expect(netRes.failureReason, BillingFailureReason.network);
+
+      callableError = FirebaseFunctionsException(code: 'failed-precondition', message: 'Not configured');
+      final backendUnconfiguredFuture = repo.selectPlan(period: BillingPeriod.annual);
+      await Future<void>.delayed(Duration.zero);
+      store.emitPurchase(
+        makePurchase('gpa.pre', StoreBillingRepository.annualProductId, 'tok-pre', PurchaseStatus.purchased),
+      );
+      final backendUnconfigured = await backendUnconfiguredFuture;
+      expect(backendUnconfigured.status, BillingOutcomeStatus.pendingStoreDeployment);
+      expect(backendUnconfigured.failureReason, BillingFailureReason.backendUnconfigured);
+
+      callableError = FirebaseFunctionsException(code: 'permission-denied', message: 'Foreign token');
+      store.onRestore = (_) async {
+        store.emitPurchase(
+          makePurchase('gpa.for', StoreBillingRepository.annualProductId, 'tok-for', PurchaseStatus.restored),
+        );
+      };
+      final foreignRestore = await repo.restorePurchases();
+      expect(foreignRestore.status, BillingOutcomeStatus.restoredNoActivePlan);
+      expect(foreignRestore.failureReason, BillingFailureReason.accountMismatch);
+
+      callableError = TimeoutException('Callable timed out');
+      final timeoutRestore = await repo.restorePurchases();
+      expect(timeoutRestore.status, BillingOutcomeStatus.unavailable);
+      expect(timeoutRestore.failureReason, BillingFailureReason.network);
+
+      callableError = PlatformException(code: 'store_unavailable', message: 'Play unavailable');
+      final platformErr = await repo.restorePurchases();
+      expect(platformErr.status, BillingOutcomeStatus.unavailable);
+      expect(platformErr.failureReason, BillingFailureReason.storeUnavailable);
+
+      callableError = null;
+      currentUid = null;
+      final signedOutRes = await repo.selectPlan(period: BillingPeriod.annual);
+      expect(signedOutRes.status, BillingOutcomeStatus.unavailable);
+      expect(signedOutRes.failureReason, BillingFailureReason.unauthenticated);
+    });
+
     testWidgets('PlanBillingPage loads localized Play Store prices and refreshes AccountBoundary on verified upgrade', (tester) async {
       var refreshCalls = 0;
       final boundary = AccountBoundaryController(
@@ -932,9 +1134,14 @@ final class _FakeStoreClient implements StorePurchaseClient {
 
   final String monthlyPrice;
   final String annualPrice;
-  final _stream = StreamController<List<PurchaseDetails>>.broadcast();
+  int streamListenerCount = 0;
+  late final _stream = StreamController<List<PurchaseDetails>>.broadcast(
+    onListen: () => streamListenerCount++,
+    onCancel: () => streamListenerCount--,
+  );
   final List<String> completedPurchaseIds = [];
   String? lastObfuscatedAccountId;
+  Future<void> Function(String? applicationUserName)? onRestore;
 
   void emitPurchase(PurchaseDetails details) => _stream.add([details]);
 
@@ -981,6 +1188,9 @@ final class _FakeStoreClient implements StorePurchaseClient {
   @override
   Future<void> restorePurchases({String? applicationUserName}) async {
     lastObfuscatedAccountId = applicationUserName;
+    if (onRestore != null) {
+      await onRestore!(applicationUserName);
+    }
   }
 
   @override

@@ -1,5 +1,6 @@
 {
   "projects": {
-    "staging": "REPLACE_WITH_STAGING_FIREBASE_PROJECT_ID"
+    "staging": "snapara-staging"
   }
 }
+

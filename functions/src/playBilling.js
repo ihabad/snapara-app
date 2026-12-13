@@ -26,9 +26,29 @@ export function hashPurchaseToken(purchaseToken) {
   return createHash('sha256').update(purchaseToken).digest('hex');
 }
 
-export function normalizePlaySubscriptionState(playSub, nowMs = Date.now()) {
+export function normalizePlaySubscriptionState(
+  playSub,
+  nowMs = Date.now(),
+  expectedProductId = null,
+) {
   const lineItems = Array.isArray(playSub?.lineItems) ? playSub.lineItems : [];
-  const primary = lineItems[0] ?? {};
+  const lineItemProductIds = lineItems
+    .map((item) =>
+      typeof item?.productId === 'string' ? item.productId.trim() : '',
+    )
+    .filter(Boolean);
+  const matchedItem = expectedProductId
+    ? (lineItems.find(
+        (item) =>
+          typeof item?.productId === 'string' &&
+          item.productId.trim() === expectedProductId,
+      ) ?? null)
+    : null;
+  const primary = matchedItem ?? lineItems[0] ?? {};
+  const verifiedProductId =
+    typeof primary.productId === 'string' && primary.productId.trim()
+      ? primary.productId.trim()
+      : null;
   const state = typeof playSub?.subscriptionState === 'string'
     ? playSub.subscriptionState
     : 'SUBSCRIPTION_STATE_UNSPECIFIED';
@@ -46,9 +66,12 @@ export function normalizePlaySubscriptionState(playSub, nowMs = Date.now()) {
     status: state,
     validUntilMs: isEntitled ? expiryMs : null,
     autoRenewing,
+    acknowledgementState,
     needsAcknowledge:
       isEntitled && acknowledgementState === 'ACKNOWLEDGEMENT_STATE_PENDING',
     obfuscatedExternalAccountId,
+    productId: verifiedProductId,
+    lineItemProductIds,
   };
 }
 
@@ -69,7 +92,18 @@ export async function verifyPlaySubscriptionHandler({
   const packageName = validatePackageName(data.packageName);
 
   const playSub = await playApi.getSubscriptionV2({ packageName, purchaseToken });
-  const normalized = normalizePlaySubscriptionState(playSub, nowMs());
+  const normalized = normalizePlaySubscriptionState(playSub, nowMs(), productId);
+  if (
+    !normalized.lineItemProductIds.includes(productId) ||
+    normalized.productId !== productId ||
+    !ALLOWED_PLAY_PRODUCT_IDS.has(normalized.productId)
+  ) {
+    throw new CallableRejection(
+      'invalid-argument',
+      'Subscription product does not match Google Play record.',
+    );
+  }
+  const verifiedProductId = normalized.productId;
   const expectedObfuscated = computeObfuscatedAccountId(uid, obfuscationSalt);
   if (
     normalized.obfuscatedExternalAccountId &&
@@ -87,7 +121,7 @@ export async function verifyPlaySubscriptionHandler({
   const billingRef = db.collection('billingState').doc(uid);
   const userRef = db.collection('users').doc(uid);
 
-  await db.runTransaction(async (tx) => {
+  const { priorBindingAck } = await db.runTransaction(async (tx) => {
     const [bindingSnap, userSnap] = await Promise.all([
       tx.get(bindingRef),
       tx.get(userRef),
@@ -102,6 +136,17 @@ export async function verifyPlaySubscriptionHandler({
       );
     }
 
+    const previousAck = bindingSnap.exists
+      ? (bindingSnap.data()?.acknowledgementState ?? null)
+      : null;
+    const recordedAckState =
+      normalized.acknowledgementState === 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED'
+        ? 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED'
+        : previousAck === 'ACKNOWLEDGEMENT_STATE_PENDING' ||
+            normalized.acknowledgementState === 'ACKNOWLEDGEMENT_STATE_PENDING'
+          ? 'ACKNOWLEDGEMENT_STATE_PENDING'
+          : normalized.acknowledgementState;
+
     const now = serverTimestamp();
     tx.set(
       bindingRef,
@@ -109,8 +154,9 @@ export async function verifyPlaySubscriptionHandler({
         uid,
         store: 'google_play',
         packageName,
-        productId,
+        productId: verifiedProductId,
         status: normalized.status,
+        acknowledgementState: recordedAckState,
         updatedAt: now,
       },
       { merge: true },
@@ -131,22 +177,50 @@ export async function verifyPlaySubscriptionHandler({
         obfuscatedAccountId: expectedObfuscated,
         plan: normalized.plan,
         status: normalized.status,
-        productId,
+        productId: verifiedProductId,
         store: 'google_play',
         autoRenewing: normalized.autoRenewing,
+        acknowledgementState: recordedAckState,
         validUntilMs: normalized.validUntilMs,
         verifiedAt: now,
       },
       { merge: true },
     );
+
+    return { priorBindingAck: previousAck };
   });
 
-  if (normalized.needsAcknowledge) {
+  const shouldAcknowledge =
+    normalized.plan === 'pro' &&
+    (normalized.needsAcknowledge ||
+      (priorBindingAck === 'ACKNOWLEDGEMENT_STATE_PENDING' &&
+        normalized.acknowledgementState !== 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED'));
+
+  if (shouldAcknowledge) {
     await playApi.acknowledgeSubscription({
       packageName,
-      productId,
+      productId: verifiedProductId,
       purchaseToken,
     });
+    const ackNow = serverTimestamp();
+    const ackBatch = db.batch();
+    ackBatch.set(
+      bindingRef,
+      {
+        acknowledgementState: 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED',
+        updatedAt: ackNow,
+      },
+      { merge: true },
+    );
+    ackBatch.set(
+      billingRef,
+      {
+        acknowledgementState: 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED',
+        verifiedAt: ackNow,
+      },
+      { merge: true },
+    );
+    await ackBatch.commit();
   }
 
   return {
@@ -284,29 +358,55 @@ export async function playRtdnWebhookHandler({
   const tokenHash = hashPurchaseToken(purchaseToken);
   const eventRef = db.collection('rtdnEvents').doc(messageId);
   const bindingRef = db.collection('purchaseBindings').doc(tokenHash);
+  const notificationType = subNotice.notificationType ?? null;
 
-  const alreadyProcessed = await db.runTransaction(async (tx) => {
-    const existing = await tx.get(eventRef);
-    if (existing.exists) return true;
-    tx.set(eventRef, {
-      tokenHash,
-      notificationType: subNotice.notificationType ?? null,
-      receivedAt: serverTimestamp(),
-    });
-    return false;
-  });
-
-  if (alreadyProcessed) {
+  // Read-only deduplication check; never persist rtdnEvents before verification + write commit.
+  const existingEventSnap = await eventRef.get();
+  if (
+    existingEventSnap.exists &&
+    (existingEventSnap.data()?.status ?? 'processed') === 'processed'
+  ) {
     return { status: 200, body: { deduplicated: true } };
   }
 
   const bindingSnap = await bindingRef.get();
   if (!bindingSnap.exists) {
-    return { status: 202, body: { unbound: true } };
+    const rawAttempt = body?.deliveryAttempt;
+    const deliveryAttempt =
+      typeof rawAttempt === 'number' &&
+      Number.isFinite(rawAttempt) &&
+      rawAttempt >= 1
+        ? Math.trunc(rawAttempt)
+        : 1;
+    if (deliveryAttempt >= 5) {
+      return { status: 202, body: { unbound: true } };
+    }
+    return {
+      status: 503,
+      body: { error: 'Purchase binding pending', retryable: true },
+    };
   }
+
   const boundUid = bindingSnap.data()?.uid;
   if (typeof boundUid !== 'string' || boundUid.startsWith('deleted:')) {
-    return { status: 200, body: { skippedDeletedAccount: true } };
+    const skipped = await db.runTransaction(async (tx) => {
+      const eventSnap = await tx.get(eventRef);
+      if (
+        eventSnap.exists &&
+        (eventSnap.data()?.status ?? 'processed') === 'processed'
+      ) {
+        return { status: 200, body: { deduplicated: true } };
+      }
+      tx.set(eventRef, {
+        tokenHash,
+        notificationType,
+        status: 'processed',
+        outcome: 'skippedDeletedAccount',
+        processedAt: serverTimestamp(),
+      });
+      return { status: 200, body: { skippedDeletedAccount: true } };
+    });
+    return skipped;
   }
 
   const playSub = await playApi.getSubscriptionV2({ packageName, purchaseToken });
@@ -316,12 +416,34 @@ export async function playRtdnWebhookHandler({
   const entRef = db.collection('entitlements').doc(boundUid);
   const billingRef = db.collection('billingState').doc(boundUid);
 
-  await db.runTransaction(async (tx) => {
-    const userSnap = await tx.get(userRef);
-    if (!userSnap.exists || userSnap.data()?.status !== 'active') {
-      return;
+  return db.runTransaction(async (tx) => {
+    const [eventSnap, userSnap] = await Promise.all([
+      tx.get(eventRef),
+      tx.get(userRef),
+    ]);
+    if (
+      eventSnap.exists &&
+      (eventSnap.data()?.status ?? 'processed') === 'processed'
+    ) {
+      return { status: 200, body: { deduplicated: true } };
     }
+
     const now = serverTimestamp();
+    const eventDoc = {
+      tokenHash,
+      notificationType,
+      status: 'processed',
+      processedAt: now,
+    };
+
+    if (!userSnap.exists || userSnap.data()?.status !== 'active') {
+      tx.set(eventRef, {
+        ...eventDoc,
+        outcome: 'skippedInactiveUser',
+      });
+      return { status: 200, body: { processed: false, skippedInactiveUser: true } };
+    }
+
     tx.set(entRef, {
       plan: normalized.plan,
       verifiedAt: now,
@@ -334,7 +456,12 @@ export async function playRtdnWebhookHandler({
       {
         plan: normalized.plan,
         status: normalized.status,
+        ...(normalized.productId &&
+        ALLOWED_PLAY_PRODUCT_IDS.has(normalized.productId)
+          ? { productId: normalized.productId }
+          : {}),
         autoRenewing: normalized.autoRenewing,
+        acknowledgementState: normalized.acknowledgementState,
         validUntilMs: normalized.validUntilMs,
         verifiedAt: now,
       },
@@ -344,13 +471,18 @@ export async function playRtdnWebhookHandler({
       bindingRef,
       {
         status: normalized.status,
+        acknowledgementState: normalized.acknowledgementState,
         updatedAt: now,
       },
       { merge: true },
     );
+    tx.set(eventRef, {
+      ...eventDoc,
+      outcome: 'updated',
+      plan: normalized.plan,
+    });
+    return { status: 200, body: { processed: true, plan: normalized.plan } };
   });
-
-  return { status: 200, body: { processed: true, plan: normalized.plan } };
 }
 
 function validateProductId(raw) {
