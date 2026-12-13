@@ -644,6 +644,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Offline mode · On-device vault active'), findsOneWidget);
+      await tester.ensureVisible(find.text('Verify online'));
       await tester.tap(find.text('Verify online'));
       await tester.pumpAndSettle();
       expect(verifyOnlineTaps, 1);
@@ -668,6 +669,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Start your first journey'), findsOneWidget);
+      await tester.ensureVisible(find.text('Start Journey'));
       await tester.tap(find.text('Start Journey'));
       await tester.pumpAndSettle();
       expect(find.byType(JourneySetupForm), findsOneWidget);

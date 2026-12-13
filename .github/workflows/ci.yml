@@ -60,9 +60,13 @@ jobs:
           flutter-version: '3.50.2'
           channel: 'stable'
       - run: flutter pub get
+      - run: flutter gen-l10n
+      - name: Generate Android Gradle local configuration
+        run: flutter build apk --config-only --debug
       - name: Native Kotlin JVM security tests
         run: |
           cd android
+          chmod +x ./gradlew
           ./gradlew :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin
       - name: Clean Flutter Android release APK build (R8 + no dev plugins)
         run: |
