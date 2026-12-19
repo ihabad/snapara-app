@@ -2,12 +2,14 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/snapara_tokens.dart';
 import '../../../core/widgets/snapara_components.dart';
 import '../../../core/widgets/snapara_interactions.dart';
 import '../../../core/widgets/snapara_media.dart';
 import '../../../core/widgets/snapara_scaffold.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../workspace/domain/workspace_section.dart';
 import '../../workspace/presentation/localized_domain_labels.dart';
 import '../domain/capture_media.dart';
 import '../presentation/production_capture_controller.dart';
@@ -480,17 +482,35 @@ class _ProductionComparePageState extends State<ProductionComparePage> {
 
         if (allChronological.length < 2) {
           return SnaparaScaffold(
+            header: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: SnaparaSpace.sm,
+                  ),
+                  child: SnaparaTopBar(
+                    leading: BackButton(
+                      onPressed: () {
+                        if (context.canPop()) {
+                          context.pop();
+                        } else {
+                          context.go(SnaparaTab.journey.path);
+                        }
+                      },
+                    ),
+                    title: s.showcaseCompare,
+                    centerTitle: true,
+                    trailing: const SizedBox(width: SnaparaSpace.minTarget),
+                  ),
+                ),
+                const SnaparaDivider(),
+              ],
+            ),
             content: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SnaparaTopBar(
-                  leading: BackButton(
-                    onPressed: () {
-                      if (context.canPop()) context.pop();
-                    },
-                  ),
-                ),
-                SnaparaHeading(s.showcaseCompare, page: true),
+                const SizedBox(height: SnaparaSpace.md),
                 SnaparaState(
                   kind: SnaparaStateKind.empty,
                   title: s.showcaseCompare,
@@ -509,24 +529,66 @@ class _ProductionComparePageState extends State<ProductionComparePage> {
         final earliest = allChronological.first.takenAt;
 
         return SnaparaScaffold(
+          header: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: SnaparaSpace.sm,
+                ),
+                child: SnaparaTopBar(
+                  leading: BackButton(
+                    onPressed: () {
+                      if (context.canPop()) {
+                        context.pop();
+                      } else {
+                        context.go(SnaparaTab.journey.path);
+                      }
+                    },
+                  ),
+                  title: s.showcaseCompare,
+                  centerTitle: true,
+                  trailing: SnaparaIconButton(
+                    label: s.showcaseLibrary,
+                    icon: Icons.photo_library_outlined,
+                    onPressed: () => context.push('/capture/archive'),
+                  ),
+                ),
+              ),
+              const SnaparaDivider(),
+            ],
+          ),
           content: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SnaparaTopBar(
-                leading: BackButton(
-                  onPressed: () {
-                    if (context.canPop()) context.pop();
-                  },
-                ),
-                trailing: SnaparaIconButton(
-                  label: s.showcaseLibrary,
-                  icon: Icons.photo_library_outlined,
-                  onPressed: () => context.push('/capture/archive'),
-                ),
-              ),
-              SnaparaHeading(s.showcaseCompare, page: true),
               const SizedBox(height: SnaparaSpace.xs),
-              Text(s.showcaseCompareNotice, style: context.secondaryText),
+              Wrap(
+                spacing: SnaparaSpace.xs,
+                runSpacing: SnaparaSpace.xs,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: AppTheme.brandAccent,
+                      borderRadius: SnaparaShape.pill,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      child: Text(
+                        s.compareUnalteredBadge,
+                        style: context.metadata.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.pureBlack,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Text(s.showcaseCompareNotice, style: context.secondaryText),
+                ],
+              ),
               const SizedBox(height: SnaparaSpace.md),
               Wrap(
                 spacing: SnaparaSpace.xs + 2,
@@ -592,6 +654,13 @@ class _ProductionComparePageState extends State<ProductionComparePage> {
                       ? activeMulti
                       : chronological.take(4).toList(growable: false);
 
+                  final beforeLocal = before.takenAt.toLocal();
+                  final afterLocal = after.takenAt.toLocal();
+                  final sameCalendarDay =
+                      beforeLocal.year == afterLocal.year &&
+                      beforeLocal.month == afterLocal.month &&
+                      beforeLocal.day == afterLocal.day;
+
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -602,7 +671,7 @@ class _ProductionComparePageState extends State<ProductionComparePage> {
                           children: [
                             SnaparaAction(
                               label:
-                                  '${s.journeyDayOpenEnded(_dayNumber(before, earliest))} · ${DateFormat.MMMd(locale).format(before.takenAt.toLocal())}',
+                                  '${s.compareSelectBeforeLabel}: ${DateFormat.yMMMd(locale).format(beforeLocal)}',
                               icon: Icons.looks_one_outlined,
                               kind: SnaparaActionStyle.secondary,
                               onPressed: () => _pickFrame(
@@ -612,7 +681,7 @@ class _ProductionComparePageState extends State<ProductionComparePage> {
                             ),
                             SnaparaAction(
                               label:
-                                  '${s.journeyDayOpenEnded(_dayNumber(after, earliest))} · ${DateFormat.MMMd(locale).format(after.takenAt.toLocal())}',
+                                  '${s.compareSelectAfterLabel}: ${DateFormat.yMMMd(locale).format(afterLocal)}',
                               icon: Icons.looks_two_outlined,
                               kind: SnaparaActionStyle.secondary,
                               onPressed: () => _pickFrame(
@@ -622,6 +691,15 @@ class _ProductionComparePageState extends State<ProductionComparePage> {
                             ),
                           ],
                         ),
+                        if (sameCalendarDay) ...[
+                          const SizedBox(height: SnaparaSpace.xs),
+                          Text(
+                            s.compareDistinctDatesError,
+                            style: context.metadata.copyWith(
+                              color: context.palette.error,
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: SnaparaSpace.md),
                       ],
                       switch (_mode) {
@@ -630,12 +708,10 @@ class _ProductionComparePageState extends State<ProductionComparePage> {
                           after: after,
                           capture: widget.capture,
                           split: _split,
-                          beforeLabel: s.journeyDayOpenEnded(
-                            _dayNumber(before, earliest),
-                          ),
-                          afterLabel: s.journeyDayOpenEnded(
-                            _dayNumber(after, earliest),
-                          ),
+                          beforeLabel:
+                              '${s.journeyDayOpenEnded(_dayNumber(before, earliest))} · ${DateFormat.yMMMd(locale).format(beforeLocal)}',
+                          afterLabel:
+                              '${s.journeyDayOpenEnded(_dayNumber(after, earliest))} · ${DateFormat.yMMMd(locale).format(afterLocal)}',
                           onSplitChanged: (v) =>
                               setState(() => _split = v.clamp(0.05, 0.95)),
                         ),

@@ -29,15 +29,22 @@ void main() {
   });
 
   final localeLabels = <Locale, (String, String)>{
-    const Locale('en'): ('Today', 'Your life. Your progress. Your story.'),
-    const Locale('es'): ('Hoy', 'Tu vida. Tu progreso. Tu historia.'),
-    const Locale('th'): ('วันนี้', 'ชีวิตของคุณ ความก้าวหน้าของคุณ เรื่องราวของคุณ'),
-    const Locale('id'): ('Hari ini', 'Hidupmu. Progresmu. Kisahmu.'),
+    const Locale('en'): ('Home', 'Your life. Your progress. Your story.'),
+    const Locale('es'): ('Inicio', 'Tu vida. Tu progreso. Tu historia.'),
+    const Locale('pt'): ('Início', 'Sua vida. Seu progresso. Sua história.'),
+    const Locale('de'): (
+      'Start',
+      'Dein Leben. Dein Fortschritt. Deine Geschichte.',
+    ),
+    const Locale('zh'): ('首页', '你的生活。你的进步。你的故事。'),
     const Locale('vi'): (
-      'Hôm nay',
+      'Trang chủ',
       'Cuộc sống của bạn. Tiến bộ của bạn. Câu chuyện của bạn.',
     ),
-    const Locale('pt', 'BR'): ('Hoje', 'Sua vida. Seu progresso. Sua história.'),
+    const Locale('id'): ('Beranda', 'Hidupmu. Progresmu. Kisahmu.'),
+    const Locale('th'): ('หน้าหลัก', 'ชีวิตของคุณ ความก้าวหน้าของคุณ เรื่องราวของคุณ'),
+    const Locale('hi'): ('होम', 'आपका जीवन। आपकी प्रगति। आपकी कहानी।'),
+    const Locale('fr'): ('Accueil', 'Votre vie. Vos progrès. Votre histoire.'),
   };
 
   for (final entry in localeLabels.entries) {
@@ -82,7 +89,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final nav = find.byType(SnaparaNavigation);
-      final ordered = ['Today', 'Progress', 'Capture', 'Lifestyle', 'Reports'];
+      final ordered = ['Home', 'Mirror', 'Smart Camera', 'Reports', 'Journey'];
       final centers = [
         for (final label in ordered)
           tester.getCenter(
@@ -93,15 +100,15 @@ void main() {
         expect(centers[i], greaterThan(centers[i - 1]));
       }
 
-      await tester.tap(find.byTooltip('Profile & settings'));
+      await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Snapara Free · \$0'), findsOneWidget);
-      expect(
-        find.text('Snapara Pro · \$9.99/month or \$39.99/year'),
-        findsOneWidget,
-      );
+      expect(find.text('PREFERENCES'), findsOneWidget);
+      expect(find.text('SUBSCRIPTION & BILLING'), findsOneWidget);
+      expect(find.text('My Subscription'), findsOneWidget);
 
+      await tester.tap(find.text('Appearance'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Light'));
       await tester.pumpAndSettle();
       expect(
@@ -115,13 +122,18 @@ void main() {
         Theme.of(tester.element(find.text('Dark'))).brightness,
         Brightness.dark,
       );
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
 
       await tester.ensureVisible(find.text('Language'));
       await tester.tap(find.text('Language'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Português (Brasil)'));
+      await tester.ensureVisible(find.text('Português'));
+      await tester.tap(find.text('Português'));
+      await tester.pump();
+      await tester.tap(find.text('Apply'));
       await tester.pumpAndSettle();
-      expect(find.text('Perfil e configurações'), findsOneWidget);
+      expect(find.text('Definições'), findsOneWidget);
     },
   );
 
@@ -141,7 +153,7 @@ void main() {
     workspace.shouldThrowLocked = false;
     await tester.tap(find.text('Biometric Unlock'));
     await tester.pumpAndSettle();
-    expect(find.text('No active journey yet'), findsOneWidget);
+    expect(find.text('No journey started yet'), findsOneWidget);
   });
 
   testWidgets(

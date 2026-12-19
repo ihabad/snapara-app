@@ -26,7 +26,12 @@ class _NotificationsPageState extends State<NotificationsPage> {
     minute: widget.preferences.dailyCheckInMinute,
   );
   late bool _backupReminder = widget.preferences.backupReminderEnabled;
+  late bool _progressPhoto = widget.preferences.progressPhotoReminderEnabled;
+  late bool _dailyHabit = widget.preferences.dailyHabitReminderEnabled;
+  late bool _nutrition = widget.preferences.nutritionReminderEnabled;
+  late bool _water = widget.preferences.waterReminderEnabled;
   late bool _weeklyProgress = widget.preferences.weeklyProgressEnabled;
+  late bool _monthlyRecap = widget.preferences.monthlyRecapReminderEnabled;
   late bool _milestoneAlerts = widget.preferences.milestoneAlertsEnabled;
   late bool _securityNotifications =
       widget.preferences.securityNotificationsEnabled;
@@ -47,6 +52,11 @@ class _NotificationsPageState extends State<NotificationsPage> {
       weeklyProgressEnabled: _weeklyProgress,
       milestoneAlertsEnabled: _milestoneAlerts,
       securityNotificationsEnabled: _securityNotifications,
+      progressPhotoReminderEnabled: _progressPhoto,
+      dailyHabitReminderEnabled: _dailyHabit,
+      nutritionReminderEnabled: _nutrition,
+      waterReminderEnabled: _water,
+      monthlyRecapReminderEnabled: _monthlyRecap,
     );
     if (!mounted) return;
     setState(() {
@@ -273,11 +283,41 @@ class _NotificationsPageState extends State<NotificationsPage> {
                   ),
                 ),
                 _NotificationSwitchRow(
-                  title: s.notificationsBackupTitle,
-                  subtitle: s.notificationsBackupSubtitle,
-                  value: _backupReminder,
+                  title: s.notificationsProgressPhotoTitle,
+                  subtitle: s.notificationsProgressPhotoSubtitle,
+                  value: _progressPhoto,
                   onChanged: (v) => setState(() {
-                    _backupReminder = v;
+                    _progressPhoto = v;
+                    _savedBanner = false;
+                  }),
+                ),
+                const SnaparaDivider(indent: SnaparaSpace.lg),
+                _NotificationSwitchRow(
+                  title: s.notificationsDailyHabitTitle,
+                  subtitle: s.notificationsDailyHabitSubtitle,
+                  value: _dailyHabit,
+                  onChanged: (v) => setState(() {
+                    _dailyHabit = v;
+                    _savedBanner = false;
+                  }),
+                ),
+                const SnaparaDivider(indent: SnaparaSpace.lg),
+                _NotificationSwitchRow(
+                  title: s.notificationsNutritionTitle,
+                  subtitle: s.notificationsNutritionSubtitle,
+                  value: _nutrition,
+                  onChanged: (v) => setState(() {
+                    _nutrition = v;
+                    _savedBanner = false;
+                  }),
+                ),
+                const SnaparaDivider(indent: SnaparaSpace.lg),
+                _NotificationSwitchRow(
+                  title: s.notificationsWaterTitle,
+                  subtitle: s.notificationsWaterSubtitle,
+                  value: _water,
+                  onChanged: (v) => setState(() {
+                    _water = v;
                     _savedBanner = false;
                   }),
                 ),
@@ -288,6 +328,26 @@ class _NotificationsPageState extends State<NotificationsPage> {
                   value: _weeklyProgress,
                   onChanged: (v) => setState(() {
                     _weeklyProgress = v;
+                    _savedBanner = false;
+                  }),
+                ),
+                const SnaparaDivider(indent: SnaparaSpace.lg),
+                _NotificationSwitchRow(
+                  title: s.notificationsMonthlyRecapTitle,
+                  subtitle: s.notificationsMonthlyRecapSubtitle,
+                  value: _monthlyRecap,
+                  onChanged: (v) => setState(() {
+                    _monthlyRecap = v;
+                    _savedBanner = false;
+                  }),
+                ),
+                const SnaparaDivider(indent: SnaparaSpace.lg),
+                _NotificationSwitchRow(
+                  title: s.notificationsBackupTitle,
+                  subtitle: s.notificationsBackupSubtitle,
+                  value: _backupReminder,
+                  onChanged: (v) => setState(() {
+                    _backupReminder = v;
                     _savedBanner = false;
                   }),
                 ),

@@ -214,6 +214,10 @@ void main() {
       auth.emitAccount('uid-slice-3b-user');
       await tester.pumpAndSettle();
 
+      // Open Journey tab for Journey Setup & Timeline.
+      await tester.tap(find.text('Journey').last);
+      await tester.pumpAndSettle();
+
       // 1. Today empty onboarding -> inline Journey Setup card.
       expect(find.text('Journey Setup'), findsOneWidget);
       expect(find.text('Create Journey'), findsOneWidget);
@@ -239,6 +243,7 @@ void main() {
       expect(find.text('Berry oats'), findsOneWidget);
 
       // 3. Navigate to Lifestyle -> log Sleep & Habit.
+      await tester.ensureVisible(find.text('Lifestyle'));
       await tester.tap(find.text('Lifestyle'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Quick Log').at(1));
@@ -256,8 +261,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Hydrate'), findsOneWidget);
 
-      // 4. Navigate to Progress -> Log weigh-ins, test >5 kg confirmation, switch kg <-> lb, add waist measurement.
-      await tester.tap(find.text('Progress'));
+      // 4. Navigate to Mirror -> Progress -> Log weigh-ins, test >5 kg confirmation, switch kg <-> lb, add waist measurement.
+      await tester.tap(find.text('Mirror'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Progress').first);
       await tester.pumpAndSettle();
       expect(
         find.text('For personal tracking only. Not medical advice.'),
@@ -308,14 +315,26 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('Waist: 80.5 cm'), findsOneWidget);
 
-      // 5. Profile -> toggle Hide weight tracking ON -> Weight section disappears on Progress.
-      await tester.tap(find.byTooltip('Profile & settings'));
+      // 5. Settings (from Home) -> toggle Hide weight tracking ON -> Weight section disappears on Mirror.
+      await tester.tap(find.text('Home').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Measurement Units'));
+      await tester.tap(find.text('Measurement Units'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Hide weight tracking'));
       await tester.tap(find.text('Hide weight tracking'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byType(BackButton));
       await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byType(BackButton));
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mirror').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Progress').first);
       await tester.pumpAndSettle();
       expect(
         find.text(

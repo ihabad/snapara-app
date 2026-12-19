@@ -4,32 +4,54 @@ import 'package:material_ui/material_ui.dart';
 import '../core/widgets/snapara_components.dart';
 import '../core/widgets/snapara_media.dart';
 import '../core/widgets/snapara_scaffold.dart';
-import '../features/authentication/domain/account_boundary.dart';
 import '../features/authentication/presentation/account_boundary_controller.dart';
 import '../features/authentication/presentation/auth_pages.dart';
 import '../features/authentication/presentation/authentication_controller.dart';
 import '../features/authentication/presentation/local_authentication_page.dart';
 import '../features/billing/presentation/billing_controller.dart';
+import '../features/billing/presentation/billing_records_pages.dart';
+import '../features/billing/presentation/credits_wallet_page.dart';
 import '../features/billing/presentation/plan_billing_page.dart';
 import '../features/capture/domain/capture_media.dart';
+import '../features/capture/domain/food_scanner.dart';
+import '../features/capture/presentation/food_scanner_page.dart';
+import '../features/capture/presentation/manual_food_log_page.dart';
 import '../features/capture/presentation/production_archive_page.dart';
 import '../features/capture/presentation/production_camera_page.dart';
 import '../features/capture/presentation/production_capture_controller.dart';
 import '../features/capture/presentation/production_compare_page.dart';
 import '../features/capture/presentation/production_import_page.dart';
+import '../features/health/presentation/health_permissions_page.dart';
+import '../features/health/presentation/health_sync_controller.dart';
+import '../features/health/presentation/health_sync_page.dart';
 import '../features/journeys/domain/journey.dart';
 import '../features/journeys/presentation/journey_controller.dart';
 import '../features/lifestyle/presentation/lifestyle_controller.dart';
+import '../features/mirror/presentation/mirror_controller.dart';
+import '../features/onboarding/presentation/camera_privacy_consent_page.dart';
+import '../features/onboarding/presentation/choose_experience_page.dart';
+import '../features/onboarding/presentation/personal_details_page.dart';
 import '../features/progress/presentation/progress_controller.dart';
+import '../features/reports/presentation/monthly_recap_page.dart';
 import '../features/reports/presentation/reports_controller.dart';
 import '../features/reports/presentation/storage_backup_page.dart';
 import '../features/reports/presentation/studio_movie_page.dart';
 import '../features/reports/presentation/vault_backup_controller.dart';
+import '../features/settings/presentation/appearance_settings_page.dart';
+import '../features/settings/presentation/language_selection_page.dart';
+import '../features/settings/presentation/measurement_units_page.dart';
 import '../features/settings/presentation/notifications_page.dart';
 import '../features/settings/presentation/preferences_controller.dart';
 import '../features/timeline/presentation/today_controller.dart';
+import '../features/videos/presentation/create_transformation_video_page.dart';
+import '../features/videos/presentation/transformation_video_controller.dart';
+import '../features/videos/presentation/transformation_video_library_page.dart';
+import '../features/videos/presentation/transformation_video_playback_page.dart';
 import '../features/workspace/domain/workspace_section.dart';
 import '../features/workspace/presentation/about_support_page.dart';
+import '../features/workspace/presentation/account_security_page.dart';
+import '../features/workspace/presentation/delete_account_page.dart';
+import '../features/workspace/presentation/legal_document_page.dart';
 import '../features/workspace/presentation/profile_page.dart';
 import '../features/workspace/presentation/workspace_controller.dart';
 import '../features/workspace/presentation/workspace_shell_page.dart';
@@ -45,8 +67,12 @@ GoRouter createAppRouter({
   TodayController? today,
   LifestyleController? lifestyle,
   ProgressController? progress,
+  MirrorController? mirror,
+  HealthSyncController? healthSync,
+  TransformationVideoController? videos,
   ProductionCaptureController? capture,
   DeviceCaptureDriver? captureDriver,
+  FoodScanEstimator foodEstimator = const UnavailableFoodScanEstimator(),
   ReportsController? reports,
   VaultBackupController? backup,
   VoidCallback? onSyncDomainData,
@@ -82,11 +108,23 @@ GoRouter createAppRouter({
     );
   }
 
-  const publicRoutes = {'/sign-in', '/register', '/reset-password'};
+  const splashRoute = '/splash';
+  const welcomeRoute = '/welcome';
+  const languageRoute = '/language';
   const verifyRoute = '/verify-email';
+  const publicRoutes = {
+    welcomeRoute,
+    languageRoute,
+    '/sign-in',
+    '/register',
+    '/forgot-password',
+    '/reset-password',
+    '/reset-password-verify',
+    '/reset-password-new',
+  };
 
   return GoRouter(
-    initialLocation: '/sign-in',
+    initialLocation: splashRoute,
     refreshListenable: Listenable.merge([
       authentication,
       accountBoundary,
@@ -95,60 +133,131 @@ GoRouter createAppRouter({
     ]),
     redirect: (context, state) {
       final location = state.matchedLocation;
+      if (authentication.stage == AuthenticationStage.checking) {
+        return location == splashRoute ? null : splashRoute;
+      }
       if (authentication.stage == AuthenticationStage.signedOut) {
-        return publicRoutes.contains(location) ? null : '/sign-in';
+        final returnRoute = authentication.pendingSignedOutRoute;
+        if (returnRoute != null && publicRoutes.contains(returnRoute)) {
+          if (location == returnRoute) {
+            authentication.consumePendingSignedOutRoute();
+            return null;
+          }
+          return returnRoute;
+        }
+        return publicRoutes.contains(location) ? null : welcomeRoute;
       }
       final hasVerifiedSession =
           authentication.stage == AuthenticationStage.verified ||
           (authentication.stage == AuthenticationStage.unavailable &&
               (allowsOfflineAccess?.call() ?? false));
+      if (authentication.stage == AuthenticationStage.verified &&
+          accountBoundary.stage == AccountBoundaryStage.loading) {
+        return location == splashRoute ? null : splashRoute;
+      }
       if (!hasVerifiedSession || !accountBoundary.allowsProductAccess) {
         return location == verifyRoute ? null : verifyRoute;
       }
       if (location == '/' ||
-          location == '/welcome' ||
+          location == splashRoute ||
           location == verifyRoute ||
-          publicRoutes.contains(location)) {
-        return SnaparaTab.today.path;
+          (publicRoutes.contains(location) && location != languageRoute)) {
+        return SnaparaTab.home.path;
       }
       if ((location.startsWith('/capture') ||
+              location.startsWith('/journey/videos') ||
               location.startsWith('/reports') ||
+              location.startsWith('/onboarding') ||
               location == '/profile' ||
               location.startsWith('/profile/')) &&
           (workspace.stage == WorkspaceStage.vaultLocked ||
               workspace.stage == WorkspaceStage.offlineExpired)) {
-        return SnaparaTab.today.path;
+        return SnaparaTab.home.path;
       }
       return null;
     },
     routes: [
       GoRoute(
-        path: '/welcome',
-        redirect: (context, state) => '/sign-in',
+        path: splashRoute,
+        builder: (context, state) => const AuthSplashPage(),
+      ),
+      GoRoute(
+        path: welcomeRoute,
+        builder: (context, state) => const WelcomePage(),
+      ),
+      GoRoute(
+        path: languageRoute,
+        builder: (context, state) =>
+            LanguageSelectionPage(preferences: preferences),
       ),
       GoRoute(
         path: '/sign-in',
-        builder: (context, state) => CredentialsPage(
-          controller: authentication,
-          registerMode: false,
-          preferences: preferences,
-        ),
+        builder: (context, state) => LoginPage(controller: authentication),
       ),
       GoRoute(
         path: '/register',
         builder: (context, state) =>
-            CredentialsPage(controller: authentication, registerMode: true),
+            CreateAccountPage(controller: authentication),
+      ),
+      GoRoute(
+        path: '/forgot-password',
+        builder: (context, state) =>
+            ForgotPasswordPage(controller: authentication),
       ),
       GoRoute(
         path: '/reset-password',
         builder: (context, state) =>
-            ResetPasswordPage(controller: authentication),
+            ForgotPasswordPage(controller: authentication),
+      ),
+      GoRoute(
+        path: '/reset-password-verify',
+        builder: (context, state) =>
+            PasswordResetVerifyPage(controller: authentication),
+      ),
+      GoRoute(
+        path: '/reset-password-new',
+        builder: (context, state) =>
+            NewPasswordPage(controller: authentication),
       ),
       GoRoute(
         path: verifyRoute,
         builder: (context, state) => VerifyAndStatusPage(
           auth: authentication,
           accountBoundary: accountBoundary,
+        ),
+      ),
+      GoRoute(
+        path: '/today',
+        redirect: (context, state) => SnaparaTab.home.path,
+      ),
+      GoRoute(
+        path: '/progress',
+        redirect: (context, state) => SnaparaTab.mirror.path,
+      ),
+      GoRoute(
+        path: '/lifestyle',
+        redirect: (context, state) => SnaparaTab.journey.path,
+      ),
+      GoRoute(
+        path: '/onboarding/profile',
+        builder: (context, state) => PersonalDetailsPage(
+          preferences: preferences,
+          journeys: journeys,
+          progress: progress,
+          reports: reports,
+          onSyncDomainData: onSyncDomainData,
+        ),
+      ),
+      GoRoute(
+        path: '/onboarding/experience',
+        builder: (context, state) =>
+            ChooseExperiencePage(preferences: preferences),
+      ),
+      GoRoute(
+        path: '/onboarding/camera-consent',
+        builder: (context, state) => CameraPrivacyConsentPage(
+          preferences: preferences,
+          returnToPrevious: state.uri.queryParameters['return'] == '1',
         ),
       ),
       for (final tab in SnaparaTab.values)
@@ -165,6 +274,8 @@ GoRouter createAppRouter({
             today: today,
             lifestyle: lifestyle,
             progress: progress,
+            mirror: mirror,
+            healthSync: healthSync,
             capture: capture,
             reports: reports,
             onSyncDomainData: onSyncDomainData,
@@ -174,6 +285,11 @@ GoRouter createAppRouter({
       GoRoute(
         path: '/capture/camera',
         builder: (context, state) {
+          final modeParam = state.uri.queryParameters['mode'];
+          final mode = SmartCameraMode.values.firstWhere(
+            (m) => m.name == modeParam,
+            orElse: () => SmartCameraMode.fullBody,
+          );
           final poseParam = state.uri.queryParameters['pose'];
           final initialPose = CapturePose.values.firstWhere(
             (p) => p.name == poseParam,
@@ -184,11 +300,15 @@ GoRouter createAppRouter({
           );
           final initialTimer = const [0, 3, 5, 10].contains(rawTimer)
               ? rawTimer!
-              : 0;
+              : (mode == SmartCameraMode.handsFree ? 5 : 0);
           final facingParam = state.uri.queryParameters['facing'];
           final initialFacing = facingParam == CameraFacing.front.name
               ? CameraFacing.front
-              : CameraFacing.rear;
+              : (facingParam == CameraFacing.rear.name
+                    ? CameraFacing.rear
+                    : (mode == SmartCameraMode.mirrorSelfie
+                          ? CameraFacing.front
+                          : CameraFacing.rear));
           return _guardedCaptureRoute(
             context,
             workspace: workspace,
@@ -201,6 +321,7 @@ GoRouter createAppRouter({
                     driver: captureDriver,
                     capture: capture!,
                     journeyId: journey.id,
+                    mode: mode,
                     initialPose: initialPose,
                     initialTimer: initialTimer,
                     initialFacing: initialFacing,
@@ -208,6 +329,39 @@ GoRouter createAppRouter({
                   ),
           );
         },
+      ),
+      GoRoute(
+        path: '/capture/food-scanner',
+        builder: (context, state) => _guardedFoodRoute(
+          context,
+          workspace: workspace,
+          journeys: journeys,
+          lifestyle: lifestyle,
+          onVerifyOnline: onVerifyOnline,
+          readyBuilder: (journey) => FoodScannerPage(
+            preferences: preferences,
+            lifestyle: lifestyle!,
+            journeyId: journey.id,
+            estimator: foodEstimator,
+            driver: captureDriver,
+            onMealSaved: onSyncDomainData ?? () {},
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/capture/food-log',
+        builder: (context, state) => _guardedFoodRoute(
+          context,
+          workspace: workspace,
+          journeys: journeys,
+          lifestyle: lifestyle,
+          onVerifyOnline: onVerifyOnline,
+          readyBuilder: (journey) => ManualFoodLogPage(
+            lifestyle: lifestyle!,
+            journeyId: journey.id,
+            onMealSaved: onSyncDomainData ?? () {},
+          ),
+        ),
       ),
       GoRoute(
         path: '/capture/import',
@@ -256,6 +410,62 @@ GoRouter createAppRouter({
         ),
       ),
       GoRoute(
+        path: '/journey/videos',
+        builder: (context, state) => _guardedCaptureRoute(
+          context,
+          workspace: workspace,
+          journeys: journeys,
+          capture: capture,
+          onVerifyOnline: onVerifyOnline,
+          readyBuilder: (journey) => (videos == null || reports == null)
+              ? _captureUnavailableFallback(context)
+              : TransformationVideoLibraryPage(
+                  videos: videos,
+                  reports: reports,
+                  capture: capture!,
+                ),
+        ),
+      ),
+      GoRoute(
+        path: '/journey/videos/create',
+        builder: (context, state) => _guardedCaptureRoute(
+          context,
+          workspace: workspace,
+          journeys: journeys,
+          capture: capture,
+          onVerifyOnline: onVerifyOnline,
+          readyBuilder: (journey) => (videos == null || reports == null)
+              ? _captureUnavailableFallback(context)
+              : CreateTransformationVideoPage(
+                  videos: videos,
+                  reports: reports,
+                  capture: capture!,
+                  journey: journey,
+                  uid: authentication.uid ?? authentication.cachedUid ?? '',
+                  isPro: accountBoundary.summary?.plan.isPaid ?? false,
+                  onArchiveChanged: onSyncDomainData ?? () {},
+                ),
+        ),
+      ),
+      GoRoute(
+        path: '/journey/videos/:id/play',
+        builder: (context, state) => _guardedCaptureRoute(
+          context,
+          workspace: workspace,
+          journeys: journeys,
+          capture: capture,
+          onVerifyOnline: onVerifyOnline,
+          readyBuilder: (journey) => (videos == null || reports == null)
+              ? _captureUnavailableFallback(context)
+              : TransformationVideoPlaybackPage(
+                  videoId: state.pathParameters['id'] ?? '',
+                  videos: videos,
+                  reports: reports,
+                  capture: capture!,
+                ),
+        ),
+      ),
+      GoRoute(
         path: '/reports/studio',
         builder: (context, state) => _guardedCaptureRoute(
           context,
@@ -269,8 +479,35 @@ GoRouter createAppRouter({
                   reports: reports,
                   capture: capture!,
                   preferences: preferences,
-                  isPro: accountBoundary.summary?.plan == PlanTier.pro,
+                  isPro: accountBoundary.summary?.plan.isPaid ?? false,
                 ),
+        ),
+      ),
+      GoRoute(
+        path: '/reports/monthly-recap',
+        builder: (context, state) => ListenableBuilder(
+          listenable: workspace,
+          builder: (context, _) {
+            if (workspace.stage != WorkspaceStage.ready ||
+                journeys == null ||
+                capture == null ||
+                reports == null) {
+              return WorkspaceShellPage(
+                currentTab: SnaparaTab.reports,
+                workspace: workspace,
+                auth: authentication,
+                backup: backup,
+                onVerifyOnline: onVerifyOnline,
+              );
+            }
+            return MonthlyRecapPage(
+              journeys: journeys,
+              capture: capture,
+              reports: reports,
+              preferences: preferences,
+              isPro: accountBoundary.summary?.plan.isPaid ?? false,
+            );
+          },
         ),
       ),
       GoRoute(
@@ -279,13 +516,92 @@ GoRouter createAppRouter({
           auth: authentication,
           accountBoundary: accountBoundary,
           billing: billing,
+          videos: videos,
           preferences: preferences,
           backup: backup,
           journeys: journeys,
           progress: progress,
+          healthSync: healthSync,
           onVaultDataChanged: onVaultErased ?? onSyncDomainData,
         ),
       ),
+      GoRoute(
+        path: '/profile/appearance',
+        builder: (context, state) =>
+            AppearanceSettingsPage(preferences: preferences),
+      ),
+      GoRoute(
+        path: '/profile/units',
+        builder: (context, state) =>
+            MeasurementUnitsPage(preferences: preferences),
+      ),
+      GoRoute(
+        path: '/profile/account-security',
+        builder: (context, state) => AccountSecurityPage(
+          auth: authentication,
+          accountBoundary: accountBoundary,
+        ),
+      ),
+      GoRoute(
+        path: '/profile/delete-account',
+        builder: (context, state) => DeleteAccountPage(
+          auth: authentication,
+          backup: backup,
+          onVaultDataChanged: onVaultErased ?? onSyncDomainData,
+        ),
+      ),
+      if (videos != null)
+        GoRoute(
+          path: '/profile/credits',
+          builder: (context, state) => CreditsWalletPage(
+            videos: videos,
+            uid: authentication.uid ?? authentication.cachedUid ?? '',
+          ),
+        ),
+      if (billing != null) ...[
+        GoRoute(
+          path: '/profile/billing-history',
+          builder: (context, state) => BillingHistoryPage(
+            billing: billing,
+            uid: authentication.uid ?? authentication.cachedUid ?? '',
+          ),
+        ),
+        GoRoute(
+          path: '/profile/invoices',
+          builder: (context, state) => InvoicesReceiptsPage(
+            billing: billing,
+            uid: authentication.uid ?? authentication.cachedUid ?? '',
+          ),
+        ),
+        GoRoute(
+          path: '/profile/restore-purchases',
+          builder: (context, state) => RestorePurchasesPage(
+            billing: billing,
+            accountBoundary: accountBoundary,
+          ),
+        ),
+      ],
+      GoRoute(
+        path: '/profile/terms',
+        builder: (context, state) =>
+            const LegalDocumentPage(kind: LegalDocumentKind.termsOfService),
+      ),
+      GoRoute(
+        path: '/profile/privacy-policy',
+        builder: (context, state) =>
+            const LegalDocumentPage(kind: LegalDocumentKind.privacyPolicy),
+      ),
+      if (healthSync != null) ...[
+        GoRoute(
+          path: '/profile/health-sync',
+          builder: (context, state) => HealthSyncPage(controller: healthSync),
+        ),
+        GoRoute(
+          path: '/profile/health-sync/permissions',
+          builder: (context, state) =>
+              HealthPermissionsPage(controller: healthSync),
+        ),
+      ],
       if (billing != null)
         GoRoute(
           path: '/profile/plan-billing',
@@ -303,7 +619,7 @@ GoRouter createAppRouter({
                 backup == null ||
                 journeys == null) {
               return WorkspaceShellPage(
-                currentTab: SnaparaTab.today,
+                currentTab: SnaparaTab.home,
                 workspace: workspace,
                 auth: authentication,
                 backup: backup,
@@ -342,6 +658,31 @@ GoRouter createAppRouter({
   );
 }
 
+Widget _guardedFoodRoute(
+  BuildContext context, {
+  required WorkspaceController workspace,
+  required JourneyController? journeys,
+  required LifestyleController? lifestyle,
+  required VoidCallback? onVerifyOnline,
+  required Widget Function(Journey journey) readyBuilder,
+}) => ListenableBuilder(
+  listenable: workspace,
+  builder: (context, _) {
+    if (workspace.stage != WorkspaceStage.ready) {
+      return WorkspaceShellPage(
+        currentTab: SnaparaTab.smartCamera,
+        workspace: workspace,
+        onVerifyOnline: onVerifyOnline,
+      );
+    }
+    final active = journeys?.activeJourney;
+    if (lifestyle == null || active == null) {
+      return _captureUnavailableFallback(context);
+    }
+    return readyBuilder(active);
+  },
+);
+
 Widget _guardedCaptureRoute(
   BuildContext context, {
   required WorkspaceController workspace,
@@ -354,7 +695,7 @@ Widget _guardedCaptureRoute(
   builder: (context, _) {
     if (workspace.stage != WorkspaceStage.ready) {
       return WorkspaceShellPage(
-        currentTab: SnaparaTab.capture,
+        currentTab: SnaparaTab.smartCamera,
         workspace: workspace,
         onVerifyOnline: onVerifyOnline,
       );
@@ -379,7 +720,7 @@ Widget _captureUnavailableFallback(BuildContext context) {
               if (context.canPop()) {
                 context.pop();
               } else {
-                context.go(SnaparaTab.capture.path);
+                context.go(SnaparaTab.smartCamera.path);
               }
             },
           ),
@@ -390,7 +731,7 @@ Widget _captureUnavailableFallback(BuildContext context) {
           message: s.startFirstJourneyBody,
           action: SnaparaAction(
             label: s.showcaseBack,
-            onPressed: () => context.go(SnaparaTab.today.path),
+            onPressed: () => context.go(SnaparaTab.home.path),
           ),
         ),
       ],

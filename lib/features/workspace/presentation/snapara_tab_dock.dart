@@ -5,8 +5,8 @@ import '../../../core/widgets/snapara_navigation.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../domain/workspace_section.dart';
 
-/// Shared 5-tab bottom dock preserving Today, Progress, Capture, Lifestyle,
-/// and Reports in canonical order across top-level settings and studio views.
+/// Shared 5-tab bottom navigation in canonical Master Design System order:
+/// Home | Mirror | Smart Camera [larger central button] | Reports | Journey.
 class SnaparaTabDock extends StatelessWidget {
   const SnaparaTabDock({this.selectedTab, super.key});
 
@@ -19,32 +19,32 @@ class SnaparaTabDock extends StatelessWidget {
       menuLabel: s.showcaseDestinations,
       closeLabel: s.showcaseClose,
       selectedIndex: selectedTab?.index ?? -1,
-      prominentIndex: SnaparaTab.capture.index,
+      prominentIndex: SnaparaTab.smartCamera.index,
       destinations: [
         SnaparaDestination(
-          s.showcaseToday,
-          Icons.today_rounded,
-          () => context.go(SnaparaTab.today.path),
+          s.navHome,
+          Icons.home_outlined,
+          () => context.go(SnaparaTab.home.path),
         ),
         SnaparaDestination(
-          s.showcaseProgress,
-          Icons.insights_rounded,
-          () => context.go(SnaparaTab.progress.path),
+          s.navMirror,
+          Icons.auto_awesome_mosaic_outlined,
+          () => context.go(SnaparaTab.mirror.path),
         ),
         SnaparaDestination(
-          s.showcaseCapture,
-          Icons.camera_alt_outlined,
-          () => context.go(SnaparaTab.capture.path),
+          s.navSmartCamera,
+          Icons.camera_alt_rounded,
+          () => context.go(SnaparaTab.smartCamera.path),
         ),
         SnaparaDestination(
-          s.showcaseLifestyle,
-          Icons.favorite_border_rounded,
-          () => context.go(SnaparaTab.lifestyle.path),
-        ),
-        SnaparaDestination(
-          s.showcaseReports,
+          s.navReports,
           Icons.insert_chart_outlined_rounded,
           () => context.go(SnaparaTab.reports.path),
+        ),
+        SnaparaDestination(
+          s.navJourney,
+          Icons.route_outlined,
+          () => context.go(SnaparaTab.journey.path),
         ),
       ],
     );

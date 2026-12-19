@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_theme.dart';
 import '../theme/snapara_tokens.dart';
 import 'snapara_components.dart';
 import 'snapara_scaffold.dart';
@@ -83,10 +84,9 @@ class SnaparaNavigation extends StatelessWidget {
                     ),
                   ),
                   if (prominentIndex case final index?)
-                    SnaparaIconButton(
-                      label: destinations[index].label,
-                      icon: destinations[index].icon,
-                      onPressed: destinations[index].onPressed,
+                    _CompactCenterCameraButton(
+                      destination: destinations[index],
+                      selected: selectedIndex == index,
                     ),
                 ],
               ),
@@ -94,28 +94,29 @@ class SnaparaNavigation extends StatelessWidget {
           }
           return Padding(
             padding: const EdgeInsets.fromLTRB(
-              SnaparaSpace.lg,
+              SnaparaSpace.md,
               SnaparaSpace.xs,
-              SnaparaSpace.lg,
+              SnaparaSpace.md,
               SnaparaSpace.sm,
             ),
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: context.palette.surfaceContainerLow,
-                borderRadius: SnaparaShape.surface,
-                border: Border.all(
-                  color: context.palette.outlineVariant.withValues(alpha: 0.65),
-                ),
+                borderRadius: SnaparaShape.card,
+                border: Border.all(color: context.hairlineColor),
+                boxShadow: context.subtleCardShadow,
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: SnaparaSpace.xs,
-                  vertical: 2,
+                  vertical: 4,
                 ),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     for (final (index, entry) in destinations.indexed)
                       Expanded(
+                        flex: index == prominentIndex ? 12 : 10,
                         child: _DestinationButton(
                           destination: entry,
                           selected: index == selectedIndex,
@@ -128,6 +129,44 @@ class SnaparaNavigation extends StatelessWidget {
             ),
           );
         },
+      ),
+    ),
+  );
+}
+
+class _CompactCenterCameraButton extends StatelessWidget {
+  const _CompactCenterCameraButton({
+    required this.destination,
+    required this.selected,
+  });
+
+  final SnaparaDestination destination;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: destination.label,
+    selected: selected,
+    button: true,
+    onTap: destination.onPressed,
+    excludeSemantics: true,
+    child: Material(
+      color: AppTheme.brandAccent,
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: destination.onPressed,
+        splashFactory: NoSplash.splashFactory,
+        child: const SizedBox.square(
+          dimension: SnaparaSpace.minTarget,
+          child: Center(
+            child: Icon(
+              Icons.camera_alt_rounded,
+              size: 24,
+              color: AppTheme.pureBlack,
+            ),
+          ),
+        ),
       ),
     ),
   );
@@ -146,10 +185,73 @@ class _DestinationButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (prominent) {
+      return Semantics(
+        label: destination.label,
+        selected: selected,
+        button: true,
+        onTap: destination.onPressed,
+        excludeSemantics: true,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: destination.onPressed,
+            borderRadius: SnaparaShape.surface,
+            splashFactory: NoSplash.splashFactory,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 62),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: AppTheme.brandAccent,
+                        shape: BoxShape.circle,
+                        border: selected
+                            ? Border.all(
+                                color: context.palette.onSurface,
+                                width: 2,
+                              )
+                            : null,
+                      ),
+                      child: Icon(
+                        destination.icon,
+                        size: 25,
+                        color: AppTheme.pureBlack,
+                        applyTextScaling: false,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      destination.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: context.metadata.copyWith(
+                        color: selected
+                            ? context.accentInk
+                            : context.palette.onSurface,
+                        fontSize: 10.5,
+                        height: 1.12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     final color = selected
         ? context.accentInk
-        : prominent
-        ? context.palette.onSurface
         : context.palette.onSurfaceVariant;
     return Semantics(
       label: destination.label,
@@ -161,12 +263,13 @@ class _DestinationButton extends StatelessWidget {
         type: MaterialType.transparency,
         child: InkWell(
           onTap: destination.onPressed,
+          borderRadius: SnaparaShape.control,
           splashFactory: NoSplash.splashFactory,
           focusColor: context.palette.surfaceContainerHigh,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 56),
+            constraints: const BoxConstraints(minHeight: 58),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 3),
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -176,7 +279,7 @@ class _DestinationButton extends StatelessWidget {
                     child: Center(
                       child: Icon(
                         destination.icon,
-                        size: prominent ? 24 : 21,
+                        size: 21,
                         color: color,
                         applyTextScaling: false,
                       ),
@@ -185,11 +288,13 @@ class _DestinationButton extends StatelessWidget {
                   const SizedBox(height: 3),
                   Text(
                     destination.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
                     style: context.metadata.copyWith(
                       color: color,
                       fontSize: 11,
-                      height: 1.18,
+                      height: 1.15,
                       fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                     ),
                   ),

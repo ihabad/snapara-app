@@ -13,7 +13,6 @@ import 'package:snapara_app/features/reports/presentation/storage_backup_page.da
 import 'package:snapara_app/features/settings/data/preferences_repository.dart';
 import 'package:snapara_app/features/settings/domain/app_preferences.dart';
 import 'package:snapara_app/features/settings/presentation/preferences_controller.dart';
-import 'package:snapara_app/features/workspace/presentation/profile_page.dart';
 import 'package:snapara_app/l10n/generated/app_localizations.dart';
 
 void main() {
@@ -92,9 +91,7 @@ void main() {
               AppLocalizations.delegate,
               ...GlobalMaterialLocalizations.delegates,
             ],
-            home: ProfilePage(
-              auth: auth,
-              accountBoundary: boundary,
+            home: PrivacyTransparencyPage(
               preferences: prefs,
             ),
           ),
@@ -148,7 +145,13 @@ void main() {
         expect(find.text(s.lockVaultOnAppOpenSubtitle), findsOneWidget);
       }
 
-      final privacySwitch = find.byType(SwitchListTile).first;
+      final lastStrings = AppLocalizations.of(
+        tester.element(find.byType(PrivacyTransparencyPage)),
+      );
+      final privacySwitch = find.widgetWithText(
+        SwitchListTile,
+        lastStrings.lockVaultOnAppOpenLabel,
+      );
       await tester.ensureVisible(privacySwitch);
       await tester.pumpAndSettle();
       await tester.tap(privacySwitch);

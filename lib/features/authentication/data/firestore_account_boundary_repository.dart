@@ -233,9 +233,14 @@ final class FirestoreAccountBoundaryRepository
         (verifiedAt != null &&
             !nowUtc.isBefore(verifiedAt) &&
             nowUtc.difference(verifiedAt) <= const Duration(days: 7));
-    final isProActive =
+    final paidTier = switch (rawPlan) {
+      'pro' || 'premium' => PlanTier.pro,
+      'premium_plus' || 'premiumPlus' => PlanTier.premiumPlus,
+      _ => PlanTier.free,
+    };
+    final isPaidActive =
         status == AccountStatus.active &&
-        rawPlan == 'pro' &&
+        paidTier.isPaid &&
         validUntil != null &&
         validUntil.isAfter(nowUtc) &&
         offlineGraceValid;
@@ -243,7 +248,7 @@ final class FirestoreAccountBoundaryRepository
     return AccountSummary(
       uid: uid,
       status: status,
-      plan: isProActive ? PlanTier.pro : PlanTier.free,
+      plan: isPaidActive ? paidTier : PlanTier.free,
       username: _cleanOptionalString(userData['username']),
       displayName: _cleanOptionalString(userData['displayName']),
       validUntil: validUntil,

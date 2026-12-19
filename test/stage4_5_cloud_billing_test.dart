@@ -782,8 +782,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('R\$ 199,90'), findsWidgets);
-      expect(find.text('Encrypted Backup Included'), findsOneWidget);
+      expect(find.text('R\$ 49,90'), findsWidgets);
+      expect(find.text('500 monthly credits'), findsOneWidget);
+      expect(find.text('1,500 monthly credits'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Select Plan'));
       await tester.tap(find.text('Select Plan'));
@@ -794,7 +795,7 @@ void main() {
       store.emitPurchase(
         PurchaseDetails(
           purchaseID: 'gpa.ui',
-          productID: StoreBillingRepository.annualProductId,
+          productID: StoreBillingRepository.monthlyProductId,
           verificationData: PurchaseVerificationData(
             localVerificationData: 'local',
             serverVerificationData: 'tok-ui',
@@ -833,7 +834,7 @@ void main() {
       await tester.pumpWidget(
         _localizedRouterApp(
           WorkspaceShellPage(
-            currentTab: SnaparaTab.today,
+            currentTab: SnaparaTab.home,
             workspace: workspace,
             auth: auth,
             onVerifyOnline: () => verifyOnlineTaps++,

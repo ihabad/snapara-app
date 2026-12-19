@@ -12,6 +12,7 @@ interface LocalEngineRegistration {
 
 class MainActivity : FlutterFragmentActivity() {
     private var preferencesBridge: PreferencesBridge? = null
+    private var healthSyncBridge: HealthSyncBridge? = null
     private var vaultPlugin: VaultPlugin? = null
     private var productionMediaPlugin: ProductionMediaPlugin? = null
 
@@ -19,6 +20,10 @@ class MainActivity : FlutterFragmentActivity() {
         super.configureFlutterEngine(flutterEngine)
         preferencesBridge?.detach()
         preferencesBridge = PreferencesBridge(this).also {
+            it.attach(flutterEngine.dartExecutor.binaryMessenger)
+        }
+        healthSyncBridge?.detach()
+        healthSyncBridge = HealthSyncBridge(this).also {
             it.attach(flutterEngine.dartExecutor.binaryMessenger)
         }
         vaultPlugin?.detach()
@@ -54,6 +59,8 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onDestroy() {
         preferencesBridge?.detach()
         preferencesBridge = null
+        healthSyncBridge?.detach()
+        healthSyncBridge = null
         vaultPlugin?.detach()
         vaultPlugin = null
         productionMediaPlugin?.detach()

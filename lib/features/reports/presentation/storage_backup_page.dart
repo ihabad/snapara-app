@@ -313,6 +313,8 @@ class _StorageAndBackupPageState extends State<StorageAndBackupPage> {
                 ),
                 const SizedBox(height: SnaparaSpace.lg),
               ],
+              SnaparaHeading(s.storageExportMyDataTitle),
+              const SizedBox(height: SnaparaSpace.sm),
               SnaparaSurface(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -386,6 +388,31 @@ class _StorageAndBackupPageState extends State<StorageAndBackupPage> {
                       kind: SnaparaActionStyle.secondary,
                       outlined: true,
                       onPressed: widget.backup.busy ? null : _exportOriginalZip,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: SnaparaSpace.lg),
+              SnaparaSurface(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      s.storageDeletePhotoSectionTitle,
+                      style: context.sectionTitle,
+                    ),
+                    const SizedBox(height: SnaparaSpace.xs),
+                    Text(
+                      s.storageDeletePhotoDistinctionNote,
+                      style: context.secondaryText,
+                    ),
+                    const SizedBox(height: SnaparaSpace.md),
+                    SnaparaAction(
+                      label: s.storageManagePhotosAction,
+                      icon: Icons.photo_library_outlined,
+                      kind: SnaparaActionStyle.secondary,
+                      outlined: true,
+                      onPressed: () => context.push('/capture/archive'),
                     ),
                   ],
                 ),
@@ -548,6 +575,11 @@ class _StorageBreakdownCard extends StatelessWidget {
           ),
           const SizedBox(height: SnaparaSpace.xs),
           Text(totalSummary, style: context.metadata),
+          const SizedBox(height: SnaparaSpace.xs),
+          Text(
+            AppLocalizations.of(context).storageClearCacheSubtitle,
+            style: context.metadata,
+          ),
           const SizedBox(height: SnaparaSpace.md),
           SnaparaAction(
             label: clearTempLabel,
@@ -828,9 +860,82 @@ class _PrivacyTransparencyPageState extends State<PrivacyTransparencyPage> {
               const SizedBox(height: SnaparaSpace.lg),
               _PrivacyBoundaryCard(
                 icon: Icons.lock_outline_rounded,
+                title: s.privacyLocalEncryptionTitle,
+                body: s.privacyLocalEncryptionBody,
+                highlightAccent: true,
+              ),
+              const SizedBox(height: SnaparaSpace.md),
+              SnaparaSurface(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      s.privacyPermissionsSectionTitle,
+                      style: context.sectionTitle,
+                    ),
+                    const SizedBox(height: SnaparaSpace.sm),
+                    SnaparaRow(
+                      inset: 0,
+                      icon: Icons.camera_alt_outlined,
+                      title: s.privacyPermCamera,
+                      subtitle: (prefs?.cameraPrivacyAcknowledged ?? false)
+                          ? s.privacyPermGranted
+                          : s.privacyPermOnDemand,
+                      onTap: () =>
+                          context.push('/onboarding/camera-consent?return=1'),
+                    ),
+                    const SnaparaDivider(),
+                    SnaparaRow(
+                      inset: 0,
+                      icon: Icons.photo_library_outlined,
+                      title: s.privacyPermPhotoLibrary,
+                      subtitle: s.privacyPermOnDemand,
+                    ),
+                    const SnaparaDivider(),
+                    SnaparaRow(
+                      inset: 0,
+                      icon: Icons.mic_none_rounded,
+                      title: s.privacyPermMicrophone,
+                      subtitle: s.privacyPermOnDemand,
+                    ),
+                    const SnaparaDivider(),
+                    SnaparaRow(
+                      inset: 0,
+                      icon: Icons.favorite_border_rounded,
+                      title: s.privacyPermHealth,
+                      subtitle: s.privacyPermOnDemand,
+                      onTap: () =>
+                          context.push('/profile/health-sync/permissions'),
+                    ),
+                    if (prefs != null) ...[
+                      const SnaparaDivider(),
+                      SnaparaSwitchRow(
+                        label: s.privacyPermExternalAi,
+                        subtitle: prefs.externalAiConsentGranted
+                            ? s.privacyPermGranted
+                            : s.privacyPermNotGranted,
+                        value: prefs.externalAiConsentGranted,
+                        onChanged: (enabled) => prefs.saveCameraConsent(
+                          privacyAcknowledged: prefs.cameraPrivacyAcknowledged,
+                          externalAiConsentGranted: enabled,
+                        ),
+                      ),
+                    ],
+                    const SnaparaDivider(),
+                    SnaparaRow(
+                      inset: 0,
+                      icon: Icons.description_outlined,
+                      title: s.aboutPrivacyPolicy,
+                      onTap: () => context.push('/profile/privacy-policy'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: SnaparaSpace.md),
+              _PrivacyBoundaryCard(
+                icon: Icons.lock_outline_rounded,
                 title: s.privacyLocalVaultTitle,
                 body: s.privacyLocalVaultBody,
-                highlightAccent: true,
               ),
               const SizedBox(height: SnaparaSpace.md),
               _PrivacyBoundaryCard(

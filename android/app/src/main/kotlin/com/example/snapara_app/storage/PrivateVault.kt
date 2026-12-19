@@ -389,8 +389,18 @@ internal class PrivateVault private constructor(
     fun readVaultProfileSettings() =
         JournalCatalogDao.readVaultProfileSettings(db)
 
-    fun upsertVaultProfileSettings(heightMillimeters: Int?, showBmi: Boolean) =
-        JournalCatalogDao.upsertVaultProfileSettings(db, heightMillimeters, showBmi)
+    fun upsertVaultProfileSettings(
+        heightMillimeters: Int?,
+        showBmi: Boolean,
+        ageYears: Int? = null,
+        updateAge: Boolean = false,
+    ) = JournalCatalogDao.upsertVaultProfileSettings(
+        db = db,
+        heightMillimeters = heightMillimeters,
+        showBmi = showBmi,
+        ageYears = ageYears,
+        updateAge = updateAge,
+    )
 
     fun queryStudioRangeSummary(
         journeyId: String,

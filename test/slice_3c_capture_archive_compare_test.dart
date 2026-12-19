@@ -295,8 +295,8 @@ void main() {
         auth.emitAccount('uid-slice-3c');
         await tester.pumpAndSettle();
 
-        // Switch to Capture tab
-        await tester.tap(find.text('Capture').last);
+        // Switch to Smart Camera tab
+        await tester.tap(find.text('Smart Camera').last);
         await tester.pumpAndSettle();
         expect(find.text('Open viewfinder'), findsOneWidget);
         expect(find.text('Magic Import'), findsOneWidget);

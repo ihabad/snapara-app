@@ -1122,19 +1122,21 @@ internal object JournalCatalogDao {
 
     fun readVaultProfileSettings(db: SQLiteDatabase): Map<String, Any?> {
         return db.rawQuery(
-            "SELECT height_mm, show_bmi, updated_at FROM vault_profile_settings WHERE id=1 LIMIT 1",
+            "SELECT height_mm, show_bmi, age_years, updated_at FROM vault_profile_settings WHERE id=1 LIMIT 1",
             null,
         ).use { cursor ->
             if (cursor.moveToFirst()) {
                 mapOf(
                     "heightMillimeters" to if (cursor.isNull(0)) null else cursor.getInt(0),
                     "showBmi" to (cursor.getInt(1) == 1),
-                    "updatedAt" to cursor.getLong(2),
+                    "ageYears" to if (cursor.isNull(2)) null else cursor.getInt(2),
+                    "updatedAt" to cursor.getLong(3),
                 )
             } else {
                 mapOf(
                     "heightMillimeters" to null,
                     "showBmi" to false,
+                    "ageYears" to null,
                     "updatedAt" to 0L,
                 )
             }
@@ -1145,13 +1147,18 @@ internal object JournalCatalogDao {
         db: SQLiteDatabase,
         heightMillimeters: Int?,
         showBmi: Boolean,
+        ageYears: Int? = null,
+        updateAge: Boolean = false,
     ): Map<String, Any?> {
         if (heightMillimeters != null && heightMillimeters !in 1000..2500) fail("invalidMedia")
+        if (updateAge && ageYears != null && ageYears !in 13..120) fail("invalidMedia")
+        val existing = readVaultProfileSettings(db)
+        val effectiveAge = if (updateAge) ageYears else existing["ageYears"] as Int?
         val now = System.currentTimeMillis()
         MediaCatalog.transaction(db) {
             db.execSQL(
-                "INSERT OR REPLACE INTO vault_profile_settings(id,height_mm,show_bmi,updated_at) VALUES(1,?,?,?)",
-                arrayOf<Any?>(heightMillimeters, if (showBmi) 1 else 0, now),
+                "INSERT OR REPLACE INTO vault_profile_settings(id,height_mm,age_years,show_bmi,updated_at) VALUES(1,?,?,?,?)",
+                arrayOf<Any?>(heightMillimeters, effectiveAge, if (showBmi) 1 else 0, now),
             )
         }
         return readVaultProfileSettings(db)
@@ -1222,20 +1229,46 @@ internal object JournalCatalogDao {
             "SELECT COUNT(*) FROM nutrition_entries WHERE journey_id=? AND logged_at BETWEEN ? AND ?",
             arrayOf(cleanJourney, cleanStart.toString(), cleanEnd.toString()),
         ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+        val recordedCaloriesTotal: Int? = db.rawQuery(
+            "SELECT SUM(calories) FROM nutrition_entries WHERE journey_id=? AND logged_at BETWEEN ? AND ? AND calories IS NOT NULL",
+            arrayOf(cleanJourney, cleanStart.toString(), cleanEnd.toString()),
+        ).use { if (it.moveToFirst() && !it.isNull(0)) it.getInt(0) else null }
         val sleepCount = db.rawQuery(
             "SELECT COUNT(*) FROM sleep_entries WHERE journey_id=? AND sleep_date BETWEEN ? AND ?",
             arrayOf(cleanJourney, cleanStart.toString(), cleanEnd.toString()),
         ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+        val recordedSleepMinutesAvg: Int? = db.rawQuery(
+            "SELECT CAST(ROUND(AVG(duration_minutes)) AS INTEGER) FROM sleep_entries WHERE journey_id=? AND sleep_date BETWEEN ? AND ?",
+            arrayOf(cleanJourney, cleanStart.toString(), cleanEnd.toString()),
+        ).use { if (it.moveToFirst() && !it.isNull(0)) it.getInt(0) else null }
         val activityCount = db.rawQuery(
             "SELECT COUNT(*) FROM activity_entries WHERE journey_id=? AND logged_at BETWEEN ? AND ?",
             arrayOf(cleanJourney, cleanStart.toString(), cleanEnd.toString()),
         ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+        val recordedActivityMinutesTotal: Int? = db.rawQuery(
+            "SELECT SUM(duration_minutes) FROM activity_entries WHERE journey_id=? AND logged_at BETWEEN ? AND ?",
+            arrayOf(cleanJourney, cleanStart.toString(), cleanEnd.toString()),
+        ).use { if (it.moveToFirst() && !it.isNull(0)) it.getInt(0) else null }
         val habitCompletedCount = db.rawQuery(
             "SELECT COALESCE(SUM(hl.completed_count), 0) FROM habit_logs hl " +
                 "JOIN habit_definitions hd ON hd.id=hl.habit_id " +
                 "WHERE hd.journey_id=? AND hl.logged_date BETWEEN ? AND ?",
             arrayOf(cleanJourney, cleanStart.toString(), cleanEnd.toString()),
         ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+        val waterHabitCount: Int? = db.rawQuery(
+            "SELECT SUM(hl.completed_count) FROM habit_logs hl " +
+                "JOIN habit_definitions hd ON hd.id=hl.habit_id " +
+                "WHERE hd.journey_id=? AND hl.logged_date BETWEEN ? AND ? " +
+                "AND (LOWER(hd.title) LIKE '%water%' OR LOWER(hd.title) LIKE '%hydrat%' OR LOWER(hd.title) LIKE '%agua%' OR LOWER(hd.title) LIKE '%água%' OR LOWER(hd.title) LIKE '%wasser%' OR LOWER(hd.title) LIKE '%eau%' OR LOWER(hd.title) LIKE '%air%' OR LOWER(hd.title) LIKE '%nước%' OR hd.title LIKE '%น้ำ%' OR hd.title LIKE '%पानी%' OR hd.title LIKE '%水%')",
+            arrayOf(cleanJourney, cleanStart.toString(), cleanEnd.toString()),
+        ).use { if (it.moveToFirst() && !it.isNull(0)) it.getInt(0) else null }
+        val stepsHabitCount: Int? = db.rawQuery(
+            "SELECT SUM(hl.completed_count) FROM habit_logs hl " +
+                "JOIN habit_definitions hd ON hd.id=hl.habit_id " +
+                "WHERE hd.journey_id=? AND hl.logged_date BETWEEN ? AND ? " +
+                "AND (LOWER(hd.title) LIKE '%step%' OR LOWER(hd.title) LIKE '%walk%' OR LOWER(hd.title) LIKE '%paso%' OR LOWER(hd.title) LIKE '%passo%' OR LOWER(hd.title) LIKE '%schritt%' OR LOWER(hd.title) LIKE '%langkah%' OR LOWER(hd.title) LIKE '%bước%' OR hd.title LIKE '%ก้าว%' OR hd.title LIKE '%कदम%' OR hd.title LIKE '%步%')",
+            arrayOf(cleanJourney, cleanStart.toString(), cleanEnd.toString()),
+        ).use { if (it.moveToFirst() && !it.isNull(0)) it.getInt(0) else null }
 
         val profile = readVaultProfileSettings(db)
         return mapOf(
@@ -1248,6 +1281,11 @@ internal object JournalCatalogDao {
             "sleepCount" to sleepCount,
             "activityCount" to activityCount,
             "habitCompletedCount" to habitCompletedCount,
+            "recordedCaloriesTotal" to recordedCaloriesTotal,
+            "recordedSleepMinutesAvg" to recordedSleepMinutesAvg,
+            "recordedActivityMinutesTotal" to recordedActivityMinutesTotal,
+            "waterHabitCount" to waterHabitCount,
+            "stepsHabitCount" to stepsHabitCount,
             "profileSettings" to profile,
         )
     }
@@ -1341,7 +1379,7 @@ internal object JournalCatalogDao {
         root.put("habit_definitions", rowsToJson("SELECT id,journey_id,title,target_per_day,archived,created_at FROM habit_definitions"))
         root.put("habit_logs", rowsToJson("SELECT id,habit_id,logged_date,completed_count,created_at FROM habit_logs"))
         root.put("saved_studio_projects", rowsToJson("SELECT id,journey_id,kind,title,config_json,status,created_at,updated_at FROM saved_studio_projects"))
-        root.put("vault_profile_settings", rowsToJson("SELECT id,height_mm,show_bmi,updated_at FROM vault_profile_settings"))
+        root.put("vault_profile_settings", rowsToJson("SELECT id,height_mm,age_years,show_bmi,updated_at FROM vault_profile_settings"))
         return root
     }
 
@@ -1684,15 +1722,19 @@ internal object JournalCatalogDao {
                 val heightMm = optNullableInt(r, "height_mm")?.also {
                     if (it !in 1000..2500) fail("invalidMedia")
                 }
+                val ageYears = optNullableInt(r, "age_years")?.also {
+                    if (it !in 13..120) fail("invalidMedia")
+                }
                 val showBmi = r.getInt("show_bmi").also {
                     if (it !in 0..1) fail("invalidMedia")
                 }
                 val updatedAt = optNullableLong(r, "updated_at")?.let(::requireTimestamp)
                     ?: System.currentTimeMillis()
                 db.execSQL(
-                    "INSERT OR REPLACE INTO vault_profile_settings(id,height_mm,show_bmi,updated_at) VALUES(1,?,?,?)",
+                    "INSERT OR REPLACE INTO vault_profile_settings(id,height_mm,age_years,show_bmi,updated_at) VALUES(1,?,?,?,?)",
                     arrayOf<Any?>(
                         heightMm,
+                        ageYears,
                         showBmi,
                         updatedAt,
                     ),

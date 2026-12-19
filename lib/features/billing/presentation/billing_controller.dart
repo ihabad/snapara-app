@@ -25,17 +25,27 @@ final class BillingController extends ChangeNotifier {
   final Future<void> Function()? onAccountVerifiedRefresh;
 
   BillingPeriod _selectedPeriod = BillingPeriod.annual;
+  SubscriptionPlanOption _selectedPlan = SubscriptionPlanOption.premium;
   bool _busy = false;
+  bool _loadingHistory = false;
   BillingOperationResult? _lastResult;
   BillingDisplayPrices _storePrices = const BillingDisplayPrices();
+  List<BillingHistoryEntry> _history = const [];
   bool _pricesLoaded = false;
   int _generation = 0;
+  int _historyGeneration = 0;
   bool _disposed = false;
 
   BillingPeriod get selectedPeriod => _selectedPeriod;
+  SubscriptionPlanOption get selectedPlan => _selectedPlan;
   bool get busy => _busy;
+  bool get loadingHistory => _loadingHistory;
   BillingOperationResult? get lastResult => _lastResult;
   BillingDisplayPrices get storePrices => _storePrices;
+  List<BillingHistoryEntry> get history => List.unmodifiable(_history);
+  List<BillingHistoryEntry> get invoices => List.unmodifiable(
+    _history.where((e) => e.receiptNumber != null && e.receiptNumber!.isNotEmpty),
+  );
 
   Future<void> loadStorePrices() async {
     if (_disposed || _pricesLoaded) return;
@@ -63,8 +73,62 @@ final class BillingController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void selectSubscriptionPlanOption(SubscriptionPlanOption plan) {
+    if (_disposed || _selectedPlan == plan) return;
+    _selectedPlan = plan;
+    notifyListeners();
+  }
+
   Future<BillingOperationResult> purchaseSelectedPlan() =>
       _run(() => _repository.selectPlan(period: _selectedPeriod));
+
+  Future<BillingOperationResult> purchasePlanOption(
+    SubscriptionPlanOption plan,
+  ) => _run(() {
+    if (_repository case final SubscriptionPlanCapable capable) {
+      return capable.selectSubscriptionPlan(plan);
+    }
+    return _repository.selectPlan(period: BillingPeriod.monthly);
+  });
+
+  Future<BillingOperationResult> openPlatformSubscriptionManagement() =>
+      _run(() async {
+        if (_repository case final SubscriptionPlanCapable capable) {
+          return capable.openPlatformSubscriptionManagement();
+        }
+        return const BillingOperationResult(
+          status: BillingOutcomeStatus.pendingStoreDeployment,
+        );
+      });
+
+  Future<void> loadBillingHistory(String? uid) async {
+    if (_disposed) return;
+    if (uid == null || uid.isEmpty) {
+      _history = const [];
+      notifyListeners();
+      return;
+    }
+    final gen = ++_historyGeneration;
+    _loadingHistory = true;
+    notifyListeners();
+    try {
+      if (_repository case final BillingRecordsCapable records) {
+        final entries = await records.fetchBillingHistory(uid);
+        if (_disposed || gen != _historyGeneration) return;
+        _history = entries;
+      } else {
+        _history = const [];
+      }
+    } catch (_) {
+      if (_disposed || gen != _historyGeneration) return;
+      _history = const [];
+    } finally {
+      if (!_disposed && gen == _historyGeneration) {
+        _loadingHistory = false;
+        notifyListeners();
+      }
+    }
+  }
 
   Future<BillingOperationResult> restorePurchases() =>
       _run(_repository.restorePurchases);

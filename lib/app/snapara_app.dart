@@ -11,11 +11,16 @@ import '../features/billing/data/billing_repository.dart';
 import '../features/billing/presentation/billing_controller.dart';
 import '../features/capture/data/vault_capture_repository.dart';
 import '../features/capture/domain/capture_media.dart';
+import '../features/capture/domain/food_scanner.dart';
 import '../features/capture/presentation/production_capture_controller.dart';
+import '../features/health/domain/health_sync.dart';
+import '../features/health/presentation/health_sync_controller.dart';
 import '../features/journeys/data/journey_repository.dart';
 import '../features/journeys/presentation/journey_controller.dart';
 import '../features/lifestyle/data/lifestyle_repository.dart';
 import '../features/lifestyle/presentation/lifestyle_controller.dart';
+import '../features/mirror/domain/mirror_models.dart';
+import '../features/mirror/presentation/mirror_controller.dart';
 import '../features/private_storage/data/android_private_vault.dart';
 import '../features/private_storage/presentation/private_vault_session_controller.dart';
 import '../features/progress/data/progress_repository.dart';
@@ -25,9 +30,12 @@ import '../features/reports/domain/studio_models.dart';
 import '../features/reports/presentation/reports_controller.dart';
 import '../features/reports/presentation/vault_backup_controller.dart';
 import '../features/settings/data/preferences_repository.dart';
+import '../features/settings/domain/app_preferences.dart';
 import '../features/settings/presentation/preferences_controller.dart';
 import '../features/timeline/data/timeline_repository.dart';
 import '../features/timeline/presentation/today_controller.dart';
+import '../features/videos/domain/transformation_video.dart';
+import '../features/videos/presentation/transformation_video_controller.dart';
 import '../features/workspace/data/workspace_repository.dart';
 import '../features/workspace/domain/workspace_section.dart';
 import '../features/workspace/presentation/workspace_controller.dart';
@@ -45,6 +53,12 @@ class MyApp extends StatefulWidget {
     this.vaultGateway,
     this.captureRepository,
     this.captureDriver,
+    this.foodEstimator = const UnavailableFoodScanEstimator(),
+    this.mirrorSimulator = const UnavailableMirrorSimulationService(),
+    this.voiceTranscriber = const UnavailableHabitVoiceTranscriber(),
+    this.habitOrganizer = const LocalHabitDraftOrganizer(),
+    this.healthSyncRepository,
+    this.creditsRepository = const PendingRemoteCreditsRepository(),
     this.studioRepository,
     this.backupRepository,
     this.observeAppLifecycle = true,
@@ -61,6 +75,12 @@ class MyApp extends StatefulWidget {
   final PrivateVaultGateway? vaultGateway;
   final ProductionCaptureRepository? captureRepository;
   final DeviceCaptureDriver? captureDriver;
+  final FoodScanEstimator foodEstimator;
+  final MirrorSimulationService mirrorSimulator;
+  final HabitVoiceTranscriber voiceTranscriber;
+  final HabitAiOrganizer habitOrganizer;
+  final HealthSyncRepository? healthSyncRepository;
+  final CreditsRepository creditsRepository;
   final StudioRepository? studioRepository;
   final BackupAndDeletionRepository? backupRepository;
   final bool observeAppLifecycle;
@@ -105,6 +125,16 @@ class _MyAppState extends State<MyApp> {
   late final ProgressController? _progress = _catalogGateway == null
       ? null
       : ProgressController(VaultProgressRepository(_catalogGateway));
+  late final MirrorController _mirror = MirrorController(
+    simulator: widget.mirrorSimulator,
+    voiceTranscriber: widget.voiceTranscriber,
+    habitOrganizer: widget.habitOrganizer,
+  );
+  late final HealthSyncController _healthSync = HealthSyncController(
+    widget.healthSyncRepository ?? MethodChannelHealthSyncRepository(),
+  );
+  late final TransformationVideoController _videos =
+      TransformationVideoController(credits: widget.creditsRepository);
   late final ProductionCaptureRepository? _captureRepository =
       widget.captureRepository ??
       (_catalogGateway == null
@@ -162,8 +192,12 @@ class _MyAppState extends State<MyApp> {
     today: _today,
     lifestyle: _lifestyle,
     progress: _progress,
+    mirror: _mirror,
+    healthSync: _healthSync,
+    videos: _videos,
     capture: _capture,
     captureDriver: _captureDriver,
+    foodEstimator: widget.foodEstimator,
     reports: _reports,
     backup: _backup,
     onSyncDomainData: _syncDomainControllers,
@@ -211,6 +245,7 @@ class _MyAppState extends State<MyApp> {
         unawaited(_vaultSession.syncAccount(uid, onlineVerified: true));
       }
       unawaited(_accountBoundary.syncForUser(uid));
+      unawaited(_videos.refreshCredits(uid));
       return;
     }
 
@@ -350,6 +385,9 @@ class _MyAppState extends State<MyApp> {
     _today?.clear();
     _lifestyle?.clear();
     _progress?.clear();
+    _mirror.clear();
+    _healthSync.clear();
+    _videos.clear();
     _capture?.clear();
     _reports?.clear();
     _backup?.clear();
@@ -403,6 +441,9 @@ class _MyAppState extends State<MyApp> {
       unawaited(_captureRepository?.close() ?? Future.value());
     }
     _progress?.dispose();
+    _mirror.dispose();
+    _healthSync.dispose();
+    _videos.dispose();
     _lifestyle?.dispose();
     _today?.dispose();
     _journeys?.dispose();
@@ -426,7 +467,9 @@ class _MyAppState extends State<MyApp> {
         darkTheme: AppTheme.dark,
         themeMode: _preferences.themeMode,
         locale: _preferences.locale,
-        supportedLocales: AppLocalizations.supportedLocales,
+        supportedLocales: AppPreferences.supportedLocales,
+        localeListResolutionCallback: (locales, supported) =>
+            AppPreferences.resolveDeviceLocale(locales),
         localizationsDelegates: const [
           AppLocalizations.delegate,
           ...GlobalMaterialLocalizations.delegates,

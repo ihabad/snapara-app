@@ -404,6 +404,7 @@ class ProductionCameraPage extends StatefulWidget {
     required this.capture,
     required this.journeyId,
     required this.onPhotoSaved,
+    this.mode = SmartCameraMode.fullBody,
     this.initialPose = CapturePose.front,
     this.initialTimer = 0,
     this.initialFacing = CameraFacing.rear,
@@ -414,6 +415,7 @@ class ProductionCameraPage extends StatefulWidget {
   final ProductionCaptureController capture;
   final String journeyId;
   final VoidCallback onPhotoSaved;
+  final SmartCameraMode mode;
   final CapturePose initialPose;
   final int initialTimer;
   final CameraFacing initialFacing;
@@ -641,6 +643,18 @@ class _ProductionCameraPageState extends State<ProductionCameraPage>
                 ],
               ),
               const SizedBox(height: SnaparaSpace.md),
+              if (widget.mode == SmartCameraMode.handsFree ||
+                  widget.mode == SmartCameraMode.mirrorSelfie) ...[
+                SnaparaStatus(
+                  widget.mode == SmartCameraMode.handsFree
+                      ? s.cameraHandsFreeReadyHint
+                      : s.cameraMirrorSelfieHint,
+                  icon: widget.mode == SmartCameraMode.handsFree
+                      ? Icons.timer_outlined
+                      : Icons.flip_camera_ios_outlined,
+                ),
+                const SizedBox(height: SnaparaSpace.sm),
+              ],
               switch (stage) {
                 CaptureStage.loading => SnaparaState(
                   kind: SnaparaStateKind.loading,

@@ -46,21 +46,19 @@ void main() {
       auth.emit('uid-profile-test');
       await tester.pumpAndSettle();
 
-      // Open Profile & settings.
-      await tester.tap(find.byTooltip('Profile & settings'));
+      // Open grouped Settings (Screen 54 / Settings 01).
+      await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Snapara Free · \$0'), findsOneWidget);
-      expect(
-        find.text('Snapara Pro · \$9.99/month or \$39.99/year'),
-        findsOneWidget,
-      );
-      expect(find.text('Appearance & Preferences'), findsOneWidget);
-      expect(find.text('Privacy & Security'), findsOneWidget);
-      expect(find.text('Data & Account'), findsOneWidget);
-      expect(find.text('Default face mask'), findsOneWidget);
+      expect(find.text('PREFERENCES'), findsOneWidget);
+      expect(find.text('ACCOUNT'), findsOneWidget);
+      expect(find.text('SUBSCRIPTION & BILLING'), findsOneWidget);
+      expect(find.text('SUPPORT'), findsOneWidget);
 
-      // Update separate Weight & Height units inline on Settings.
+      // Update separate Weight & Height units via Measurement Units (Screen 57).
+      await tester.ensureVisible(find.text('Measurement Units'));
+      await tester.tap(find.text('Measurement Units'));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('lb'));
       await tester.tap(find.text('lb'));
       await tester.pumpAndSettle();
@@ -69,18 +67,14 @@ void main() {
       await tester.tap(find.text('in'));
       await tester.pumpAndSettle();
       expect((await prefs.load()).lengthUnit, LengthUnit.inch);
+      await tester.ensureVisible(find.byType(BackButton));
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
 
-      // Update Default face mask via Face & Identity Protection sheet.
-      await tester.ensureVisible(find.text('Default face mask'));
-      await tester.tap(find.text('Default face mask'));
+      // Switch to Light theme and back to Dark theme via Appearance (Screen 56).
+      await tester.ensureVisible(find.text('Appearance'));
+      await tester.tap(find.text('Appearance'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Pixelate'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Close'));
-      await tester.pumpAndSettle();
-      expect(prefs.savedFacePrivacyMode, FacePrivacyMode.pixelate);
-
-      // Switch to Light theme and back to Dark theme.
       await tester.ensureVisible(find.text('Light'));
       await tester.tap(find.text('Light'));
       await tester.pumpAndSettle();
@@ -94,11 +88,23 @@ void main() {
         Theme.of(tester.element(find.text('Dark'))).brightness,
         Brightness.dark,
       );
+      await tester.ensureVisible(find.byType(BackButton));
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
 
-      // Verify separated Data & Account deletion on Profile enforces online reauth.
+      // Verify separated Delete Account flow enforces online reauth (Screen 77).
       backupRepo.forceReauthRequired = true;
-      await tester.ensureVisible(find.text('Delete account & all data'));
-      await tester.tap(find.text('Delete account & all data'));
+      await tester.ensureVisible(find.text('Account & Security'));
+      await tester.tap(find.text('Account & Security'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Delete Account'));
+      await tester.tap(find.text('Delete Account'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byType(Checkbox));
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Verify & Delete Account'));
+      await tester.tap(find.text('Verify & Delete Account'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
@@ -110,24 +116,29 @@ void main() {
       await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
       backupRepo.forceReauthRequired = false;
+      await tester.ensureVisible(find.byType(BackButton));
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byType(BackButton));
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
 
-      // Open Privacy transparency page -> verify structured data boundary cards.
-      await tester.ensureVisible(
-        find.text('Privacy guarantee & data boundaries'),
-      );
-      await tester.tap(find.text('Privacy guarantee & data boundaries'));
+      // Open Privacy Center (Screen 60) -> verify structured data boundary cards.
+      await tester.ensureVisible(find.text('Privacy Center'));
+      await tester.tap(find.text('Privacy Center'));
       await tester.pumpAndSettle();
       expect(find.text('On-device encrypted vault'), findsOneWidget);
       expect(find.text('Minimal account boundary'), findsOneWidget);
       expect(find.text('User-controlled exports'), findsOneWidget);
       expect(find.text('support@snapara.app'), findsOneWidget);
+      await tester.ensureVisible(find.byType(BackButton));
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
 
-      // Open Storage & backup with initial diagnostics error -> retry recovers cleanly.
+      // Open Storage & Data (Screen 62) with initial diagnostics error -> retry recovers cleanly.
       backupRepo.failNextDiagnostics = true;
-      await tester.ensureVisible(find.text('Storage & backup'));
-      await tester.tap(find.text('Storage & backup'));
+      await tester.ensureVisible(find.text('Storage & Data'));
+      await tester.tap(find.text('Storage & Data'));
       await tester.pumpAndSettle();
       expect(
         find.text('Could not read local storage details.'),
@@ -248,7 +259,7 @@ void main() {
       auth.emit('uid-a11y');
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Profile & settings'));
+      await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await tester.ensureVisible(find.text('Sign out'));
@@ -272,25 +283,30 @@ void main() {
       );
 
       // Verify Light theme renders without overflow at 320x568@200% as well.
+      await tester.ensureVisible(find.text('Appearance'));
+      await tester.tap(find.text('Appearance'));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Light'));
       await tester.tap(find.text('Light'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-
-      // Navigate into Storage & Backup at 320x568@200%.
-      await tester.ensureVisible(find.text('Storage & backup'));
-      await tester.tap(find.text('Storage & backup'));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-
+      await tester.ensureVisible(find.byType(BackButton));
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
 
-      // Navigate into Privacy Transparency at 320x568@200%.
-      await tester.ensureVisible(
-        find.text('Privacy guarantee & data boundaries'),
-      );
-      await tester.tap(find.text('Privacy guarantee & data boundaries'));
+      // Navigate into Storage & Data at 320x568@200%.
+      await tester.ensureVisible(find.text('Storage & Data'));
+      await tester.tap(find.text('Storage & Data'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.ensureVisible(find.byType(BackButton));
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+
+      // Navigate into Privacy Center at 320x568@200%.
+      await tester.ensureVisible(find.text('Privacy Center'));
+      await tester.tap(find.text('Privacy Center'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 

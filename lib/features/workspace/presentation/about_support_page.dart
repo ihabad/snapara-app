@@ -322,6 +322,21 @@ class AboutSupportPage extends StatelessWidget {
                         if (opened) return;
                       }
                       if (!context.mounted) return;
+                      final router = GoRouter.maybeOf(context);
+                      bool hasRoute(String path) =>
+                          router?.configuration.routes.any(
+                            (r) => r is GoRoute && r.path == path,
+                          ) ??
+                          false;
+                      if (doc.uri == termsUri && hasRoute('/profile/terms')) {
+                        context.push('/profile/terms');
+                        return;
+                      }
+                      if (doc.uri == privacyUri &&
+                          hasRoute('/profile/privacy-policy')) {
+                        context.push('/profile/privacy-policy');
+                        return;
+                      }
                       await _showInfoSheet(
                         context,
                         title: doc.title,

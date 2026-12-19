@@ -83,6 +83,14 @@ abstract interface class StudioRepository {
   });
 }
 
+abstract interface class VaultBodyProfileStore {
+  Future<VaultProfileSettings> upsertBodyProfile({
+    int? ageYears,
+    int? heightMillimeters,
+    required bool showBmi,
+  });
+}
+
 abstract interface class BackupAndDeletionRepository {
   Future<StorageDiagnostics> loadStorageDiagnostics();
 
@@ -130,6 +138,7 @@ typedef RemoteAccountDeletionRunner =
 final class VaultStudioAndBackupRepository
     implements
         StudioRepository,
+        VaultBodyProfileStore,
         BackupAndDeletionRepository,
         SensitiveClipboardWriter {
   VaultStudioAndBackupRepository(
@@ -189,6 +198,12 @@ final class VaultStudioAndBackupRepository
       sleepCount: (raw['sleepCount'] as num?)?.toInt() ?? 0,
       activityCount: (raw['activityCount'] as num?)?.toInt() ?? 0,
       habitCompletedCount: (raw['habitCompletedCount'] as num?)?.toInt() ?? 0,
+      recordedCaloriesTotal: (raw['recordedCaloriesTotal'] as num?)?.toInt(),
+      recordedSleepMinutesAvg: (raw['recordedSleepMinutesAvg'] as num?)?.toInt(),
+      recordedActivityMinutesTotal:
+          (raw['recordedActivityMinutesTotal'] as num?)?.toInt(),
+      waterHabitCount: (raw['waterHabitCount'] as num?)?.toInt(),
+      stepsHabitCount: (raw['stepsHabitCount'] as num?)?.toInt(),
       profileSettings: _parseProfile(rawProfile),
     );
   }
@@ -252,6 +267,23 @@ final class VaultStudioAndBackupRepository
     final raw = await _catalog.invokeCatalog<Map<Object?, Object?>>(
       'upsertVaultProfileSettings',
       {'heightMillimeters': heightMillimeters, 'showBmi': showBmi},
+    );
+    return _parseProfile(raw);
+  }
+
+  @override
+  Future<VaultProfileSettings> upsertBodyProfile({
+    int? ageYears,
+    int? heightMillimeters,
+    required bool showBmi,
+  }) async {
+    final raw = await _catalog.invokeCatalog<Map<Object?, Object?>>(
+      'upsertVaultProfileSettings',
+      {
+        'heightMillimeters': heightMillimeters,
+        'ageYears': ageYears,
+        'showBmi': showBmi,
+      },
     );
     return _parseProfile(raw);
   }
@@ -613,6 +645,7 @@ final class VaultStudioAndBackupRepository
       ? const VaultProfileSettings()
       : VaultProfileSettings(
           heightMillimeters: (raw['heightMillimeters'] as num?)?.toInt(),
+          ageYears: (raw['ageYears'] as num?)?.toInt(),
           showBmi: raw['showBmi'] == true,
           updatedAtMs: (raw['updatedAt'] as num?)?.toInt() ?? 0,
         );

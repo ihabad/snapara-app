@@ -65,7 +65,7 @@ internal data class WorkspaceOverviewCounts(
 }
 
 internal object MediaCatalog {
-    const val version = 6
+    const val version = 7
 
     fun connect(file: File, key: ByteArray, create: Boolean): SQLiteDatabase {
         System.loadLibrary("sqlcipher")
@@ -121,6 +121,9 @@ internal object MediaCatalog {
                     }
                     if (startingVersion <= 5) {
                         createStudioV6Schema(db)
+                    }
+                    if (startingVersion <= 6) {
+                        migrateV6ToV7(db)
                     }
                     db.version = version
                     beforeUpgradeCommit?.invoke()
@@ -304,9 +307,23 @@ internal object MediaCatalog {
             "CREATE TABLE IF NOT EXISTS vault_profile_settings (" +
                 "id INTEGER PRIMARY KEY NOT NULL CHECK(id = 1)," +
                 "height_mm INTEGER CHECK(height_mm IS NULL OR height_mm BETWEEN 1000 AND 2500)," +
+                "age_years INTEGER CHECK(age_years IS NULL OR age_years BETWEEN 13 AND 120)," +
                 "show_bmi INTEGER NOT NULL DEFAULT 0 CHECK(show_bmi IN (0,1))," +
                 "updated_at INTEGER NOT NULL)"
         )
+    }
+
+    private fun migrateV6ToV7(db: SQLiteDatabase) {
+        val existingColumns = buildSet {
+            db.rawQuery("PRAGMA table_info(vault_profile_settings)", null).use { cursor ->
+                while (cursor.moveToNext()) add(cursor.getString(1))
+            }
+        }
+        if ("age_years" !in existingColumns) {
+            db.execSQL(
+                "ALTER TABLE vault_profile_settings ADD COLUMN age_years INTEGER CHECK(age_years IS NULL OR age_years BETWEEN 13 AND 120)"
+            )
+        }
     }
 
     fun transaction(db: SQLiteDatabase, work: () -> Unit) {

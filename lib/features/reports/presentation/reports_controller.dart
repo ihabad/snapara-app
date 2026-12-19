@@ -46,10 +46,18 @@ final class ReportsController extends ChangeNotifier {
   ExportPrivacyOptions get privacy => _privacy;
 
   (DateTime start, DateTime end) effectiveDateWindow() {
-    final now = _clock().toUtc();
-    final journeyStart = _summary?.journey.startedAt.toUtc() ??
+    final nowLocal = _clock();
+    final now = nowLocal.toUtc();
+    final startOfTodayUtc = DateTime(
+      nowLocal.year,
+      nowLocal.month,
+      nowLocal.day,
+    ).toUtc();
+    final journeyStart =
+        _summary?.journey.startedAt.toUtc() ??
         now.subtract(const Duration(days: 30));
     return switch (_preset) {
+      ReportRangePreset.daily => (startOfTodayUtc, now),
       ReportRangePreset.last7Days => (
         now.subtract(const Duration(days: 7)),
         now,
@@ -63,7 +71,9 @@ final class ReportsController extends ChangeNotifier {
         now,
       ),
       ReportRangePreset.sinceStart => (
-        journeyStart.isAfter(now) ? now.subtract(const Duration(days: 1)) : journeyStart,
+        journeyStart.isAfter(now)
+            ? now.subtract(const Duration(days: 1))
+            : journeyStart,
         now,
       ),
       ReportRangePreset.custom => (
@@ -101,10 +111,17 @@ final class ReportsController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final now = _clock().toUtc();
+      final nowLocal = _clock();
+      final now = nowLocal.toUtc();
+      final startOfTodayUtc = DateTime(
+        nowLocal.year,
+        nowLocal.month,
+        nowLocal.day,
+      ).toUtc();
       final fallbackStart =
           (journeyStart ?? now.subtract(const Duration(days: 30))).toUtc();
       final (start, end) = switch (_preset) {
+        ReportRangePreset.daily => (startOfTodayUtc, now),
         ReportRangePreset.last7Days => (
           now.subtract(const Duration(days: 7)),
           now,
@@ -152,6 +169,30 @@ final class ReportsController extends ChangeNotifier {
         _loading = false;
         notifyListeners();
       }
+    }
+  }
+
+  /// Loads factual monthly data for Screen 38 (Monthly Recap) without altering
+  /// the active ReportsTabView range filter.
+  Future<StudioRangeSummary?> queryMonthRecap({
+    required String journeyId,
+    required int year,
+    required int month,
+    required bool includeWeight,
+  }) async {
+    if (_disposed) return null;
+    final start = DateTime(year, month, 1).toUtc();
+    final end = DateTime(year, month + 1, 0, 23, 59, 59, 999).toUtc();
+    try {
+      return await _repository.queryRangeSummary(
+        journeyId: journeyId,
+        start: start,
+        end: end,
+        pose: null,
+        includeWeight: includeWeight,
+      );
+    } catch (_) {
+      return null;
     }
   }
 
@@ -454,6 +495,51 @@ final class ReportsController extends ChangeNotifier {
         artifact,
         suggestedFileName: suggestedFileName,
       );
+    } on StorageException catch (e) {
+      if (_disposed || generation != _generation) return false;
+      _error = e.failure;
+      notifyListeners();
+      return false;
+    } catch (_) {
+      if (_disposed || generation != _generation) return false;
+      _error = StorageFailure.unavailable;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> saveBodyProfile({
+    int? ageYears,
+    int? heightMillimeters,
+    required bool includeWeight,
+  }) async {
+    if (_disposed) return false;
+    final generation = ++_generation;
+    _error = null;
+    try {
+      final showBmi = _summary?.profileSettings.showBmi ?? false;
+      final repo = _repository;
+      if (repo case final VaultBodyProfileStore bodyStore) {
+        await bodyStore.upsertBodyProfile(
+          ageYears: ageYears,
+          heightMillimeters: heightMillimeters,
+          showBmi: showBmi,
+        );
+      } else {
+        await repo.upsertProfileSettings(
+          heightMillimeters: heightMillimeters,
+          showBmi: showBmi,
+        );
+      }
+      if (_disposed || generation != _generation) return false;
+      if (_journeyId != null) {
+        await load(
+          journeyId: _journeyId,
+          includeWeight: includeWeight,
+          journeyStart: _summary?.journey.startedAt,
+        );
+      }
+      return true;
     } on StorageException catch (e) {
       if (_disposed || generation != _generation) return false;
       _error = e.failure;

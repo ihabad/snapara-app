@@ -358,19 +358,21 @@ void main() {
         );
         expect(find.textContaining('BMI'), findsNothing);
 
-        // 4. Open Profile -> verify Privacy transparency & Storage & backup (no Pro paywall on backup!)
-        await tester.tap(find.byTooltip('Profile & settings'));
+        // 4. Open Settings (from Home) -> verify Privacy transparency & Storage & backup (no Pro paywall on backup!)
+        await tester.tap(find.text('Home').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Settings'));
         await tester.pumpAndSettle();
 
-        await tester.ensureVisible(find.text('Privacy guarantee & data boundaries'));
-        await tester.tap(find.text('Privacy guarantee & data boundaries'));
+        await tester.ensureVisible(find.text('Privacy Center'));
+        await tester.tap(find.text('Privacy Center'));
         await tester.pumpAndSettle();
         expect(find.text('support@snapara.app'), findsOneWidget);
         await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
 
-        await tester.ensureVisible(find.text('Storage & backup'));
-        await tester.tap(find.text('Storage & backup'));
+        await tester.ensureVisible(find.text('Storage & Data'));
+        await tester.tap(find.text('Storage & Data'));
         await tester.pumpAndSettle();
         expect(find.text('Create encrypted backup'), findsOneWidget);
         expect(find.text('Export original photos (ZIP)'), findsOneWidget);

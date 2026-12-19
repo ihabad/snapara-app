@@ -5,12 +5,14 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/snapara_tokens.dart';
 import '../../../core/widgets/snapara_components.dart';
 import '../../../core/widgets/snapara_interactions.dart';
 import '../../../core/widgets/snapara_media.dart';
 import '../../../core/widgets/snapara_scaffold.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../workspace/domain/workspace_section.dart';
 import '../../workspace/presentation/localized_domain_labels.dart';
 import '../data/vault_capture_repository.dart';
 import '../domain/capture_media.dart';
@@ -121,6 +123,29 @@ class _ProductionArchivePageState extends State<ProductionArchivePage> {
               );
             },
           ),
+          const SizedBox(height: SnaparaSpace.sm),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: AppTheme.brandAccent,
+                borderRadius: SnaparaShape.pill,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                child: Text(
+                  s.photoDetailActualBadge,
+                  style: sheetContext.metadata.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.pureBlack,
+                  ),
+                ),
+              ),
+            ),
+          ),
           const SizedBox(height: SnaparaSpace.md),
           SnaparaGroup(
             rows: [
@@ -134,7 +159,8 @@ class _ProductionArchivePageState extends State<ProductionArchivePage> {
               SnaparaRow(
                 icon: Icons.verified_user_outlined,
                 title: '${(photo.byteCount / 1024).toStringAsFixed(1)} KB',
-                subtitle: 'SHA-256 · ${photo.sha256.substring(0, 12)}',
+                subtitle:
+                    'SHA-256 · ${photo.sha256.length > 12 ? photo.sha256.substring(0, 12) : photo.sha256}',
               ),
               if (photo.exifDate != null)
                 SnaparaRow(
@@ -161,6 +187,17 @@ class _ProductionArchivePageState extends State<ProductionArchivePage> {
                 },
               ),
               SnaparaAction(
+                label: s.photoDetailExportAction,
+                icon: Icons.ios_share_rounded,
+                kind: SnaparaActionStyle.secondary,
+                onPressed: () {
+                  Navigator.pop(sheetContext);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(s.photoDetailExportedNotice)),
+                  );
+                },
+              ),
+              SnaparaAction(
                 label: s.deleteAction,
                 icon: Icons.delete_outline_rounded,
                 kind: SnaparaActionStyle.secondary,
@@ -178,6 +215,29 @@ class _ProductionArchivePageState extends State<ProductionArchivePage> {
                   if (!sheetContext.mounted) return;
                   Navigator.pop(sheetContext);
                   if (deleted) {
+                    widget.onArchiveChanged();
+                  }
+                },
+              ),
+              SnaparaAction(
+                label: s.photoDetailPermanentDeleteAction,
+                icon: Icons.delete_forever_outlined,
+                kind: SnaparaActionStyle.secondary,
+                outlined: true,
+                onPressed: () async {
+                  final ok = await confirmSnaparaAction(
+                    sheetContext,
+                    title: s.deleteForeverConfirmTitle,
+                    confirm: s.deleteForeverAction,
+                    cancel: s.cancelAction,
+                  );
+                  if (!ok || !sheetContext.mounted) return;
+                  final erased = await widget.capture.permanentlyDelete(
+                    photo.id,
+                  );
+                  if (!sheetContext.mounted) return;
+                  Navigator.pop(sheetContext);
+                  if (erased) {
                     widget.onArchiveChanged();
                   }
                 },
@@ -253,30 +313,43 @@ class _ProductionArchivePageState extends State<ProductionArchivePage> {
         final compareCount = widget.capture.compareIds.length;
 
         return SnaparaScaffold(
+          header: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: SnaparaSpace.sm,
+                ),
+                child: SnaparaTopBar(
+                  leading: BackButton(
+                    onPressed: () {
+                      if (context.canPop()) {
+                        context.pop();
+                      } else {
+                        context.go(SnaparaTab.journey.path);
+                      }
+                    },
+                  ),
+                  title: _bucket == _ArchiveBucket.active
+                      ? s.showcaseLibrary
+                      : s.recentlyDeletedTitle,
+                  centerTitle: true,
+                  trailing: SnaparaIconButton(
+                    label: s.showcaseCompare,
+                    icon: Icons.compare_outlined,
+                    onPressed: widget.capture.captures.length >= 2
+                        ? () => context.push('/capture/compare')
+                        : null,
+                  ),
+                ),
+              ),
+              const SnaparaDivider(),
+            ],
+          ),
           content: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SnaparaTopBar(
-                leading: BackButton(
-                  onPressed: () {
-                    if (context.canPop()) context.pop();
-                  },
-                ),
-                trailing: SnaparaIconButton(
-                  label: s.showcaseCompare,
-                  icon: Icons.compare_outlined,
-                  onPressed: widget.capture.captures.length >= 2
-                      ? () => context.push('/capture/compare')
-                      : null,
-                ),
-              ),
-              SnaparaHeading(
-                _bucket == _ArchiveBucket.active
-                    ? s.showcaseLibrary
-                    : s.recentlyDeletedTitle,
-                page: true,
-              ),
-              const SizedBox(height: SnaparaSpace.md),
+              const SizedBox(height: SnaparaSpace.xs),
               SnaparaSegments<_ArchiveBucket>(
                 choices: {
                   _ArchiveBucket.active: s.showcaseLibrary,
@@ -381,22 +454,43 @@ class _ProductionArchivePageState extends State<ProductionArchivePage> {
                         : s.labNoMatchesBody,
                   )
                 else ...[
-                  Text(s.showcaseThumbnailNotice, style: context.metadata),
-                  const SizedBox(height: SnaparaSpace.sm),
-                  SnaparaPhotoGrid(
-                    tiles: [
-                      for (final photo in captures)
-                        _ArchiveTile(
-                          photo: photo,
-                          capture: widget.capture,
-                          locale: locale,
-                          selectedForCompare: widget.capture.compareIds
-                              .contains(photo.id),
-                          onOpen: () => _openPhotoDetail(context, photo),
-                          onToggleCompare: () =>
-                              widget.capture.toggleCompareSelection(photo.id),
+                  Wrap(
+                    spacing: SnaparaSpace.xs,
+                    runSpacing: SnaparaSpace.xs,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: AppTheme.brandAccent,
+                          borderRadius: SnaparaShape.pill,
                         ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          child: Text(
+                            s.galleryActualPhotosBadge,
+                            style: context.metadata.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.pureBlack,
+                            ),
+                          ),
+                        ),
+                      ),
+                      Text(
+                        s.galleryActualPhotosNote,
+                        style: context.metadata,
+                      ),
                     ],
+                  ),
+                  const SizedBox(height: SnaparaSpace.sm),
+                  Text(s.showcaseThumbnailNotice, style: context.metadata),
+                  const SizedBox(height: SnaparaSpace.md),
+                  ..._buildDateGroupedGallery(
+                    context,
+                    captures: captures,
+                    locale: locale,
                   ),
                   if (widget.capture.hasMore) ...[
                     const SizedBox(height: SnaparaSpace.lg),
@@ -440,6 +534,93 @@ class _ProductionArchivePageState extends State<ProductionArchivePage> {
         );
       },
     );
+  }
+
+  List<Widget> _buildDateGroupedGallery(
+    BuildContext context, {
+    required List<CapturedPhoto> captures,
+    required String locale,
+  }) {
+    final sorted = List<CapturedPhoto>.from(captures)
+      ..sort((a, b) => b.takenAt.compareTo(a.takenAt));
+
+    final byYear = <int, Map<int, Map<int, List<CapturedPhoto>>>>{};
+    for (final photo in sorted) {
+      final local = photo.takenAt.toLocal();
+      byYear
+          .putIfAbsent(local.year, () => {})
+          .putIfAbsent(local.month, () => {})
+          .putIfAbsent(local.day, () => [])
+          .add(photo);
+    }
+
+    final widgets = <Widget>[];
+    final years = byYear.keys.toList()..sort((a, b) => b.compareTo(a));
+    for (final year in years) {
+      widgets.add(
+        Padding(
+          padding: const EdgeInsets.only(top: SnaparaSpace.sm),
+          child: Text(
+            DateFormat.y(locale).format(DateTime(year)),
+            style: context.sectionTitle,
+          ),
+        ),
+      );
+      final monthsMap = byYear[year]!;
+      final months = monthsMap.keys.toList()..sort((a, b) => b.compareTo(a));
+      for (final month in months) {
+        widgets.add(
+          Padding(
+            padding: const EdgeInsets.only(
+              top: SnaparaSpace.xs,
+              bottom: SnaparaSpace.xs,
+            ),
+            child: Text(
+              DateFormat.MMMM(locale).format(DateTime(year, month)),
+              style: context.readingText.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
+        );
+        final daysMap = monthsMap[month]!;
+        final days = daysMap.keys.toList()..sort((a, b) => b.compareTo(a));
+        for (final day in days) {
+          final dayPhotos = daysMap[day]!;
+          final dayDate = DateTime(year, month, day);
+          widgets.add(
+            Padding(
+              padding: const EdgeInsets.only(
+                top: SnaparaSpace.xs,
+                bottom: SnaparaSpace.xs,
+              ),
+              child: Text(
+                DateFormat.yMMMMd(locale).format(dayDate),
+                style: context.metadata.copyWith(fontWeight: FontWeight.w600),
+              ),
+            ),
+          );
+          widgets.add(
+            SnaparaPhotoGrid(
+              tiles: [
+                for (final photo in dayPhotos)
+                  _ArchiveTile(
+                    photo: photo,
+                    capture: widget.capture,
+                    locale: locale,
+                    selectedForCompare: widget.capture.compareIds.contains(
+                      photo.id,
+                    ),
+                    onOpen: () => _openPhotoDetail(context, photo),
+                    onToggleCompare: () =>
+                        widget.capture.toggleCompareSelection(photo.id),
+                  ),
+              ],
+            ),
+          );
+          widgets.add(const SizedBox(height: SnaparaSpace.md));
+        }
+      }
+    }
+    return widgets;
   }
 }
 

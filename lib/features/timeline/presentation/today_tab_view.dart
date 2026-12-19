@@ -454,10 +454,10 @@ class _TodayTabViewState extends State<TodayTabView> {
                 if (widget.capture != null) {
                   context.push('/capture/camera?pose=${pose.name}');
                 } else {
-                  context.go(SnaparaTab.capture.path);
+                  context.go(SnaparaTab.smartCamera.path);
                 }
               },
-              onCapturePressed: () => context.go(SnaparaTab.capture.path),
+              onCapturePressed: () => context.go(SnaparaTab.smartCamera.path),
             ),
             const SizedBox(height: SnaparaSpace.lg),
             _TodayQuickLogCard(
@@ -496,7 +496,7 @@ class _TodayTabViewState extends State<TodayTabView> {
                 );
                 if (changed) widget.onSyncAll();
               },
-              onTapLifestyle: () => context.go(SnaparaTab.lifestyle.path),
+              onTapLifestyle: () => context.go(SnaparaTab.journey.path),
             ),
             const SizedBox(height: SnaparaSpace.lg),
             _DailySummaryCard(

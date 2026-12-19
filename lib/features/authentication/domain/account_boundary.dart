@@ -2,17 +2,26 @@ enum AccountStatus { active, suspended, deletionPending, unprovisioned }
 
 enum PlanTier {
   free,
-  pro;
+  pro,
+  premiumPlus;
 
-  static const monthlyPriceUsd = 9.99;
-  static const annualPriceUsd = 39.99;
+  static const premiumMonthlyPriceUsd = 9.99;
+  static const premiumPlusMonthlyPriceUsd = 14.99;
+  static const premiumMonthlyCredits = 500;
+  static const premiumPlusMonthlyCredits = 1500;
+
+  bool get isPaid => this == PlanTier.pro || this == PlanTier.premiumPlus;
 }
+
+enum SignInMethod { emailPassword, google, apple }
 
 enum AuthFailureReason {
   invalidCredentials,
   sessionInvalidated,
   emailInUse,
   weakPassword,
+  invalidCode,
+  codeExpired,
   tooManyRequests,
   network,
   providerUnavailable,

@@ -134,6 +134,8 @@ class _LocalAuthenticationPageState extends State<LocalAuthenticationPage> {
           AuthenticationNotice.failed => strings.authRequestFailed,
           AuthenticationNotice.verificationSent => strings.authVerificationSent,
           AuthenticationNotice.passwordResetSent => strings.authResetSent,
+          AuthenticationNotice.passwordResetCompleted =>
+            strings.authPasswordResetComplete,
         };
         return AppPage(
           title: strings.authLocalTitle,

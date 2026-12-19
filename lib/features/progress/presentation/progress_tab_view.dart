@@ -455,7 +455,7 @@ class _ProgressTabViewState extends State<ProgressTabView> {
                 capture: captureController,
                 journeyStartDate: activeJourney.startedAt,
                 onOpenCompare: () => context.push('/capture/compare'),
-                onOpenCapture: () => context.go(SnaparaTab.capture.path),
+                onOpenCapture: () => context.go(SnaparaTab.smartCamera.path),
                 onOpenImport: () => context.push('/capture/import'),
               ),
               const SizedBox(height: SnaparaSpace.lg),
@@ -634,7 +634,7 @@ class _ProgressTabViewState extends State<ProgressTabView> {
                 SnaparaRow(
                   icon: Icons.camera_alt_outlined,
                   title: s.showcaseCapture,
-                  onTap: () => context.go(SnaparaTab.capture.path),
+                  onTap: () => context.go(SnaparaTab.smartCamera.path),
                 ),
               ],
             ),

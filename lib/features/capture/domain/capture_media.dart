@@ -2,6 +2,14 @@ import 'dart:typed_data';
 
 enum CapturePose { front, left, right, back }
 
+enum SmartCameraMode {
+  fullBody,
+  mirrorSelfie,
+  handsFree,
+  foodScanner,
+  galleryImport,
+}
+
 enum CameraFacing { front, rear }
 
 enum CameraAccess { permission, denied, blocked, unavailable, ready }

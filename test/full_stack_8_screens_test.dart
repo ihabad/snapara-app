@@ -96,6 +96,10 @@ void main() {
       auth.emit('uid-fullstack-8');
       await tester.pumpAndSettle();
 
+      // Open Journey tab for Journey Setup & Today check-in flow.
+      await tester.tap(find.text('Journey').last);
+      await tester.pumpAndSettle();
+
       // 1. Journey Setup: Start Date, Target Duration, Daily Check-In toggle & plan note.
       expect(find.text('Encrypted Vault'), findsOneWidget);
       expect(find.text('Journey Details'), findsOneWidget);
@@ -119,37 +123,34 @@ void main() {
       expect(find.text('Daily Summary'), findsOneWidget);
       expect(find.text('Progress Today'), findsOneWidget);
 
-      // 3. Settings & Plan & Billing flow:
-      await tester.tap(find.byTooltip('Profile & settings'));
+      // 3. Settings & My Subscription flow (accessed from Home top-right):
+      await tester.tap(find.text('Home').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
       expect(find.text('Settings'), findsOneWidget);
-      expect(find.text('Plan & Billing'), findsOneWidget);
-      expect(find.text('Notifications'), findsOneWidget);
-      expect(find.text('About & Support'), findsOneWidget);
+      expect(find.text('My Subscription'), findsOneWidget);
+      expect(find.text('Reminders & Notifications'), findsOneWidget);
+      expect(find.text('Help & Legal'), findsOneWidget);
 
-      // Open Plan & Billing -> verify pricing & upgrade through BillingRepository.
-      await tester.tap(find.text('Plan & Billing'));
+      // Open My Subscription -> verify Free ($0), Premium ($9.99/month · 500 monthly credits),
+      // Premium Plus ($14.99/month · 1,500 monthly credits), zero annual/discount UI.
+      await tester.ensureVisible(find.text('My Subscription'));
+      await tester.tap(find.text('My Subscription'));
       await tester.pumpAndSettle();
       expect(find.text('Free'), findsOneWidget);
       expect(find.text('\$0'), findsOneWidget);
-      expect(find.text('Snapara Pro'), findsOneWidget);
-      expect(find.text('\$39.99/yr'), findsWidgets);
-      expect(find.text('Save 66%'), findsOneWidget);
+      expect(find.text('Premium'), findsOneWidget);
+      expect(find.text('\$9.99/month'), findsWidgets);
+      expect(find.text('Premium Plus'), findsOneWidget);
+      expect(find.text('\$14.99/month'), findsWidgets);
+      expect(find.textContaining('39.99'), findsNothing);
 
-      // Switch to Monthly -> shows $9.99/mo headline price.
-      await tester.ensureVisible(find.text('Monthly'));
-      await tester.tap(find.text('Monthly'));
-      await tester.pumpAndSettle();
-      expect(find.text('\$9.99/mo'), findsWidgets);
-
-      // Switch back to Annual and select plan -> updates AccountBoundary to Pro.
-      await tester.ensureVisible(find.text('Annual'));
-      await tester.tap(find.text('Annual'));
-      await tester.pumpAndSettle();
+      // Select Premium plan -> updates AccountBoundary to Pro (Premium).
       await tester.ensureVisible(find.text('Select Plan'));
       await tester.tap(find.text('Select Plan'));
       await tester.pumpAndSettle();
-      expect(billing.purchasedPeriods, [BillingPeriod.annual]);
+      expect(billing.purchasedPeriods, [BillingPeriod.monthly]);
       expect(boundary.summary?.plan, PlanTier.pro);
 
       // Restore Purchases triggers repository cleanly.
@@ -158,16 +159,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(billing.restoreCount, 1);
 
-      // Return to Settings -> Pro badge visible.
+      // Return to Settings -> Premium value visible.
       await tester.ensureVisible(find.byType(BackButton));
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Snapara Pro Active'));
-      expect(find.text('Snapara Pro Active'), findsOneWidget);
+      await tester.ensureVisible(find.text('Premium'));
+      expect(find.text('Premium'), findsOneWidget);
 
-      // Notifications page persists Daily Check-In and notification preferences.
-      await tester.ensureVisible(find.text('Notifications'));
-      await tester.tap(find.text('Notifications'));
+      // Reminders & Notifications page persists Daily Check-In and notification preferences.
+      await tester.ensureVisible(find.text('Reminders & Notifications'));
+      await tester.tap(find.text('Reminders & Notifications'));
       await tester.pumpAndSettle();
       expect(
         find.text('Manage alerts and on-device notification preferences'),
@@ -184,8 +185,10 @@ void main() {
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
 
-      // Return via bottom bar -> Progress & Compare.
-      await tester.tap(find.text('Progress').last);
+      // Return via bottom bar -> Mirror -> Progress & Compare.
+      await tester.tap(find.text('Mirror').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Progress').first);
       await tester.pumpAndSettle();
       expect(find.text('Progress & Compare'), findsOneWidget);
       expect(find.text('Slider'), findsOneWidget);
@@ -195,8 +198,8 @@ void main() {
       await tester.tap(find.text('Overlay'));
       await tester.pumpAndSettle();
 
-      // Capture tab -> verify Smart Capture + 3s timer + camera flip -> ProductionCameraPage.
-      await tester.tap(find.text('Capture').last);
+      // Smart Camera tab -> verify Smart Capture + 3s timer + camera flip -> ProductionCameraPage.
+      await tester.tap(find.text('Smart Camera').last);
       await tester.pumpAndSettle();
       expect(find.text('Smart Capture'), findsOneWidget);
       await tester.ensureVisible(find.text('3s'));
@@ -212,7 +215,9 @@ void main() {
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
 
-      // Lifestyle tab -> protein, sleep quality, and habits completed summaries.
+      // Journey -> Lifestyle segment -> protein, sleep quality, and habits completed summaries.
+      await tester.tap(find.text('Journey').last);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Lifestyle').last);
       await tester.pumpAndSettle();
       expect(find.textContaining('Protein 145g'), findsOneWidget);
@@ -247,11 +252,11 @@ void main() {
       auth.emit('uid-fullstack-8');
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      await tester.tap(find.byTooltip('Profile & settings'));
+      await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      await tester.ensureVisible(find.text('Plan & Billing'));
-      await tester.tap(find.text('Plan & Billing'));
+      await tester.ensureVisible(find.text('My Subscription'));
+      await tester.tap(find.text('My Subscription'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     },

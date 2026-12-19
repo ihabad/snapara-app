@@ -25,11 +25,11 @@ void main() {
       auth.account(null);
       await tester.pumpAndSettle();
       for (final protected in [
-        '/today',
-        '/progress',
+        '/home',
+        '/mirror',
         '/capture',
-        '/lifestyle',
         '/reports',
+        '/journey',
         '/profile',
       ]) {
         router.go(protected);
@@ -43,23 +43,27 @@ void main() {
       auth.checks['first-user'] = () async => false;
       auth.account('first-user');
       await tester.pumpAndSettle();
-      router.go('/today');
+      router.go('/home');
       await tester.pumpAndSettle();
-      expect(find.text('Resend Verification Email'), findsOneWidget);
-      expect(find.text('Today’s journey'), findsNothing);
+      expect(find.text('Resend Code'), findsOneWidget);
+      expect(find.text('Create My Mirror'), findsNothing);
 
       auth.checks['first-user'] = () async => true;
-      await tester.tap(find.text('I Have Verified'));
+      await tester.enterText(find.byType(TextField), '123456');
       await tester.pumpAndSettle();
-      expect(find.text('Today’s journey'), findsOneWidget);
+      expect(find.text('Create My Mirror'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Profile & settings'));
+      await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Sign out'));
       await tester.tap(find.text('Sign out'));
       await tester.pumpAndSettle();
+      // Screen 78 — confirm Sign Out dialog (preserves local vault photos/videos).
+      expect(find.text('Sign out of Snapara?'), findsOneWidget);
+      await tester.tap(find.text('Sign out').last);
+      await tester.pumpAndSettle();
       expect(find.text('Your life. Your progress. Your story.'), findsOneWidget);
-      expect(find.text('Today’s journey'), findsNothing);
+      expect(find.text('Create My Mirror'), findsNothing);
     },
   );
 
@@ -94,7 +98,7 @@ void main() {
         auth.account('user-1');
         await tester.pumpAndSettle();
         expect(find.text('Account access restricted'), findsOneWidget);
-        expect(find.text('Today’s journey'), findsNothing);
+        expect(find.text('Create My Mirror'), findsNothing);
       }
 
       boundary.next = (_) async => throw StateError('network');
@@ -108,7 +112,7 @@ void main() {
       auth.account('user-1');
       await tester.pumpAndSettle();
       expect(find.text('Account access restricted'), findsOneWidget);
-      expect(find.text('Today’s journey'), findsNothing);
+      expect(find.text('Create My Mirror'), findsNothing);
     },
   );
 
@@ -133,8 +137,8 @@ void main() {
       oldAuthCheck.complete(true);
       await tester.pumpAndSettle();
 
-      expect(find.text('Resend Verification Email'), findsOneWidget);
-      expect(find.text('Today’s journey'), findsNothing);
+      expect(find.text('Resend Code'), findsOneWidget);
+      expect(find.text('Create My Mirror'), findsNothing);
     },
   );
 
@@ -154,7 +158,8 @@ void main() {
   });
 }
 
-final class _FakeAuthenticationRepository implements AuthenticationRepository {
+final class _FakeAuthenticationRepository
+    implements AuthenticationRepository, OtpVerificationCapable {
   final _accounts = StreamController<String?>.broadcast();
   final checks = <String, Future<bool> Function()>{};
 
@@ -198,6 +203,19 @@ final class _FakeAuthenticationRepository implements AuthenticationRepository {
 
   @override
   Future<void> sendPasswordReset(String email) => throw UnimplementedError();
+
+  @override
+  Future<void> verifyEmailCode(String code) async {}
+
+  @override
+  Future<void> verifyPasswordResetCode(String email, String code) async {}
+
+  @override
+  Future<void> confirmPasswordReset({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async {}
 
   @override
   Future<void> signOut() async => account(null);

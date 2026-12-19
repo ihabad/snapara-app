@@ -28,7 +28,7 @@ final class OfflineEntitlementSnapshot {
     required DateTime nowUtc,
     Duration maxOfflineGrace = defaultMaxOfflineGrace,
   }) {
-    if (uid != activeUid || plan != PlanTier.pro || validUntilUtc == null) {
+    if (uid != activeUid || !plan.isPaid || validUntilUtc == null) {
       return false;
     }
     if (!validUntilUtc!.isAfter(nowUtc)) {
@@ -54,8 +54,24 @@ abstract interface class BillingCatalogLookup {
   Future<BillingDisplayPrices> fetchStorePrices();
 }
 
+/// Optional interface for selecting/changing/cancelling monthly subscription
+/// plans (`Free`, `Premium` $9.99/mo, `Premium Plus` $14.99/mo) via store flows.
+abstract interface class SubscriptionPlanCapable {
+  Future<BillingOperationResult> selectSubscriptionPlan(
+    SubscriptionPlanOption plan,
+  );
+
+  Future<BillingOperationResult> openPlatformSubscriptionManagement();
+}
+
+/// Optional server-authoritative history & receipts reader.
+/// Returns empty when no verified billing records exist (never fabricated).
+abstract interface class BillingRecordsCapable {
+  Future<List<BillingHistoryEntry>> fetchBillingHistory(String uid);
+}
+
 /// Contract for store billing and purchase restoration.
-/// Pro entitlements must be granted only via trusted backend/store verification.
+/// Paid entitlements must be granted only via trusted backend/store verification.
 abstract interface class BillingRepository {
   Future<BillingOperationResult> selectPlan({required BillingPeriod period});
 
@@ -64,7 +80,11 @@ abstract interface class BillingRepository {
 
 /// Fail-closed default until Google Play Billing / Apple StoreKit and server
 /// receipt validation are deployed and configured.
-final class PendingBillingRepository implements BillingRepository {
+final class PendingBillingRepository
+    implements
+        BillingRepository,
+        SubscriptionPlanCapable,
+        BillingRecordsCapable {
   const PendingBillingRepository();
 
   @override
@@ -73,6 +93,23 @@ final class PendingBillingRepository implements BillingRepository {
   }) async => const BillingOperationResult(
     status: BillingOutcomeStatus.pendingStoreDeployment,
   );
+
+  @override
+  Future<BillingOperationResult> selectSubscriptionPlan(
+    SubscriptionPlanOption plan,
+  ) async => const BillingOperationResult(
+    status: BillingOutcomeStatus.pendingStoreDeployment,
+  );
+
+  @override
+  Future<BillingOperationResult> openPlatformSubscriptionManagement() async =>
+      const BillingOperationResult(
+        status: BillingOutcomeStatus.pendingStoreDeployment,
+      );
+
+  @override
+  Future<List<BillingHistoryEntry>> fetchBillingHistory(String uid) async =>
+      const <BillingHistoryEntry>[];
 
   @override
   Future<BillingOperationResult> restorePurchases() async =>

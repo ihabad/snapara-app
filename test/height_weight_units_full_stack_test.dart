@@ -78,6 +78,10 @@ void main() {
       auth.emit('uid-units');
       await tester.pumpAndSettle();
 
+      // Open Journey tab for Journey Setup.
+      await tester.tap(find.text('Journey').last);
+      await tester.pumpAndSettle();
+
       // 1. Journey Setup: log optional Starting Weight (75.0 kg) & Height (180.0 cm).
       await tester.enterText(find.byType(TextFormField).first, 'Health Chapter');
       await tester.ensureVisible(find.text('Starting weight (kg, optional)'));
@@ -117,8 +121,13 @@ void main() {
       await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
 
-      // 3. Open Settings -> switch Weight unit to lb & Height unit to ft · in (separate selectors).
-      await tester.tap(find.byTooltip('Profile & settings'));
+      // 3. Open Settings (from Home) -> Measurement Units -> switch Weight unit to lb & Height unit to ft · in.
+      await tester.tap(find.text('Home').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Measurement Units'));
+      await tester.tap(find.text('Measurement Units'));
       await tester.pumpAndSettle();
       expect(find.text('Weight unit'), findsOneWidget);
       expect(find.text('Height unit'), findsOneWidget);
@@ -133,9 +142,13 @@ void main() {
       expect((await prefs.load()).weightUnit, WeightUnit.lb);
       expect((await prefs.load()).lengthUnit, LengthUnit.ftIn);
 
-      // 4. Open Privacy & Vault -> verify separate unit selectors + Height visible there too.
-      await tester.ensureVisible(find.text('Privacy guarantee & data boundaries'));
-      await tester.tap(find.text('Privacy guarantee & data boundaries'));
+      await tester.ensureVisible(find.byType(BackButton));
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+
+      // 4. Open Privacy Center -> verify separate unit selectors + Height visible there too.
+      await tester.ensureVisible(find.text('Privacy Center'));
+      await tester.tap(find.text('Privacy Center'));
       await tester.pumpAndSettle();
       expect(find.text('Weight & Height Units'), findsOneWidget);
       expect(find.textContaining('5 ft 10.9 in'), findsOneWidget);
@@ -155,15 +168,17 @@ void main() {
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
 
-      // 5. Return to Today -> Weight row is hidden while Height (70.9 in) & Pose Check-In remain visible.
-      await tester.tap(find.text('Today').last);
+      // 5. Return to Journey -> Weight row is hidden while Height (70.9 in) & Pose Check-In remain visible.
+      await tester.tap(find.text('Journey').last);
       await tester.pumpAndSettle();
       expect(find.text('165.3 lb'), findsNothing);
       expect(find.text('70.9 in'), findsOneWidget);
       expect(find.text('Pose Check-In'), findsOneWidget);
 
-      // Verify Progress & Compare while Hide weight tracking is enabled.
-      await tester.tap(find.text('Progress').last);
+      // Verify Mirror -> Progress & Compare while Hide weight tracking is enabled.
+      await tester.tap(find.text('Mirror').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Progress').first);
       await tester.pumpAndSettle();
       expect(find.text('Progress & Compare'), findsOneWidget);
       expect(find.text('70.9 in'), findsOneWidget);
@@ -186,9 +201,15 @@ void main() {
       tester.platformDispatcher.clearTextScaleFactorTestValue();
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
+      await tester.pumpAndSettle();
 
-      // Switch Hide weight tracking back OFF in Settings and verify lossless lb conversion on Progress.
-      await tester.tap(find.byTooltip('Profile & settings'));
+      // Switch Hide weight tracking back OFF in Settings -> Measurement Units and verify lossless lb conversion on Mirror.
+      await tester.tap(find.text('Home').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Measurement Units'));
+      await tester.tap(find.text('Measurement Units'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Hide weight tracking'));
       await tester.pumpAndSettle();
@@ -196,7 +217,9 @@ void main() {
       await tester.pumpAndSettle();
       expect((await prefs.load()).hideWeightTracking, isFalse);
 
-      await tester.tap(find.text('Progress').last);
+      await tester.tap(find.text('Mirror').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Progress').first);
       await tester.pumpAndSettle();
       expect(find.text('165.3 lb'), findsWidgets);
 

@@ -1,9 +1,9 @@
 enum SnaparaTab {
-  today('/today'),
-  progress('/progress'),
-  capture('/capture'),
-  lifestyle('/lifestyle'),
-  reports('/reports');
+  home('/home'),
+  mirror('/mirror'),
+  smartCamera('/capture'),
+  reports('/reports'),
+  journey('/journey');
 
   const SnaparaTab(this.path);
   final String path;
@@ -26,5 +26,6 @@ final class WorkspaceOverview {
   final int photoCount;
   final int timelineEntryCount;
 
-  bool get isEmpty => journeyCount == 0 && photoCount == 0 && timelineEntryCount == 0;
+  bool get isEmpty =>
+      journeyCount == 0 && photoCount == 0 && timelineEntryCount == 0;
 }

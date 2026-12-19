@@ -54,10 +54,19 @@ internal class PreferencesBridge(context: Context) : MethodChannel.MethodCallHan
                 val dailyCheckInEnabled = prefs.getBoolean(KEY_DAILY_CHECK_IN_ENABLED, true)
                 val dailyCheckInHour = prefs.getInt(KEY_DAILY_CHECK_IN_HOUR, 8).coerceIn(0, 23)
                 val dailyCheckInMinute = prefs.getInt(KEY_DAILY_CHECK_IN_MINUTE, 0).coerceIn(0, 59)
+                val progressPhotoReminderEnabled = prefs.getBoolean(KEY_PROGRESS_PHOTO_REMINDER, true)
+                val dailyHabitReminderEnabled = prefs.getBoolean(KEY_DAILY_HABIT_REMINDER, true)
+                val nutritionReminderEnabled = prefs.getBoolean(KEY_NUTRITION_REMINDER, false)
+                val waterReminderEnabled = prefs.getBoolean(KEY_WATER_REMINDER, false)
                 val weeklyProgressEnabled = prefs.getBoolean(KEY_WEEKLY_PROGRESS_ENABLED, true)
+                val monthlyRecapReminderEnabled = prefs.getBoolean(KEY_MONTHLY_RECAP_REMINDER, true)
                 val milestoneAlertsEnabled = prefs.getBoolean(KEY_MILESTONE_ALERTS_ENABLED, true)
                 val securityNotificationsEnabled = prefs.getBoolean(KEY_SECURITY_NOTIFICATIONS_ENABLED, true)
                 val lockVaultOnAppOpen = readLockVaultOnAppOpen(appContext, prefs)
+                val mirrorExperienceMode = prefs.getString(KEY_MIRROR_EXPERIENCE_MODE, "live_preview") ?: "live_preview"
+                val bodyProfileCompleted = prefs.getBoolean(KEY_BODY_PROFILE_COMPLETED, false)
+                val cameraPrivacyAcknowledged = prefs.getBoolean(KEY_CAMERA_PRIVACY_ACKNOWLEDGED, false)
+                val externalAiConsentGranted = prefs.getBoolean(KEY_EXTERNAL_AI_CONSENT, false)
                 result.success(
                     mapOf(
                         "themeMode" to if (themeMode in allowedThemeModes) themeMode else "system",
@@ -73,10 +82,19 @@ internal class PreferencesBridge(context: Context) : MethodChannel.MethodCallHan
                         "dailyCheckInEnabled" to dailyCheckInEnabled,
                         "dailyCheckInHour" to dailyCheckInHour,
                         "dailyCheckInMinute" to dailyCheckInMinute,
+                        "progressPhotoReminderEnabled" to progressPhotoReminderEnabled,
+                        "dailyHabitReminderEnabled" to dailyHabitReminderEnabled,
+                        "nutritionReminderEnabled" to nutritionReminderEnabled,
+                        "waterReminderEnabled" to waterReminderEnabled,
                         "weeklyProgressEnabled" to weeklyProgressEnabled,
+                        "monthlyRecapReminderEnabled" to monthlyRecapReminderEnabled,
                         "milestoneAlertsEnabled" to milestoneAlertsEnabled,
                         "securityNotificationsEnabled" to securityNotificationsEnabled,
                         "lockVaultOnAppOpen" to lockVaultOnAppOpen,
+                        "mirrorExperienceMode" to if (mirrorExperienceMode in allowedExperienceModes) mirrorExperienceMode else "live_preview",
+                        "bodyProfileCompleted" to bodyProfileCompleted,
+                        "cameraPrivacyAcknowledged" to cameraPrivacyAcknowledged,
+                        "externalAiConsentGranted" to externalAiConsentGranted,
                     ),
                 )
             }
@@ -194,6 +212,11 @@ internal class PreferencesBridge(context: Context) : MethodChannel.MethodCallHan
                 val weeklyEnabled = call.argument<Boolean>("weeklyProgressEnabled")
                 val milestoneEnabled = call.argument<Boolean>("milestoneAlertsEnabled")
                 val securityEnabled = call.argument<Boolean>("securityNotificationsEnabled")
+                val progressPhotoEnabled = call.argument<Boolean>("progressPhotoReminderEnabled") ?: true
+                val dailyHabitEnabled = call.argument<Boolean>("dailyHabitReminderEnabled") ?: true
+                val nutritionEnabled = call.argument<Boolean>("nutritionReminderEnabled") ?: false
+                val waterEnabled = call.argument<Boolean>("waterReminderEnabled") ?: false
+                val monthlyRecapEnabled = call.argument<Boolean>("monthlyRecapReminderEnabled") ?: true
                 if (dailyEnabled == null || dailyHour == null || dailyHour !in 0..23 ||
                     dailyMinute == null || dailyMinute !in 0..59 ||
                     backupEnabled == null || weeklyEnabled == null ||
@@ -210,6 +233,42 @@ internal class PreferencesBridge(context: Context) : MethodChannel.MethodCallHan
                     .putBoolean(KEY_WEEKLY_PROGRESS_ENABLED, weeklyEnabled)
                     .putBoolean(KEY_MILESTONE_ALERTS_ENABLED, milestoneEnabled)
                     .putBoolean(KEY_SECURITY_NOTIFICATIONS_ENABLED, securityEnabled)
+                    .putBoolean(KEY_PROGRESS_PHOTO_REMINDER, progressPhotoEnabled)
+                    .putBoolean(KEY_DAILY_HABIT_REMINDER, dailyHabitEnabled)
+                    .putBoolean(KEY_NUTRITION_REMINDER, nutritionEnabled)
+                    .putBoolean(KEY_WATER_REMINDER, waterEnabled)
+                    .putBoolean(KEY_MONTHLY_RECAP_REMINDER, monthlyRecapEnabled)
+                    .apply()
+                result.success(null)
+            }
+            "saveMirrorExperienceMode" -> {
+                val mode = call.argument<String>("mode")
+                if (mode == null || mode !in allowedExperienceModes) {
+                    result.error("invalidArgs", "Unsupported mirror experience mode.", null)
+                    return
+                }
+                prefs.edit().putString(KEY_MIRROR_EXPERIENCE_MODE, mode).apply()
+                result.success(null)
+            }
+            "saveBodyProfileCompleted" -> {
+                val completed = call.argument<Boolean>("completed")
+                if (completed == null) {
+                    result.error("invalidArgs", "Boolean value required.", null)
+                    return
+                }
+                prefs.edit().putBoolean(KEY_BODY_PROFILE_COMPLETED, completed).apply()
+                result.success(null)
+            }
+            "saveCameraConsent" -> {
+                val ack = call.argument<Boolean>("privacyAcknowledged")
+                val ai = call.argument<Boolean>("externalAiConsentGranted")
+                if (ack == null || ai == null) {
+                    result.error("invalidArgs", "Boolean consent values required.", null)
+                    return
+                }
+                prefs.edit()
+                    .putBoolean(KEY_CAMERA_PRIVACY_ACKNOWLEDGED, ack)
+                    .putBoolean(KEY_EXTERNAL_AI_CONSENT, ai)
                     .apply()
                 result.success(null)
             }
@@ -232,19 +291,42 @@ internal class PreferencesBridge(context: Context) : MethodChannel.MethodCallHan
         private const val KEY_DAILY_CHECK_IN_ENABLED = "daily_check_in_enabled"
         private const val KEY_DAILY_CHECK_IN_HOUR = "daily_check_in_hour"
         private const val KEY_DAILY_CHECK_IN_MINUTE = "daily_check_in_minute"
+        private const val KEY_PROGRESS_PHOTO_REMINDER = "progress_photo_reminder_enabled"
+        private const val KEY_DAILY_HABIT_REMINDER = "daily_habit_reminder_enabled"
+        private const val KEY_NUTRITION_REMINDER = "nutrition_reminder_enabled"
+        private const val KEY_WATER_REMINDER = "water_reminder_enabled"
+        private const val KEY_MONTHLY_RECAP_REMINDER = "monthly_recap_reminder_enabled"
         private const val KEY_WEEKLY_PROGRESS_ENABLED = "weekly_progress_enabled"
         private const val KEY_MILESTONE_ALERTS_ENABLED = "milestone_alerts_enabled"
         private const val KEY_SECURITY_NOTIFICATIONS_ENABLED = "security_notifications_enabled"
         private const val KEY_LOCK_VAULT_ON_OPEN = "lock_vault_on_open"
+        private const val KEY_MIRROR_EXPERIENCE_MODE = "mirror_experience_mode"
+        private const val KEY_BODY_PROFILE_COMPLETED = "body_profile_completed"
+        private const val KEY_CAMERA_PRIVACY_ACKNOWLEDGED = "camera_privacy_acknowledged"
+        private const val KEY_EXTERNAL_AI_CONSENT = "external_ai_consent_granted"
         private const val SEALED_PREFS_ALIAS = "snapara.prefs.seal.v1"
         private const val SEALED_PREFS_VERSION: Byte = 1
         private const val SEALED_PREFS_IV_SIZE = 12
         private const val SEALED_PREFS_TAG_SIZE = 16
         private val allowedThemeModes = setOf("system", "dark", "light")
-        private val allowedLocales = setOf("", "en", "es", "th", "id", "vi", "pt_BR")
+        private val allowedLocales = setOf(
+            "",
+            "en",
+            "es",
+            "pt",
+            "pt_BR",
+            "de",
+            "zh",
+            "vi",
+            "id",
+            "th",
+            "hi",
+            "fr",
+        )
         private val allowedWeightUnits = setOf("kg", "lb", "st_lb", "lb_oz")
         private val allowedLengthUnits = setOf("cm", "in", "ft_in")
         private val allowedFacePrivacyModes = setOf("none", "blur", "pixelate", "mask")
+        private val allowedExperienceModes = setOf("avatar", "live_preview")
 
         private val lockPrefMutex = Any()
 

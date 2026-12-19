@@ -45,16 +45,17 @@ void main() {
 
         expect(find.text('Verify Email'), findsOneWidget);
         expect(find.text('Verify Your Email'), findsOneWidget);
-        expect(find.text('Resend Verification Email'), findsOneWidget);
-        expect(find.text('I Have Verified'), findsOneWidget);
-        expect(find.text('Local-first privacy'), findsOneWidget);
+        expect(find.text('Resend Code'), findsOneWidget);
+        expect(find.text('Verify'), findsOneWidget);
+        expect(find.text('Edit Email'), findsOneWidget);
 
-        await tester.tap(find.text('Resend Verification Email'));
+        await tester.ensureVisible(find.text('Resend Code'));
+        await tester.tap(find.text('Resend Code'));
         await tester.pumpAndSettle();
         expect(auth.resendCount, 1);
 
         auth.verifiedNext = true;
-        await tester.tap(find.text('I Have Verified'));
+        await tester.enterText(find.byType(TextField), '123456');
         await tester.pumpAndSettle();
         expect(find.text('Verify Your Email'), findsNothing);
       },
@@ -240,16 +241,18 @@ void main() {
         tester.view.resetPhysicalSize();
         tester.view.resetDevicePixelRatio();
 
-        // Back out of Studio to Settings.
+        // Back out of Studio to Home, then open Settings (Home-only top-right icon).
         await tester.ensureVisible(find.byType(BackButton));
         await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('Profile & settings'));
+        await tester.tap(find.text('Home').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Settings'));
         await tester.pumpAndSettle();
 
         // 2. NotificationsPage: toggles + Save Settings persist locally.
-        await tester.ensureVisible(find.text('Notifications'));
-        await tester.tap(find.text('Notifications'));
+        await tester.ensureVisible(find.text('Reminders & Notifications'));
+        await tester.tap(find.text('Reminders & Notifications'));
         await tester.pumpAndSettle();
         expect(find.text('Backup Reminder'), findsOneWidget);
         expect(find.text('Weekly Progress'), findsOneWidget);
@@ -283,9 +286,9 @@ void main() {
         await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
 
-        // 3. Privacy & Vault Page: cards + Erase Local Vault Data separate from Account Deletion.
-        await tester.ensureVisible(find.text('Privacy guarantee & data boundaries'));
-        await tester.tap(find.text('Privacy guarantee & data boundaries'));
+        // 3. Privacy Center: cards + Erase Local Vault Data separate from Account Deletion.
+        await tester.ensureVisible(find.text('Privacy Center'));
+        await tester.tap(find.text('Privacy Center'));
         await tester.pumpAndSettle();
         expect(find.text('Local Vault Only'), findsOneWidget);
         expect(find.text('Zero Cloud Photo Upload'), findsOneWidget);
@@ -307,9 +310,9 @@ void main() {
         await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
 
-        // 4. About & Support Page: true version 1.0.0 (Build 1), FAQ/Terms, Open Source Licenses, non-medical notice.
-        await tester.ensureVisible(find.text('About & Support'));
-        await tester.tap(find.text('About & Support'));
+        // 4. Help & Legal Page: true version 1.0.0 (Build 1), FAQ/Terms, Open Source Licenses, non-medical notice.
+        await tester.ensureVisible(find.text('Help & Legal'));
+        await tester.tap(find.text('Help & Legal'));
         await tester.pumpAndSettle();
         expect(find.text('Version 1.0.0 (Build 1)'), findsOneWidget);
         expect(

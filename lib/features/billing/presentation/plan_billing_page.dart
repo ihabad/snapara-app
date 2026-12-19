@@ -4,16 +4,24 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/snapara_tokens.dart';
 import '../../../core/widgets/snapara_components.dart';
 import '../../../core/widgets/snapara_scaffold.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../../authentication/domain/account_boundary.dart';
 import '../../authentication/presentation/account_boundary_controller.dart';
 import '../../authentication/presentation/auth_pages.dart';
 import '../domain/billing_plan.dart';
 import 'billing_controller.dart';
 
+/// Screens 63–66 (Settings 10) — My Subscription / Subscription Plans,
+/// Manage Subscription, Change Subscription Plan, and Cancel Subscription.
+///
+/// Pricing is strictly fixed to:
+/// - Free: $0 · 0 monthly credits
+/// - Premium: $9.99/month · 500 monthly credits
+/// - Premium Plus: $14.99/month · 1,500 monthly credits
+/// No annual plans, free trials, discounts, credit rollover, or expiration.
 class PlanBillingPage extends StatefulWidget {
   const PlanBillingPage({
     required this.accountBoundary,
@@ -35,6 +43,86 @@ class _PlanBillingPageState extends State<PlanBillingPage> {
     unawaited(widget.billing.loadStorePrices());
   }
 
+  String _planDisplayName(AppLocalizations s, SubscriptionPlanOption plan) =>
+      switch (plan) {
+        SubscriptionPlanOption.free => s.planFreeCardTitle,
+        SubscriptionPlanOption.premium => s.planPremiumName,
+        SubscriptionPlanOption.premiumPlus => s.planPremiumPlusName,
+      };
+
+  Future<void> _openChangePlanSheet(
+    BuildContext context,
+    SubscriptionPlanOption activePlan,
+  ) async {
+    final s = AppLocalizations.of(context);
+    await showSnaparaSheet<void>(
+      context,
+      title: s.planChangePlanAction,
+      closeLabel: s.showcaseClose,
+      builder: (sheetCtx) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(s.planManageStoreBody, style: sheetCtx.secondaryText),
+          const SizedBox(height: SnaparaSpace.md),
+          for (final option in const [
+            SubscriptionPlanOption.premium,
+            SubscriptionPlanOption.premiumPlus,
+          ]) ...[
+            SnaparaAction(
+              label:
+                  '${_planDisplayName(s, option)} · ${option == SubscriptionPlanOption.premium ? s.planPremiumPrice : s.planPremiumPlusPrice}',
+              kind: option == activePlan
+                  ? SnaparaActionStyle.secondary
+                  : SnaparaActionStyle.primary,
+              onPressed: widget.billing.busy
+                  ? null
+                  : () async {
+                      Navigator.pop(sheetCtx);
+                      widget.billing.selectSubscriptionPlanOption(option);
+                      final res = await widget.billing.purchasePlanOption(
+                        option,
+                      );
+                      if (res.status == BillingOutcomeStatus.updated &&
+                          context.mounted) {
+                        await widget.accountBoundary.retry();
+                      }
+                    },
+            ),
+            const SizedBox(height: SnaparaSpace.sm),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openCancelSubscriptionSheet(BuildContext context) async {
+    final s = AppLocalizations.of(context);
+    await showSnaparaSheet<void>(
+      context,
+      title: s.planCancelSubscriptionAction,
+      closeLabel: s.showcaseClose,
+      builder: (sheetCtx) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(s.planCancelConfirmBody, style: sheetCtx.readingText),
+          const SizedBox(height: SnaparaSpace.lg),
+          SnaparaAction(
+            label: s.billingManageAction,
+            icon: Icons.open_in_new_rounded,
+            kind: SnaparaActionStyle.secondary,
+            outlined: true,
+            onPressed: widget.billing.busy
+                ? null
+                : () async {
+                    Navigator.pop(sheetCtx);
+                    await widget.billing.openPlatformSubscriptionManagement();
+                  },
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final accountBoundary = widget.accountBoundary;
@@ -47,14 +135,10 @@ class _PlanBillingPageState extends State<PlanBillingPage> {
       listenable: Listenable.merge([accountBoundary, billing]),
       builder: (context, _) {
         final summary = accountBoundary.summary;
-        final isPro = summary?.plan == PlanTier.pro;
-        final period = billing.selectedPeriod;
+        final activeOption = SubscriptionPlanOption.fromPlanTier(summary?.plan);
+        final selectedOption = billing.selectedPlan;
         final busy = billing.busy;
         final result = billing.lastResult;
-        final monthlyPrice =
-            billing.storePrices.monthlyPrice ?? s.planProMonthlyPrice;
-        final annualPrice =
-            billing.storePrices.annualPrice ?? s.planProAnnualPrice;
 
         final String? statusMessage;
         if (result == null) {
@@ -86,241 +170,169 @@ class _PlanBillingPageState extends State<PlanBillingPage> {
                 },
               ),
               centerTitle: true,
-              title: s.settingsPlanAndBilling,
-              trailing: Container(
-                width: 36,
-                height: 36,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: palette.primary.withValues(alpha: 0.16),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: palette.primary.withValues(alpha: 0.4),
-                  ),
-                ),
-                child: const SnaparaBrandMark(size: 22),
-              ),
+              title: s.settingsMySubscriptionRow,
+              trailing: const SnaparaBrandMark(size: 22),
             ),
           ),
           content: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: SnaparaSpace.sm),
-              Center(
-                child: Column(
-                  children: [
-                    const SnaparaBrandMark(size: 36),
-                    const SizedBox(height: SnaparaSpace.xs),
-                    Text(
-                      s.planBillingPremiumTagline,
-                      textAlign: TextAlign.center,
-                      style: context.secondaryText.copyWith(
-                        color: palette.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: SnaparaSpace.lg),
-              // Free Plan Card
-              _PlanTierCard(
+              // Free Plan Card ($0)
+              _SubscriptionPlanCard(
                 title: s.planFreeCardTitle,
                 price: s.planFreePrice,
+                creditsBadge: s.planFreeCreditsBadge,
                 features: [
                   s.planFreeFeatureJourney,
                   s.planFreeFeatureBackup,
                   s.planFreeFeatureReports,
                 ],
-                isHighlighted: !isPro,
-                highlightedAccent: false,
-                footer: !isPro
-                    ? Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: SnaparaSpace.sm,
-                        runSpacing: SnaparaSpace.xs,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: SnaparaSpace.md,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: palette.surfaceContainerHigh,
-                              borderRadius: SnaparaShape.control,
-                            ),
-                            child: Text(
-                              s.planActiveChip,
-                              style: context.metadata.copyWith(
-                                fontWeight: FontWeight.w600,
-                                color: palette.onSurface,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            s.planCurrentLabel,
-                            style: context.metadata.copyWith(
-                              color: palette.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      )
-                    : null,
-              ),
-              const SizedBox(height: SnaparaSpace.lg),
-              // Snapara Pro Plan Card
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  _PlanTierCard(
-                    title: s.planProName,
-                    price: period == BillingPeriod.monthly
-                        ? monthlyPrice
-                        : annualPrice,
-                    secondaryPriceLine: period == BillingPeriod.monthly
-                        ? '$annualPrice (${s.planSavePercent})'
-                        : monthlyPrice,
-                    secondaryAccentText: period == BillingPeriod.monthly
-                        ? s.planSavePercent
-                        : null,
-                    features: [
-                      s.planProFeatureUnlimited,
-                      s.planProFeatureNoWatermark,
-                      s.planProFeatureStudio,
-                      s.planProFeatureAdvancedReports,
-                      s.planProFeaturePriorityBackup,
-                    ],
-                    isHighlighted: true,
-                    highlightedAccent: true,
-                    footer: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (isPro) ...[
-                          Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: SnaparaSpace.sm,
-                            runSpacing: SnaparaSpace.xs,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: SnaparaSpace.md,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: palette.primary.withValues(
-                                    alpha: 0.16,
-                                  ),
-                                  borderRadius: SnaparaShape.control,
-                                ),
-                                child: Text(
-                                  s.planActiveChip,
-                                  style: context.metadata.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                    color: palette.primary,
-                                  ),
-                                ),
-                              ),
-                              Text(
-                                summary?.validUntil != null
-                                    ? s.planValidUntilBadge(
-                                        DateFormat.yMMMd(locale).format(
-                                          summary!.validUntil!.toLocal(),
-                                        ),
-                                      )
-                                    : s.planCurrentLabel,
-                                style: context.metadata.copyWith(
-                                  color: palette.primary,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: SnaparaSpace.sm),
-                        ],
-                        Text(
-                          s.backupIncludedFreePro,
-                          style: context.metadata.copyWith(
-                            color: palette.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  PositionedDirectional(
-                    top: -10,
-                    end: 16,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: palette.primary,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        s.planProPopularChip.toUpperCase(),
-                        style: context.metadata.copyWith(
-                          color: palette.onPrimary,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.4,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: SnaparaSpace.lg),
-              // Monthly / Annual segmented selector
-              _BillingPeriodSelector(
-                selected: period,
-                monthlyTitle: s.planBillingMonthly,
-                monthlyPrice: monthlyPrice,
-                annualTitle: s.planBillingAnnual,
-                annualPrice: annualPrice,
-                saveBadge: s.planSavePercent,
-                onSelect: busy ? null : billing.selectPeriod,
+                isCurrent: activeOption == SubscriptionPlanOption.free,
+                isSelected: selectedOption == SubscriptionPlanOption.free,
+                currentBadgeLabel: s.planActiveChip,
+                onTap: () => billing.selectSubscriptionPlanOption(
+                  SubscriptionPlanOption.free,
+                ),
               ),
               const SizedBox(height: SnaparaSpace.md),
+
+              // Premium Plan Card ($9.99/month · 500 monthly credits)
+              _SubscriptionPlanCard(
+                title: s.planPremiumName,
+                price: billing.storePrices.monthlyPrice ?? s.planPremiumPrice,
+                creditsBadge: s.planPremiumCreditsBadge,
+                features: [
+                  s.planProFeatureUnlimited,
+                  s.planProFeatureNoWatermark,
+                  s.planProFeatureStudio,
+                  s.planProFeatureAdvancedReports,
+                ],
+                isCurrent: activeOption == SubscriptionPlanOption.premium,
+                isSelected: selectedOption == SubscriptionPlanOption.premium,
+                currentBadgeLabel: s.planActiveChip,
+                validUntilLabel:
+                    activeOption == SubscriptionPlanOption.premium &&
+                        summary?.validUntil != null
+                    ? s.planValidUntilBadge(
+                        DateFormat.yMMMd(
+                          locale,
+                        ).format(summary!.validUntil!.toLocal()),
+                      )
+                    : null,
+                onTap: () => billing.selectSubscriptionPlanOption(
+                  SubscriptionPlanOption.premium,
+                ),
+              ),
+              const SizedBox(height: SnaparaSpace.md),
+
+              // Premium Plus Plan Card ($14.99/month · 1,500 monthly credits)
+              _SubscriptionPlanCard(
+                title: s.planPremiumPlusName,
+                price: s.planPremiumPlusPrice,
+                creditsBadge: s.planPremiumPlusCreditsBadge,
+                features: [
+                  s.planProFeatureUnlimited,
+                  s.planProFeatureNoWatermark,
+                  s.planProFeatureStudio,
+                  s.planProFeatureAdvancedReports,
+                  s.planProFeaturePriorityBackup,
+                ],
+                isCurrent: activeOption == SubscriptionPlanOption.premiumPlus,
+                isSelected:
+                    selectedOption == SubscriptionPlanOption.premiumPlus,
+                currentBadgeLabel: s.planActiveChip,
+                validUntilLabel:
+                    activeOption == SubscriptionPlanOption.premiumPlus &&
+                        summary?.validUntil != null
+                    ? s.planValidUntilBadge(
+                        DateFormat.yMMMd(
+                          locale,
+                        ).format(summary!.validUntil!.toLocal()),
+                      )
+                    : null,
+                onTap: () => billing.selectSubscriptionPlanOption(
+                  SubscriptionPlanOption.premiumPlus,
+                ),
+              ),
+              const SizedBox(height: SnaparaSpace.lg),
+
               SnaparaAction(
                 label: s.planSelectAction,
-                onPressed: busy
+                onPressed:
+                    busy || selectedOption == SubscriptionPlanOption.free
                     ? null
                     : () async {
-                        final res = await billing.purchaseSelectedPlan();
+                        final res = await billing.purchasePlanOption(
+                          selectedOption,
+                        );
                         if (res.status == BillingOutcomeStatus.updated &&
                             context.mounted) {
                           await accountBoundary.retry();
                         }
                       },
               ),
-              const SizedBox(height: SnaparaSpace.xs),
-              Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minHeight: SnaparaSpace.minTarget,
-                  ),
-                  child: TextButton(
-                    onPressed: busy
-                        ? null
-                        : () async {
-                            final res = await billing.restorePurchases();
-                            if (res.status == BillingOutcomeStatus.updated &&
-                                context.mounted) {
-                              await accountBoundary.retry();
-                            }
-                          },
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(120, SnaparaSpace.minTarget),
-                      foregroundColor: palette.primary,
+              const SizedBox(height: SnaparaSpace.md),
+
+              // Manage / Change / Cancel Subscription (Screens 64–66)
+              SnaparaSurface(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      s.planManageSubscriptionAction,
+                      style: context.sectionTitle,
                     ),
-                    child: Text(
-                      s.planRestoreAction,
-                      style: context.secondaryText.copyWith(
-                        color: palette.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    const SizedBox(height: SnaparaSpace.xs),
+                    Text(s.planManageStoreBody, style: context.secondaryText),
+                    const SizedBox(height: SnaparaSpace.md),
+                    Wrap(
+                      spacing: SnaparaSpace.sm,
+                      runSpacing: SnaparaSpace.sm,
+                      children: [
+                        SnaparaAction(
+                          label: s.planChangePlanAction,
+                          icon: Icons.swap_horiz_rounded,
+                          kind: SnaparaActionStyle.secondary,
+                          onPressed: busy
+                              ? null
+                              : () =>
+                                    _openChangePlanSheet(context, activeOption),
+                        ),
+                        SnaparaAction(
+                          label: s.planCancelSubscriptionAction,
+                          icon: Icons.cancel_outlined,
+                          kind: SnaparaActionStyle.secondary,
+                          outlined: true,
+                          onPressed: busy
+                              ? null
+                              : () => _openCancelSubscriptionSheet(context),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: SnaparaSpace.sm),
+              Center(
+                child: TextButton(
+                  onPressed: busy
+                      ? null
+                      : () async {
+                          final res = await billing.restorePurchases();
+                          if (res.status == BillingOutcomeStatus.updated &&
+                              context.mounted) {
+                            await accountBoundary.retry();
+                          }
+                        },
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(120, SnaparaSpace.minTarget),
+                  ),
+                  child: Text(
+                    s.planRestoreAction,
+                    style: context.secondaryText.copyWith(
+                      color: context.accentInk,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -360,294 +372,157 @@ class _PlanBillingPageState extends State<PlanBillingPage> {
   }
 }
 
-class _PlanTierCard extends StatelessWidget {
-  const _PlanTierCard({
+class _SubscriptionPlanCard extends StatelessWidget {
+  const _SubscriptionPlanCard({
     required this.title,
     required this.price,
+    required this.creditsBadge,
     required this.features,
-    required this.isHighlighted,
-    required this.highlightedAccent,
-    this.secondaryPriceLine,
-    this.secondaryAccentText,
-    this.footer,
+    required this.isCurrent,
+    required this.isSelected,
+    required this.currentBadgeLabel,
+    required this.onTap,
+    this.validUntilLabel,
   });
 
   final String title;
   final String price;
+  final String creditsBadge;
   final List<String> features;
-  final bool isHighlighted;
-  final bool highlightedAccent;
-  final String? secondaryPriceLine;
-  final String? secondaryAccentText;
-  final Widget? footer;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final borderColor = highlightedAccent
-        ? palette.primary
-        : isHighlighted
-        ? palette.outlineVariant
-        : palette.outlineVariant.withValues(alpha: 0.65);
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: palette.surfaceContainer,
-        borderRadius: SnaparaShape.surface,
-        border: Border.all(
-          color: borderColor,
-          width: highlightedAccent ? 1.5 : 1,
-        ),
-        boxShadow: highlightedAccent
-            ? [
-                BoxShadow(
-                  color: palette.primary.withValues(alpha: 0.14),
-                  blurRadius: 16,
-                  spreadRadius: 0,
-                ),
-              ]
-            : null,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(SnaparaSpace.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: SnaparaSpace.sm,
-              runSpacing: 4,
-              children: [
-                Text(
-                  title,
-                  style: context.sectionTitle.copyWith(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      price,
-                      style: context.sectionTitle.copyWith(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    if (secondaryPriceLine != null) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        secondaryPriceLine!,
-                        style: context.metadata.copyWith(
-                          color: secondaryAccentText != null
-                              ? palette.primary
-                              : palette.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: SnaparaSpace.md),
-            if (highlightedAccent) ...[
-              const SnaparaDivider(),
-              const SizedBox(height: SnaparaSpace.md),
-            ],
-            for (var i = 0; i < features.length; i++) ...[
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(top: 2),
-                    child: Icon(
-                      Icons.check_circle_rounded,
-                      size: 18,
-                      color: highlightedAccent
-                          ? palette.primary
-                          : palette.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(width: SnaparaSpace.sm),
-                  Expanded(
-                    child: Text(
-                      features[i],
-                      style: context.secondaryText.copyWith(
-                        color: palette.onSurface,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              if (i < features.length - 1)
-                const SizedBox(height: SnaparaSpace.sm),
-            ],
-            if (footer != null) ...[
-              const SizedBox(height: SnaparaSpace.md),
-              footer!,
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _BillingPeriodSelector extends StatelessWidget {
-  const _BillingPeriodSelector({
-    required this.selected,
-    required this.monthlyTitle,
-    required this.monthlyPrice,
-    required this.annualTitle,
-    required this.annualPrice,
-    required this.saveBadge,
-    required this.onSelect,
-  });
-
-  final BillingPeriod selected;
-  final String monthlyTitle;
-  final String monthlyPrice;
-  final String annualTitle;
-  final String annualPrice;
-  final String saveBadge;
-  final ValueChanged<BillingPeriod>? onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: palette.surfaceContainerLow,
-        borderRadius: SnaparaShape.control,
-        border: Border.all(
-          color: palette.outlineVariant.withValues(alpha: 0.7),
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: _PeriodOption(
-                  label: monthlyTitle,
-                  sublabel: monthlyPrice,
-                  selected: selected == BillingPeriod.monthly,
-                  onTap: onSelect == null
-                      ? null
-                      : () => onSelect!(BillingPeriod.monthly),
-                ),
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    SizedBox(
-                      width: double.infinity,
-                      child: _PeriodOption(
-                        label: annualTitle,
-                        sublabel: annualPrice,
-                        selected: selected == BillingPeriod.annual,
-                        onTap: onSelect == null
-                            ? null
-                            : () => onSelect!(BillingPeriod.annual),
-                      ),
-                    ),
-                    PositionedDirectional(
-                      top: -10,
-                      end: 8,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: palette.primary,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          saveBadge,
-                          style: context.metadata.copyWith(
-                            color: palette.onPrimary,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PeriodOption extends StatelessWidget {
-  const _PeriodOption({
-    required this.label,
-    required this.sublabel,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final String sublabel;
-  final bool selected;
-  final VoidCallback? onTap;
+  final bool isCurrent;
+  final bool isSelected;
+  final String currentBadgeLabel;
+  final String? validUntilLabel;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     return Semantics(
       button: true,
-      selected: selected,
+      selected: isSelected,
       child: Material(
-        color: selected ? palette.surfaceContainerHigh : Colors.transparent,
-        borderRadius: SnaparaShape.control,
+        color: palette.surfaceContainer,
+        shape: RoundedRectangleBorder(
+          borderRadius: SnaparaShape.surface,
+          side: BorderSide(
+            color: isSelected
+                ? context.accentInk
+                : palette.outlineVariant.withValues(alpha: 0.7),
+            width: isSelected ? 1.5 : 1,
+          ),
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          splashFactory: NoSplash.splashFactory,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: SnaparaSpace.minTarget),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: SnaparaSpace.sm,
-                vertical: SnaparaSpace.sm,
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    style: context.secondaryText.copyWith(
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                      color: selected
-                          ? palette.onSurface
-                          : palette.onSurfaceVariant,
+          child: Padding(
+            padding: const EdgeInsets.all(SnaparaSpace.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: SnaparaSpace.sm,
+                  runSpacing: SnaparaSpace.xs,
+                  children: [
+                    Text(
+                      title,
+                      style: context.sectionTitle.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    sublabel,
-                    textAlign: TextAlign.center,
-                    style: context.metadata.copyWith(
-                      color: selected
-                          ? palette.onSurface
-                          : palette.onSurfaceVariant,
+                    Text(
+                      price,
+                      style: context.sectionTitle.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
+                  ],
+                ),
+                const SizedBox(height: SnaparaSpace.xs),
+                Wrap(
+                  spacing: SnaparaSpace.xs,
+                  runSpacing: SnaparaSpace.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? AppTheme.brandAccent
+                            : palette.surfaceContainerHighest,
+                        borderRadius: SnaparaShape.pill,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 3,
+                        ),
+                        child: Text(
+                          creditsBadge,
+                          style: context.metadata.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: isSelected
+                                ? AppTheme.pureBlack
+                                : palette.onSurface,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (isCurrent)
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: palette.surfaceContainerHigh,
+                          borderRadius: SnaparaShape.pill,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 3,
+                          ),
+                          child: Text(
+                            currentBadgeLabel,
+                            style: context.metadata.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: palette.onSurface,
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (validUntilLabel != null)
+                      Text(validUntilLabel!, style: context.metadata),
+                  ],
+                ),
+                const SizedBox(height: SnaparaSpace.md),
+                for (var i = 0; i < features.length; i++) ...[
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(top: 2),
+                        child: Icon(
+                          Icons.check_circle_rounded,
+                          size: 16,
+                          color: isSelected
+                              ? context.accentInk
+                              : palette.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(width: SnaparaSpace.sm),
+                      Expanded(
+                        child: Text(
+                          features[i],
+                          style: context.secondaryText.copyWith(
+                            color: palette.onSurface,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
+                  if (i < features.length - 1)
+                    const SizedBox(height: SnaparaSpace.xs),
                 ],
-              ),
+              ],
             ),
           ),
         ),

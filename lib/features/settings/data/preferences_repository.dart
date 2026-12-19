@@ -40,6 +40,21 @@ abstract interface class NotificationPreferencesStore
     required bool weeklyProgressEnabled,
     required bool milestoneAlertsEnabled,
     required bool securityNotificationsEnabled,
+    bool progressPhotoReminderEnabled = true,
+    bool dailyHabitReminderEnabled = true,
+    bool nutritionReminderEnabled = false,
+    bool waterReminderEnabled = false,
+    bool monthlyRecapReminderEnabled = true,
+  });
+}
+
+abstract interface class OnboardingPreferencesStore
+    implements PreferencesRepository {
+  Future<void> saveMirrorExperienceMode(MirrorExperienceMode mode);
+  Future<void> saveBodyProfileCompleted(bool completed);
+  Future<void> saveCameraConsent({
+    required bool privacyAcknowledged,
+    required bool externalAiConsentGranted,
   });
 }
 
@@ -49,7 +64,8 @@ final class AndroidPreferencesRepository
     implements
         PreferencesRepository,
         BackupAndPrivacyPreferencesStore,
-        NotificationPreferencesStore {
+        NotificationPreferencesStore,
+        OnboardingPreferencesStore {
   AndroidPreferencesRepository({MethodChannel? channel})
     : _channel = channel ?? const MethodChannel('app.snapara/preferences');
 
@@ -81,11 +97,28 @@ final class AndroidPreferencesRepository
             .clamp(0, 23),
         dailyCheckInMinute: ((raw['dailyCheckInMinute'] as num?)?.toInt() ?? 0)
             .clamp(0, 59),
+        progressPhotoReminderEnabled:
+            raw['progressPhotoReminderEnabled'] as bool? ?? true,
+        dailyHabitReminderEnabled:
+            raw['dailyHabitReminderEnabled'] as bool? ?? true,
+        nutritionReminderEnabled:
+            raw['nutritionReminderEnabled'] as bool? ?? false,
+        waterReminderEnabled: raw['waterReminderEnabled'] as bool? ?? false,
         weeklyProgressEnabled: raw['weeklyProgressEnabled'] as bool? ?? true,
+        monthlyRecapReminderEnabled:
+            raw['monthlyRecapReminderEnabled'] as bool? ?? true,
         milestoneAlertsEnabled: raw['milestoneAlertsEnabled'] as bool? ?? true,
         securityNotificationsEnabled:
             raw['securityNotificationsEnabled'] as bool? ?? true,
         lockVaultOnAppOpen: raw['lockVaultOnAppOpen'] as bool? ?? false,
+        mirrorExperienceMode: MirrorExperienceMode.fromStorageKey(
+          raw['mirrorExperienceMode'] as String?,
+        ),
+        bodyProfileCompleted: raw['bodyProfileCompleted'] as bool? ?? false,
+        cameraPrivacyAcknowledged:
+            raw['cameraPrivacyAcknowledged'] as bool? ?? false,
+        externalAiConsentGranted:
+            raw['externalAiConsentGranted'] as bool? ?? false,
       );
     } on MissingPluginException {
       return const AppPreferences();
@@ -159,6 +192,11 @@ final class AndroidPreferencesRepository
     required bool weeklyProgressEnabled,
     required bool milestoneAlertsEnabled,
     required bool securityNotificationsEnabled,
+    bool progressPhotoReminderEnabled = true,
+    bool dailyHabitReminderEnabled = true,
+    bool nutritionReminderEnabled = false,
+    bool waterReminderEnabled = false,
+    bool monthlyRecapReminderEnabled = true,
   }) => _invokeIgnoreMissing('saveNotificationSettings', {
     'dailyCheckInEnabled': dailyCheckInEnabled,
     'dailyCheckInHour': dailyCheckInHour.clamp(0, 23),
@@ -167,6 +205,32 @@ final class AndroidPreferencesRepository
     'weeklyProgressEnabled': weeklyProgressEnabled,
     'milestoneAlertsEnabled': milestoneAlertsEnabled,
     'securityNotificationsEnabled': securityNotificationsEnabled,
+    'progressPhotoReminderEnabled': progressPhotoReminderEnabled,
+    'dailyHabitReminderEnabled': dailyHabitReminderEnabled,
+    'nutritionReminderEnabled': nutritionReminderEnabled,
+    'waterReminderEnabled': waterReminderEnabled,
+    'monthlyRecapReminderEnabled': monthlyRecapReminderEnabled,
+  });
+
+  @override
+  Future<void> saveMirrorExperienceMode(MirrorExperienceMode mode) =>
+      _invokeIgnoreMissing('saveMirrorExperienceMode', {
+        'mode': mode.storageKey,
+      });
+
+  @override
+  Future<void> saveBodyProfileCompleted(bool completed) =>
+      _invokeIgnoreMissing('saveBodyProfileCompleted', {
+        'completed': completed,
+      });
+
+  @override
+  Future<void> saveCameraConsent({
+    required bool privacyAcknowledged,
+    required bool externalAiConsentGranted,
+  }) => _invokeIgnoreMissing('saveCameraConsent', {
+    'privacyAcknowledged': privacyAcknowledged,
+    'externalAiConsentGranted': externalAiConsentGranted,
   });
 
   Future<void> _invokeIgnoreMissing(
@@ -188,17 +252,20 @@ final class AndroidPreferencesRepository
 
   static String _encodeLocale(Locale? locale) {
     if (locale == null) return '';
-    final country = locale.countryCode;
-    return country != null && country.isNotEmpty
-        ? '${locale.languageCode}_$country'
-        : locale.languageCode;
+    final code = locale.languageCode.toLowerCase();
+    if (AppPreferences.supportedLanguageCodes.contains(code)) {
+      return code;
+    }
+    return '';
   }
 
   static Locale? _parseLocale(String? raw) {
     if (raw == null || raw.isEmpty) return null;
-    if (raw == 'pt_BR') return const Locale('pt', 'BR');
-    const supportedSingle = {'en', 'es', 'th', 'id', 'vi'};
-    if (supportedSingle.contains(raw)) return Locale(raw);
+    if (raw == 'pt_BR' || raw == 'pt-BR') return const Locale('pt');
+    final normalized = raw.split(RegExp(r'[-_]')).first.toLowerCase();
+    if (AppPreferences.supportedLanguageCodes.contains(normalized)) {
+      return Locale(normalized);
+    }
     return null;
   }
 }
@@ -208,7 +275,8 @@ final class LocalMemoryPreferencesRepository
     implements
         PreferencesRepository,
         BackupAndPrivacyPreferencesStore,
-        NotificationPreferencesStore {
+        NotificationPreferencesStore,
+        OnboardingPreferencesStore {
   AppPreferences _current = const AppPreferences();
 
   @override
@@ -292,6 +360,11 @@ final class LocalMemoryPreferencesRepository
     required bool weeklyProgressEnabled,
     required bool milestoneAlertsEnabled,
     required bool securityNotificationsEnabled,
+    bool progressPhotoReminderEnabled = true,
+    bool dailyHabitReminderEnabled = true,
+    bool nutritionReminderEnabled = false,
+    bool waterReminderEnabled = false,
+    bool monthlyRecapReminderEnabled = true,
   }) async {
     _current = _current.copyWith(
       dailyCheckInEnabled: dailyCheckInEnabled,
@@ -301,6 +374,32 @@ final class LocalMemoryPreferencesRepository
       weeklyProgressEnabled: weeklyProgressEnabled,
       milestoneAlertsEnabled: milestoneAlertsEnabled,
       securityNotificationsEnabled: securityNotificationsEnabled,
+      progressPhotoReminderEnabled: progressPhotoReminderEnabled,
+      dailyHabitReminderEnabled: dailyHabitReminderEnabled,
+      nutritionReminderEnabled: nutritionReminderEnabled,
+      waterReminderEnabled: waterReminderEnabled,
+      monthlyRecapReminderEnabled: monthlyRecapReminderEnabled,
+    );
+  }
+
+  @override
+  Future<void> saveMirrorExperienceMode(MirrorExperienceMode mode) async {
+    _current = _current.copyWith(mirrorExperienceMode: mode);
+  }
+
+  @override
+  Future<void> saveBodyProfileCompleted(bool completed) async {
+    _current = _current.copyWith(bodyProfileCompleted: completed);
+  }
+
+  @override
+  Future<void> saveCameraConsent({
+    required bool privacyAcknowledged,
+    required bool externalAiConsentGranted,
+  }) async {
+    _current = _current.copyWith(
+      cameraPrivacyAcknowledged: privacyAcknowledged,
+      externalAiConsentGranted: externalAiConsentGranted,
     );
   }
 }

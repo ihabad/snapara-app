@@ -4,27 +4,30 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/snapara_tokens.dart';
 import '../../../core/widgets/snapara_components.dart';
 import '../../../core/widgets/snapara_media.dart';
-import '../../../core/widgets/snapara_navigation.dart';
 import '../../../core/widgets/snapara_scaffold.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../../authentication/domain/account_boundary.dart';
 import '../../authentication/presentation/account_boundary_controller.dart';
 import '../../authentication/presentation/auth_pages.dart';
 import '../../authentication/presentation/authentication_controller.dart';
 import '../../capture/presentation/capture_tab_view.dart';
 import '../../capture/presentation/production_capture_controller.dart';
+import '../../health/presentation/health_sync_controller.dart';
 import '../../journeys/presentation/journey_controller.dart';
 import '../../lifestyle/presentation/lifestyle_controller.dart';
-import '../../lifestyle/presentation/lifestyle_tab_view.dart';
+import '../../mirror/presentation/mirror_controller.dart';
+import '../../mirror/presentation/mirror_tab_view.dart';
 import '../../progress/presentation/progress_controller.dart';
 import '../../progress/presentation/progress_tab_view.dart';
 import '../../reports/presentation/reports_controller.dart';
 import '../../reports/presentation/reports_tab_view.dart';
 import '../../reports/presentation/vault_backup_controller.dart';
+import '../../settings/data/preferences_repository.dart';
 import '../../settings/presentation/preferences_controller.dart';
+import '../../timeline/presentation/home_tab_view.dart';
+import '../../timeline/presentation/journey_tab_view.dart';
 import '../../timeline/presentation/today_controller.dart';
-import '../../timeline/presentation/today_tab_view.dart';
 import '../domain/workspace_section.dart';
+import 'snapara_tab_dock.dart';
 import 'unlock_vault_view.dart';
 import 'workspace_controller.dart';
 
@@ -39,6 +42,8 @@ class WorkspaceShellPage extends StatelessWidget {
     this.today,
     this.lifestyle,
     this.progress,
+    this.mirror,
+    this.healthSync,
     this.capture,
     this.reports,
     this.backup,
@@ -56,6 +61,8 @@ class WorkspaceShellPage extends StatelessWidget {
   final TodayController? today;
   final LifestyleController? lifestyle;
   final ProgressController? progress;
+  final MirrorController? mirror;
+  final HealthSyncController? healthSync;
   final ProductionCaptureController? capture;
   final ReportsController? reports;
   final VaultBackupController? backup;
@@ -70,11 +77,11 @@ class WorkspaceShellPage extends StatelessWidget {
       subtitle: s.vaultUnlockPromptSubtitle,
     );
     final tabTitle = switch (currentTab) {
-      SnaparaTab.today => s.showcaseTodayTitle,
-      SnaparaTab.progress => s.showcaseProgress,
-      SnaparaTab.capture => s.showcaseCamera,
-      SnaparaTab.lifestyle => s.showcaseLifestyle,
-      SnaparaTab.reports => s.showcaseStudio,
+      SnaparaTab.home => s.navHome,
+      SnaparaTab.mirror => s.navMirror,
+      SnaparaTab.smartCamera => s.navSmartCamera,
+      SnaparaTab.reports => s.navReports,
+      SnaparaTab.journey => s.navJourney,
     };
 
     final hasReadyDomain =
@@ -86,16 +93,21 @@ class WorkspaceShellPage extends StatelessWidget {
         progress != null &&
         preferences != null;
     final showTabHeading =
-        !hasReadyDomain ||
-        (currentTab != SnaparaTab.today &&
-            currentTab != SnaparaTab.progress &&
-            currentTab != SnaparaTab.capture &&
-            currentTab != SnaparaTab.reports);
+        currentTab != SnaparaTab.home &&
+        (!hasReadyDomain ||
+            (currentTab != SnaparaTab.mirror &&
+                currentTab != SnaparaTab.smartCamera &&
+                currentTab != SnaparaTab.reports &&
+                currentTab != SnaparaTab.journey));
+
+    final listenables = <Listenable>[
+      workspace,
+      ?auth,
+      ?accountBoundary,
+    ];
 
     return ListenableBuilder(
-      listenable: auth == null
-          ? workspace
-          : Listenable.merge([workspace, auth!]),
+      listenable: Listenable.merge(listenables),
       builder: (context, _) {
         final isLocked = workspace.stage == WorkspaceStage.vaultLocked;
         final isOfflineActive =
@@ -112,11 +124,14 @@ class WorkspaceShellPage extends StatelessWidget {
                       child: SnaparaBrandMark(size: 28),
                     ),
                     title: s.showcaseBrand,
-                    trailing: SnaparaIconButton(
-                      label: s.showcaseProfile,
-                      icon: Icons.person_outline_rounded,
-                      onPressed: () => context.push('/profile'),
-                    ),
+                    // Settings is accessed strictly from the top-right corner of Home.
+                    trailing: currentTab == SnaparaTab.home
+                        ? SnaparaIconButton(
+                            label: s.settingsTitle,
+                            icon: Icons.settings_outlined,
+                            onPressed: () => context.push('/profile'),
+                          )
+                        : const SizedBox(width: SnaparaSpace.minTarget),
                   ),
                 ),
           content: Column(
@@ -206,51 +221,40 @@ class WorkspaceShellPage extends StatelessWidget {
                     onPressed: workspace.retry,
                   ),
                 ),
-                WorkspaceStage.ready => _buildReadyTab(context, workspace.overview!),
+                WorkspaceStage.ready => _buildReadyTab(
+                  context,
+                  workspace.overview!,
+                ),
               },
             ],
           ),
-          dock: isLocked
-              ? null
-              : SnaparaNavigation(
-                  menuLabel: s.showcaseDestinations,
-                  closeLabel: s.showcaseClose,
-                  selectedIndex: currentTab.index,
-                  prominentIndex: SnaparaTab.capture.index,
-                  destinations: [
-                    SnaparaDestination(
-                      s.showcaseToday,
-                      Icons.today_rounded,
-                      () => context.go(SnaparaTab.today.path),
-                    ),
-                    SnaparaDestination(
-                      s.showcaseProgress,
-                      Icons.insights_rounded,
-                      () => context.go(SnaparaTab.progress.path),
-                    ),
-                    SnaparaDestination(
-                      s.showcaseCapture,
-                      Icons.camera_alt_outlined,
-                      () => context.go(SnaparaTab.capture.path),
-                    ),
-                    SnaparaDestination(
-                      s.showcaseLifestyle,
-                      Icons.favorite_border_rounded,
-                      () => context.go(SnaparaTab.lifestyle.path),
-                    ),
-                    SnaparaDestination(
-                      s.showcaseReports,
-                      Icons.insert_chart_outlined_rounded,
-                      () => context.go(SnaparaTab.reports.path),
-                    ),
-                  ],
-                ),
+          dock: isLocked ? null : SnaparaTabDock(selectedTab: currentTab),
         );
       },
     );
   }
 
   Widget _buildReadyTab(BuildContext context, WorkspaceOverview overview) {
+    final isPro = accountBoundary?.summary?.plan.isPaid ?? false;
+    final sync = onSyncDomainData ?? () {};
+    final displayName =
+        accountBoundary?.summary?.displayName ?? auth?.displayName;
+
+    if (currentTab == SnaparaTab.home) {
+      return HomeTabView(
+        displayName: displayName,
+        journeys: journeys,
+        today: today,
+        progress: progress,
+        capture: capture,
+        preferences:
+            preferences ??
+            PreferencesController(LocalMemoryPreferencesRepository()),
+        isPro: isPro,
+        onSyncAll: sync,
+      );
+    }
+
     final hasDomainLayer =
         overview.localVaultReady &&
         journeys != null &&
@@ -261,38 +265,40 @@ class WorkspaceShellPage extends StatelessWidget {
     if (!hasDomainLayer) {
       return _TabContent(tab: currentTab, overview: overview);
     }
-    final isPro = accountBoundary?.summary?.plan == PlanTier.pro;
-    final sync = onSyncDomainData ?? () {};
 
     return switch (currentTab) {
-      SnaparaTab.today => TodayTabView(
-        journeys: journeys!,
-        today: today!,
-        lifestyle: lifestyle!,
-        progress: progress!,
+      SnaparaTab.home => HomeTabView(
+        displayName: displayName,
+        journeys: journeys,
+        today: today,
+        progress: progress,
+        capture: capture,
         preferences: preferences!,
         isPro: isPro,
         onSyncAll: sync,
-        capture: capture,
       ),
-      SnaparaTab.lifestyle => LifestyleTabView(
-        journeys: journeys!,
-        today: today!,
-        lifestyle: lifestyle!,
-        onSyncAll: sync,
-        isPro: isPro,
-        preferences: preferences,
-      ),
-      SnaparaTab.progress => ProgressTabView(
-        journeys: journeys!,
-        today: today!,
-        progress: progress!,
-        preferences: preferences!,
-        onSyncAll: sync,
-        isPro: isPro,
-        capture: capture,
-      ),
-      SnaparaTab.capture => capture == null
+      SnaparaTab.mirror => mirror == null
+          ? ProgressTabView(
+              journeys: journeys!,
+              today: today!,
+              progress: progress!,
+              preferences: preferences!,
+              onSyncAll: sync,
+              isPro: isPro,
+              capture: capture,
+            )
+          : MirrorTabView(
+              mirror: mirror!,
+              journeys: journeys!,
+              today: today!,
+              lifestyle: lifestyle!,
+              progress: progress!,
+              preferences: preferences!,
+              onSyncAll: sync,
+              isPro: isPro,
+              capture: capture,
+            ),
+      SnaparaTab.smartCamera => capture == null
           ? _TabContent(tab: currentTab, overview: overview)
           : CaptureTabView(
               journeys: journeys!,
@@ -308,9 +314,20 @@ class WorkspaceShellPage extends StatelessWidget {
               capture: capture!,
               reports: reports!,
               preferences: preferences!,
+              healthSync: healthSync,
               isPro: isPro,
               onSyncAll: sync,
             ),
+      SnaparaTab.journey => JourneyTabView(
+        journeys: journeys!,
+        today: today!,
+        lifestyle: lifestyle!,
+        progress: progress!,
+        preferences: preferences!,
+        isPro: isPro,
+        onSyncAll: sync,
+        capture: capture,
+      ),
     };
   }
 }
@@ -325,11 +342,11 @@ class _TabContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context);
     final (title, body) = switch (tab) {
-      SnaparaTab.today => (s.todayEmptyTitle, s.todayEmptyBody),
-      SnaparaTab.progress => (s.progressEmptyTitle, s.progressEmptyBody),
-      SnaparaTab.capture => (s.captureReadyTitle, s.captureReadyBody),
-      SnaparaTab.lifestyle => (s.lifestyleEmptyTitle, s.lifestyleEmptyBody),
+      SnaparaTab.home => (s.homeJourneyEmptyTitle, s.homeJourneyEmptyBody),
+      SnaparaTab.mirror => (s.progressEmptyTitle, s.progressEmptyBody),
+      SnaparaTab.smartCamera => (s.captureReadyTitle, s.captureReadyBody),
       SnaparaTab.reports => (s.reportsEmptyTitle, s.reportsEmptyBody),
+      SnaparaTab.journey => (s.todayEmptyTitle, s.todayEmptyBody),
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -338,13 +355,13 @@ class _TabContent extends StatelessWidget {
           kind: SnaparaStateKind.empty,
           title: title,
           message: body,
-          action: tab == SnaparaTab.capture
+          action: tab == SnaparaTab.smartCamera
               ? null
               : SnaparaAction(
-                  label: s.showcaseCapture,
-                  icon: Icons.camera_alt_outlined,
+                  label: s.navSmartCamera,
+                  icon: Icons.camera_alt_rounded,
                   kind: SnaparaActionStyle.secondary,
-                  onPressed: () => context.go(SnaparaTab.capture.path),
+                  onPressed: () => context.go(SnaparaTab.smartCamera.path),
                 ),
         ),
         const SizedBox(height: SnaparaSpace.md),

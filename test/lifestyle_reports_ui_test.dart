@@ -67,7 +67,9 @@ void main() {
       auth.emit('uid-life-rep');
       await tester.pumpAndSettle();
 
-      // 1. Lifestyle tab grouped cards + daily metrics + neutral disclaimer.
+      // 1. Journey -> Lifestyle grouped cards + daily metrics + neutral disclaimer.
+      await tester.tap(find.text('Journey').last);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Lifestyle').last);
       await tester.pumpAndSettle();
       expect(find.text('Nutrition'), findsOneWidget);
@@ -89,15 +91,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('1 / 1'), findsWidgets);
 
-      // 2. Reports tab: 7d | 30d | 90d | All, Cinematic | Reveal | Minimal, Export MP4, Create PDF, Share Card.
+      // 2. Reports tab: Daily | Weekly | Monthly | Custom, Cinematic | Reveal | Minimal, Export MP4, Create PDF, Share Card.
       await tester.tap(find.text('Reports').last);
       await tester.pumpAndSettle();
 
       for (final label in [
-        '7d',
-        '30d',
-        '90d',
-        'All',
+        'Daily',
+        'Weekly',
+        'Monthly',
+        'Custom',
         'AutoMovie',
         'Cinematic',
         'Reveal',
@@ -220,14 +222,19 @@ void main() {
         auth.emit('uid-scale-$themeMode');
         await tester.pumpAndSettle();
 
-        // Compact nav -> Lifestyle.
+        // Compact nav -> Journey -> Lifestyle.
         await tester.tap(
           find.descendant(
             of: find.byType(SnaparaNavigation),
-            matching: find.text('Today'),
+            matching: find.text('Home'),
           ),
         );
         await tester.pumpAndSettle();
+        final journeySheetRow = find.text('Journey').last;
+        await tester.ensureVisible(journeySheetRow);
+        await tester.tap(journeySheetRow);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Lifestyle'));
         await tester.tap(find.text('Lifestyle'));
         await tester.pumpAndSettle();
         expect(find.text('Nutrition'), findsOneWidget);
@@ -237,7 +244,7 @@ void main() {
         await tester.tap(
           find.descendant(
             of: find.byType(SnaparaNavigation),
-            matching: find.text('Lifestyle'),
+            matching: find.text('Journey'),
           ),
         );
         await tester.pumpAndSettle();

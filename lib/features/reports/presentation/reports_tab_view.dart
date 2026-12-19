@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/snapara_tokens.dart';
 import '../../../core/widgets/snapara_components.dart';
 import '../../../core/widgets/snapara_interactions.dart';
@@ -13,6 +14,8 @@ import '../../../core/widgets/snapara_scaffold.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../capture/domain/capture_media.dart';
 import '../../capture/presentation/production_capture_controller.dart';
+import '../../health/domain/health_sync.dart';
+import '../../health/presentation/health_sync_controller.dart';
 import '../../journeys/presentation/journey_controller.dart';
 import '../../journeys/presentation/journey_sheet.dart';
 import '../../progress/domain/unit_converter.dart';
@@ -20,6 +23,7 @@ import '../../settings/domain/app_preferences.dart';
 import '../../settings/presentation/preferences_controller.dart';
 import '../../workspace/presentation/localized_domain_labels.dart';
 import '../domain/studio_models.dart';
+import 'custom_report_range_sheet.dart';
 import 'reports_controller.dart';
 
 class ReportsTabView extends StatefulWidget {
@@ -29,6 +33,7 @@ class ReportsTabView extends StatefulWidget {
     required this.reports,
     required this.preferences,
     required this.isPro,
+    this.healthSync,
     this.onSyncAll,
     super.key,
   });
@@ -38,6 +43,7 @@ class ReportsTabView extends StatefulWidget {
   final ReportsController reports;
   final PreferencesController preferences;
   final bool isPro;
+  final HealthSyncController? healthSync;
   final VoidCallback? onSyncAll;
 
   @override
@@ -46,31 +52,95 @@ class ReportsTabView extends StatefulWidget {
 
 class _ReportsTabViewState extends State<ReportsTabView> {
   Future<void> _pickCustomRange() async {
-    final now = DateTime.now();
     final current = widget.reports.effectiveDateWindow();
-    final picked = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(2015),
-      lastDate: now,
-      initialDateRange: DateTimeRange(
-        start: current.$1.toLocal(),
-        end: current.$2.toLocal(),
-      ),
+    final selection = await showCustomReportRangeSheet(
+      context,
+      initialStart: current.$1.toLocal(),
+      initialEnd: current.$2.toLocal(),
     );
-    if (picked == null || !mounted) return;
-    await widget.reports.setRangePreset(
-      ReportRangePreset.custom,
-      includeWeight: !widget.preferences.hideWeightTracking,
-      customStart: picked.start.toUtc(),
-      customEnd: DateTime(
-        picked.end.year,
-        picked.end.month,
-        picked.end.day,
-        23,
-        59,
-        59,
-      ).toUtc(),
-    );
+    if (selection == null || !mounted) return;
+    final includeWeight = !widget.preferences.hideWeightTracking;
+    if (selection.quickPreset != null) {
+      await widget.reports.setRangePreset(
+        selection.quickPreset!,
+        includeWeight: includeWeight,
+      );
+    } else if (selection.start != null && selection.end != null) {
+      await widget.reports.setRangePreset(
+        ReportRangePreset.custom,
+        includeWeight: includeWeight,
+        customStart: selection.start,
+        customEnd: selection.end,
+      );
+    }
+    _refreshHealthMetricsForWindow();
+  }
+
+  void _refreshHealthMetricsForWindow() {
+    final health = widget.healthSync;
+    if (health == null || !health.isConnected) return;
+    final window = widget.reports.effectiveDateWindow();
+    unawaited(health.loadRangeMetrics(start: window.$1, end: window.$2));
+  }
+
+  String _formatSleepDuration(int minutes) {
+    final hours = minutes ~/ 60;
+    final mins = minutes % 60;
+    if (hours <= 0) return '$mins min';
+    if (mins == 0) return '${hours}h';
+    return '${hours}h ${mins}m';
+  }
+
+  List<String> _buildGroundedInsights(
+    AppLocalizations s,
+    StudioRangeSummary summary,
+    HealthRangeMetrics healthMetrics,
+    int? weightDeltaGrams,
+    String locale,
+  ) {
+    final insights = <String>[];
+    if (summary.activeDays > 0 || summary.photos.isNotEmpty) {
+      insights.add(
+        s.reportsInsightActiveDays(summary.activeDays, summary.photos.length),
+      );
+    }
+    if (weightDeltaGrams != null) {
+      insights.add(
+        s.reportsInsightWeightDelta(
+          UnitConverter.formatWeightDelta(
+            weightDeltaGrams,
+            widget.preferences.weightUnit,
+            locale: locale,
+          ),
+          summary.weights.length,
+        ),
+      );
+    }
+    if (summary.nutritionCount > 0) {
+      insights.add(s.reportsInsightNutrition(summary.nutritionCount));
+    }
+    final actMins =
+        summary.recordedActivityMinutesTotal ?? healthMetrics.activeMinutesTotal;
+    if (summary.activityCount > 0 && actMins != null) {
+      insights.add(s.reportsInsightActivity(summary.activityCount, actMins));
+    }
+    final sleepAvg =
+        summary.recordedSleepMinutesAvg ?? healthMetrics.sleepMinutesAvg;
+    if (summary.sleepCount > 0 && sleepAvg != null) {
+      insights.add(
+        s.reportsInsightSleep(
+          _formatSleepDuration(sleepAvg),
+          summary.sleepCount,
+        ),
+      );
+    }
+    final steps = healthMetrics.stepsTotal;
+    if (steps != null) {
+      insights.add(
+        s.reportsInsightSteps(NumberFormat.decimalPattern(locale).format(steps)),
+      );
+    }
+    return insights;
   }
 
   Future<void> _showExportOutcomeSheet(
@@ -190,7 +260,7 @@ class _ReportsTabViewState extends State<ReportsTabView> {
     final after = photos.length < 2 ? null : photos.last;
     final window = widget.reports.effectiveDateWindow();
     final rangeLabel =
-        '${DateFormat.yMMMd(locale).format(window.$1.toLocal())} – ${DateFormat.yMMMd(locale).format(window.$2.toLocal())}';
+        '${DateFormat.yMMMd(locale).format(window.$1.toLocal())} â€“ ${DateFormat.yMMMd(locale).format(window.$2.toLocal())}';
     final weightHidden = widget.preferences.hideWeightTracking;
     final weightUnit = widget.preferences.weightUnit;
     final lengthUnit = widget.preferences.lengthUnit;
@@ -369,6 +439,7 @@ class _ReportsTabViewState extends State<ReportsTabView> {
         widget.reports,
         widget.preferences,
         widget.capture,
+        ?widget.healthSync,
       ]),
       builder: (context, _) {
         final activeJourney = widget.journeys.activeJourney;
@@ -448,11 +519,77 @@ class _ReportsTabViewState extends State<ReportsTabView> {
             widget.reports.movieConfig?.style ?? StudioStyle.cinematic;
 
         final rangeItems = <(ReportRangePreset, String)>[
-          (ReportRangePreset.last7Days, s.reportsRange7d),
-          (ReportRangePreset.last30Days, s.reportsRange30d),
-          (ReportRangePreset.last90Days, s.reportsRange90d),
-          (ReportRangePreset.sinceStart, s.reportsRangeAll),
+          (ReportRangePreset.daily, s.reportsRangeDaily),
+          (ReportRangePreset.last7Days, s.reportsRangeWeekly),
+          (ReportRangePreset.last30Days, s.reportsRangeMonthly),
+          (ReportRangePreset.custom, s.reportsRangeCustom),
         ];
+        final activeRangeBarPreset =
+            widget.reports.preset == ReportRangePreset.last90Days ||
+                widget.reports.preset == ReportRangePreset.sinceStart
+            ? ReportRangePreset.custom
+            : widget.reports.preset;
+        final healthMetrics =
+            widget.healthSync?.rangeMetrics ?? const HealthRangeMetrics();
+        final groundedInsights = _buildGroundedInsights(
+          s,
+          summary,
+          healthMetrics,
+          weightSummary?.deltaGrams,
+          locale,
+        );
+        final hasPeriodData =
+            summary.hasAnyRecordedData || healthMetrics.hasAnyData;
+
+        final progressValue =
+            summary.activeDays == 0 && summary.photos.isEmpty
+            ? s.reportsNoDataLabel
+            : s.journeyStatsDaysAndPhotos(summary.activeDays, photos.length);
+        final weightValue = hideWeight
+            ? s.reportsWeightHiddenLabel
+            : (weightSummary != null
+                  ? UnitConverter.formatWeightDelta(
+                      weightSummary.deltaGrams,
+                      widget.preferences.weightUnit,
+                      locale: locale,
+                    )
+                  : (healthMetrics.latestWeightGrams != null
+                        ? UnitConverter.formatWeight(
+                            healthMetrics.latestWeightGrams!,
+                            widget.preferences.weightUnit,
+                            locale: locale,
+                          )
+                        : s.reportsNoDataLabel));
+        final nutritionValue = summary.recordedCaloriesTotal != null
+            ? s.lifestyleCaloriesTotal(summary.recordedCaloriesTotal!)
+            : (summary.nutritionCount > 0
+                  ? s.reportsCountLogged(summary.nutritionCount)
+                  : s.reportsNoDataLabel);
+        final exerciseMins =
+            summary.recordedActivityMinutesTotal ??
+            healthMetrics.activeMinutesTotal;
+        final exerciseValue = exerciseMins != null
+            ? '$exerciseMins min'
+            : (summary.activityCount > 0
+                  ? s.reportsCountLogged(summary.activityCount)
+                  : s.reportsNoDataLabel);
+        final stepsValue = healthMetrics.stepsTotal != null
+            ? NumberFormat.decimalPattern(locale).format(
+                healthMetrics.stepsTotal!,
+              )
+            : (summary.stepsHabitCount != null
+                  ? s.reportsCountLogged(summary.stepsHabitCount!)
+                  : s.reportsNoDataLabel);
+        final waterValue = summary.waterHabitCount != null
+            ? s.reportsCountLogged(summary.waterHabitCount!)
+            : s.reportsNoDataLabel;
+        final sleepAvg =
+            summary.recordedSleepMinutesAvg ?? healthMetrics.sleepMinutesAvg;
+        final sleepValue = sleepAvg != null
+            ? _formatSleepDuration(sleepAvg)
+            : (summary.sleepCount > 0
+                  ? s.reportsCountLogged(summary.sleepCount)
+                  : s.reportsNoDataLabel);
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -462,18 +599,58 @@ class _ReportsTabViewState extends State<ReportsTabView> {
               action: SnaparaIconButton(
                 label: s.studioRangeCustom,
                 icon: Icons.date_range_outlined,
-                selected: widget.reports.preset == ReportRangePreset.custom,
+                selected: activeRangeBarPreset == ReportRangePreset.custom,
                 onPressed: _pickCustomRange,
               ),
+            ),
+            const SizedBox(height: SnaparaSpace.xs),
+            Wrap(
+              spacing: SnaparaSpace.xs,
+              runSpacing: SnaparaSpace.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppTheme.brandAccent,
+                    borderRadius: SnaparaShape.pill,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    child: Text(
+                      s.reportsActualDataBadge,
+                      style: context.metadata.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.pureBlack,
+                      ),
+                    ),
+                  ),
+                ),
+                Text(
+                  s.reportsSimulationSeparationNote,
+                  style: context.metadata.copyWith(
+                    color: context.palette.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: SnaparaSpace.md),
             _ReportRangeBar(
               items: rangeItems,
-              selected: widget.reports.preset,
-              onSelect: (preset) => widget.reports.setRangePreset(
-                preset,
-                includeWeight: !hideWeight,
-              ),
+              selected: activeRangeBarPreset,
+              onSelect: (preset) {
+                if (preset == ReportRangePreset.custom) {
+                  unawaited(_pickCustomRange());
+                  return;
+                }
+                unawaited(
+                  widget.reports
+                      .setRangePreset(preset, includeWeight: !hideWeight)
+                      .then((_) => _refreshHealthMetricsForWindow()),
+                );
+              },
             ),
             const SizedBox(height: SnaparaSpace.sm),
             Wrap(
@@ -500,37 +677,162 @@ class _ReportsTabViewState extends State<ReportsTabView> {
               ],
             ),
             const SizedBox(height: SnaparaSpace.md),
-            SnaparaSurface(
+
+            // Screens 33â€“36: Recorded Metrics Grid (consolidated journey header
+            // + scannable metrics distinguishing "No data" vs 0).
+            _ReportsBorderCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ResponsiveSectionHeader(
+                    title: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SnaparaHeading(s.reportsMetricsHeading),
+                        const SizedBox(height: 2),
+                        Wrap(
+                          spacing: SnaparaSpace.xs,
+                          runSpacing: 2,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              summary.journey.title,
+                              style: context.metadata.copyWith(
+                                color: context.palette.onSurfaceVariant,
+                              ),
+                            ),
+                            if (heightMm != null) ...[
+                              Text(
+                                '·',
+                                style: context.metadata.copyWith(
+                                  color: context.palette.onSurfaceVariant,
+                                ),
+                              ),
+                              Text(
+                                '${s.heightSectionTitle}: ${UnitConverter.formatLength(heightMm, widget.preferences.lengthUnit, locale: locale)}',
+                                style: context.metadata.copyWith(
+                                  color: context.palette.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
+                    action: TextButton(
+                      onPressed: () => context.push('/profile/health-sync'),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(
+                          SnaparaSpace.minTarget,
+                          SnaparaSpace.minTarget,
+                        ),
+                      ),
+                      child: Text(s.healthSyncTitle),
+                    ),
+                  ),
+                  const SizedBox(height: SnaparaSpace.sm),
+                  if (!hasPeriodData)
+                    SnaparaState(
+                      kind: SnaparaStateKind.empty,
+                      title: s.reportsEmptyPeriodTitle,
+                      message: s.reportsEmptyPeriodBody,
+                    )
+                  else
+                    Wrap(
+                      spacing: SnaparaSpace.sm,
+                      runSpacing: SnaparaSpace.sm,
+                      children: [
+                        _ReportMetricTile(
+                          label: s.reportsMetricProgress,
+                          value: progressValue,
+                        ),
+                        _ReportMetricTile(
+                          label: s.reportsMetricWeight,
+                          value: weightValue,
+                        ),
+                        _ReportMetricTile(
+                          label: s.reportsMetricNutrition,
+                          value: nutritionValue,
+                        ),
+                        _ReportMetricTile(
+                          label: s.reportsMetricExercise,
+                          value: exerciseValue,
+                        ),
+                        _ReportMetricTile(
+                          label: s.reportsMetricSteps,
+                          value: stepsValue,
+                        ),
+                        _ReportMetricTile(
+                          label: s.reportsMetricWater,
+                          value: waterValue,
+                        ),
+                        _ReportMetricTile(
+                          label: s.reportsMetricSleep,
+                          value: sleepValue,
+                        ),
+                      ],
+                    ),
+                  const SizedBox(height: SnaparaSpace.sm),
+                  Text(s.weightMedicalDisclaimer, style: context.metadata),
+                ],
+              ),
+            ),
+            const SizedBox(height: SnaparaSpace.md),
+
+            // Concise Grounded Insights Card (strictly from recorded user data)
+            _ReportsBorderCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(summary.journey.title, style: context.sectionTitle),
+                  SnaparaHeading(s.reportsInsightsTitle),
+                  const SizedBox(height: SnaparaSpace.sm),
+                  if (groundedInsights.isEmpty)
+                    Text(s.reportsInsightsEmpty, style: context.secondaryText)
+                  else
+                    for (final line in groundedInsights) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: SnaparaSpace.xs),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Â· ',
+                              style: context.readingText.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: context.accentInk,
+                              ),
+                            ),
+                            Expanded(
+                              child: Text(line, style: context.secondaryText),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                ],
+              ),
+            ),
+            const SizedBox(height: SnaparaSpace.md),
+
+            // Screen 38 â€” Monthly Recap Entry Card
+            _ReportsBorderCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(s.reportsMonthlyRecapTitle, style: context.cardTitle),
                   const SizedBox(height: SnaparaSpace.xs),
                   Text(
-                    s.journeyStatsDaysAndPhotos(
-                      summary.activeDays,
-                      photos.length,
-                    ),
+                    s.reportsMonthlyRecapSubtitle,
                     style: context.secondaryText,
                   ),
-                  if (weightSummary != null) ...[
-                    const SizedBox(height: SnaparaSpace.xs),
-                    Text(
-                      '${s.summaryChangeLabel}: ${UnitConverter.formatWeightDelta(weightSummary.deltaGrams, widget.preferences.weightUnit, locale: locale)}',
-                      style: context.readingText.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                  if (heightMm != null) ...[
-                    const SizedBox(height: SnaparaSpace.xs),
-                    Text(
-                      '${s.heightSectionTitle}: ${UnitConverter.formatLength(heightMm, widget.preferences.lengthUnit, locale: locale)}',
-                      style: context.secondaryText,
-                    ),
-                  ],
-                  const SizedBox(height: SnaparaSpace.xs),
-                  Text(s.weightMedicalDisclaimer, style: context.metadata),
+                  const SizedBox(height: SnaparaSpace.md),
+                  SnaparaAction(
+                    label: s.reportsMonthlyRecapOpenAction,
+                    icon: Icons.calendar_month_outlined,
+                    kind: SnaparaActionStyle.secondary,
+                    outlined: true,
+                    onPressed: () => context.push('/reports/monthly-recap'),
+                  ),
                 ],
               ),
             ),
@@ -1370,6 +1672,47 @@ class _PrivacyAndBmiSheetState extends State<_PrivacyAndBmiSheet> {
           ],
         );
       },
+    );
+  }
+}
+
+
+class _ReportMetricTile extends StatelessWidget {
+  const _ReportMetricTile({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: palette.surfaceContainer,
+        borderRadius: SnaparaShape.control,
+        border: Border.all(color: context.hairlineColor),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: SnaparaSpace.md,
+          vertical: SnaparaSpace.sm,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: context.metadata.copyWith(color: palette.onSurfaceVariant),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              value,
+              style: context.readingText.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -41,6 +41,10 @@ void main() {
       auth.emit('uid-today-ui');
       await tester.pumpAndSettle();
 
+      // Open Journey tab (Timeline & Journey Setup).
+      await tester.tap(find.text('Journey').last);
+      await tester.pumpAndSettle();
+
       // Onboarding validation: empty title + out-of-range custom days.
       await tester.ensureVisible(find.text('Custom'));
       await tester.tap(find.text('Custom'));
@@ -87,13 +91,23 @@ void main() {
       await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Profile & settings'));
+      await tester.tap(find.text('Home').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Measurement Units'));
+      await tester.tap(find.text('Measurement Units'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Hide weight tracking'));
       await tester.tap(find.text('Hide weight tracking'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byType(BackButton));
       await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byType(BackButton));
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Journey').last);
       await tester.pumpAndSettle();
 
       await tester.ensureVisible(find.text('Quick Log'));
@@ -173,6 +187,11 @@ void main() {
         auth.emit('uid-scaled-$themeMode');
         await tester.pumpAndSettle();
 
+        await tester.tap(find.text('Home').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Journey').last);
+        await tester.pumpAndSettle();
+
         await tester.enterText(find.byType(TextFormField).first, 'Pro Chapter');
         FocusManager.instance.primaryFocus?.unfocus();
         await tester.pumpAndSettle();
@@ -220,6 +239,11 @@ void main() {
         );
         auth.emit('uid-scaled-$themeMode');
         await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Home').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Journey').last);
+        await tester.pumpAndSettle();
         expect(find.text('Pro Chapter'), findsWidgets);
         expect(tester.takeException(), isNull);
       }
@@ -258,6 +282,9 @@ void main() {
         ),
       );
       auth.emit('uid-loc-${entry.key.languageCode}');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.route_outlined));
       await tester.pumpAndSettle();
 
       expect(find.text(entry.value), findsOneWidget);

@@ -12,6 +12,7 @@ import '../../../core/widgets/snapara_media.dart';
 import '../../../core/widgets/snapara_scaffold.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../private_storage/domain/private_storage.dart';
+import '../../workspace/domain/workspace_section.dart';
 import '../../workspace/presentation/localized_domain_labels.dart';
 import '../data/vault_capture_repository.dart';
 import '../domain/alignment.dart';
@@ -228,20 +229,37 @@ class _ProductionImportPageState extends State<ProductionImportPage> {
             }
           },
           child: SnaparaScaffold(
+            header: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: SnaparaSpace.sm,
+                  ),
+                  child: SnaparaTopBar(
+                    leading: BackButton(
+                      onPressed: _batch.running || _picking
+                          ? null
+                          : () {
+                              if (context.canPop()) {
+                                context.pop();
+                              } else {
+                                context.go(SnaparaTab.smartCamera.path);
+                              }
+                            },
+                    ),
+                    title: s.labMagic,
+                    centerTitle: true,
+                    trailing: const SizedBox(width: SnaparaSpace.minTarget),
+                  ),
+                ),
+                const SnaparaDivider(),
+              ],
+            ),
             content: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SnaparaTopBar(
-                  leading: BackButton(
-                    onPressed: _batch.running || _picking
-                        ? null
-                        : () {
-                            if (context.canPop()) context.pop();
-                          },
-                  ),
-                ),
-                SnaparaHeading(s.labMagic, page: true),
-                const SizedBox(height: SnaparaSpace.sm),
+                const SizedBox(height: SnaparaSpace.xs),
                 if (_picking)
                   SnaparaState(
                     kind: SnaparaStateKind.loading,

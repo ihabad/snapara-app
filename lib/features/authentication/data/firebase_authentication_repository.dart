@@ -7,7 +7,12 @@ import '../domain/account_boundary.dart';
 import 'authentication_repository.dart';
 
 final class FirebaseAuthenticationRepository
-    implements AuthenticationRepository, ReauthenticationCapable {
+    implements
+        AuthenticationRepository,
+        DisplayNameReadable,
+        ReauthenticationCapable,
+        OtpVerificationCapable,
+        AccountProfileCapable {
   FirebaseAuthenticationRepository(this._auth);
 
   final FirebaseAuth _auth;
@@ -20,6 +25,9 @@ final class FirebaseAuthenticationRepository
 
   @override
   String? get currentEmail => _auth.currentUser?.email;
+
+  @override
+  String? get currentDisplayName => _auth.currentUser?.displayName;
 
   @override
   Future<bool> checkEmailVerification(String uid) async {
@@ -211,6 +219,132 @@ final class FirebaseAuthenticationRepository
   }
 
   @override
+  Future<void> verifyEmailCode(String code) async {
+    final trimmed = code.trim();
+    if (trimmed.isEmpty) {
+      throw const AuthFailure(AuthFailureReason.invalidCode);
+    }
+    try {
+      await _auth.applyActionCode(trimmed).timeout(_requestTimeout);
+      await _auth.currentUser?.reload().timeout(_requestTimeout);
+    } on FirebaseAuthException catch (error) {
+      throw AuthFailure(_mapError(error.code));
+    } on TimeoutException {
+      throw const AuthFailure(AuthFailureReason.network);
+    } on PlatformException {
+      throw const AuthFailure(AuthFailureReason.unavailable);
+    }
+  }
+
+  @override
+  Future<void> verifyPasswordResetCode(String email, String code) async {
+    final trimmed = code.trim();
+    if (trimmed.isEmpty) {
+      throw const AuthFailure(AuthFailureReason.invalidCode);
+    }
+    try {
+      await _auth.verifyPasswordResetCode(trimmed).timeout(_requestTimeout);
+    } on FirebaseAuthException catch (error) {
+      throw AuthFailure(_mapError(error.code));
+    } on TimeoutException {
+      throw const AuthFailure(AuthFailureReason.network);
+    } on PlatformException {
+      throw const AuthFailure(AuthFailureReason.unavailable);
+    }
+  }
+
+  @override
+  Future<void> confirmPasswordReset({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async {
+    final trimmed = code.trim();
+    if (trimmed.isEmpty) {
+      throw const AuthFailure(AuthFailureReason.invalidCode);
+    }
+    try {
+      await _auth
+          .confirmPasswordReset(code: trimmed, newPassword: newPassword)
+          .timeout(_requestTimeout);
+    } on FirebaseAuthException catch (error) {
+      throw AuthFailure(_mapError(error.code));
+    } on TimeoutException {
+      throw const AuthFailure(AuthFailureReason.network);
+    } on PlatformException {
+      throw const AuthFailure(AuthFailureReason.unavailable);
+    }
+  }
+
+  @override
+  SignInMethod get connectedSignInMethod {
+    final providers =
+        _auth.currentUser?.providerData.map((p) => p.providerId).toSet() ??
+        const <String>{};
+    if (providers.contains('apple.com')) return SignInMethod.apple;
+    if (providers.contains('google.com')) return SignInMethod.google;
+    return SignInMethod.emailPassword;
+  }
+
+  @override
+  Future<void> updateDisplayName(String name) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw const AuthFailure(AuthFailureReason.invalidCredentials);
+    }
+    try {
+      await user.updateDisplayName(name.trim()).timeout(_requestTimeout);
+      await user.reload().timeout(_requestTimeout);
+    } on FirebaseAuthException catch (error) {
+      throw AuthFailure(_mapError(error.code));
+    } on TimeoutException {
+      throw const AuthFailure(AuthFailureReason.network);
+    } on PlatformException {
+      throw const AuthFailure(AuthFailureReason.unavailable);
+    }
+  }
+
+  @override
+  Future<void> requestEmailChange(String newEmail) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw const AuthFailure(AuthFailureReason.invalidCredentials);
+    }
+    try {
+      await user
+          .verifyBeforeUpdateEmail(newEmail.trim())
+          .timeout(_requestTimeout);
+    } on FirebaseAuthException catch (error) {
+      throw AuthFailure(_mapError(error.code));
+    } on TimeoutException {
+      throw const AuthFailure(AuthFailureReason.network);
+    } on PlatformException {
+      throw const AuthFailure(AuthFailureReason.unavailable);
+    }
+  }
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await reauthenticateWithPassword(currentPassword);
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw const AuthFailure(AuthFailureReason.invalidCredentials);
+    }
+    try {
+      await user.updatePassword(newPassword).timeout(_requestTimeout);
+    } on FirebaseAuthException catch (error) {
+      throw AuthFailure(_mapError(error.code));
+    } on TimeoutException {
+      throw const AuthFailure(AuthFailureReason.network);
+    } on PlatformException {
+      throw const AuthFailure(AuthFailureReason.unavailable);
+    }
+  }
+
+  @override
   Future<void> signOut() async {
     try {
       await _auth.signOut().timeout(_requestTimeout);
@@ -231,6 +365,8 @@ final class FirebaseAuthenticationRepository
     'user-disabled' => AuthFailureReason.invalidCredentials,
     'email-already-in-use' => AuthFailureReason.emailInUse,
     'weak-password' => AuthFailureReason.weakPassword,
+    'invalid-action-code' => AuthFailureReason.invalidCode,
+    'expired-action-code' => AuthFailureReason.codeExpired,
     'too-many-requests' => AuthFailureReason.tooManyRequests,
     'user-token-expired' => AuthFailureReason.sessionInvalidated,
     'network-request-failed' => AuthFailureReason.network,

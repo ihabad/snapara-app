@@ -789,6 +789,8 @@ internal class VaultHost private constructor(
                         "upsertVaultProfileSettings" -> session.vault.upsertVaultProfileSettings(
                             heightMillimeters = call.argument<Number>("heightMillimeters")?.toInt(),
                             showBmi = call.argument<Boolean>("showBmi") == true,
+                            ageYears = call.argument<Number>("ageYears")?.toInt(),
+                            updateAge = call.hasArgument("ageYears"),
                         )
                         "queryStudioRangeSummary" -> session.vault.queryStudioRangeSummary(
                             journeyId = arg("journeyId"),

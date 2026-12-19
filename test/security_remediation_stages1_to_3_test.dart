@@ -105,28 +105,34 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
 
-      // Existing legacy account (>=6 chars) still submits on Sign In.
+      // Open Screen 06 Log In from Screen 02 Welcome.
+      await tester.ensureVisible(find.text('Log In'));
+      await tester.tap(find.text('Log In'));
+      await tester.pumpAndSettle();
+
+      // Existing legacy account (>=6 chars) still submits on Log In.
       final signInFields = find.byType(TextFormField);
       await tester.enterText(signInFields.at(0), 'legacy@example.com');
       await tester.enterText(signInFields.at(1), '123456');
-      await tester.ensureVisible(find.text('Sign In').last);
-      await tester.tap(find.text('Sign In').last);
-      await tester.pump();
+      await tester.ensureVisible(find.text('Log In').last);
+      await tester.tap(find.text('Log In').last);
+      await tester.pumpAndSettle();
       expect(repo.lastSignInPassword, '123456');
 
-      // Switch to Create Account and test weak passwords.
+      // Switch to Create Account (Name, Email, Password) and test weak passwords.
       await tester.ensureVisible(find.text('Create Account').last);
       await tester.tap(find.text('Create Account').last);
       await tester.pumpAndSettle();
 
       Future<void> submitWithPassword(String password) async {
         final fields = find.byType(TextFormField);
-        await tester.enterText(fields.at(0), 'newuser@example.com');
-        await tester.enterText(fields.at(1), password);
+        await tester.enterText(fields.at(0), 'Alex');
+        await tester.enterText(fields.at(1), 'newuser@example.com');
         await tester.enterText(fields.at(2), password);
         await tester.ensureVisible(find.text('Create Account').last);
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Create Account').last);
-        await tester.pump();
+        await tester.pumpAndSettle();
       }
 
       // 6 chars rejected
@@ -170,11 +176,11 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Resend Verification Email'));
-      await tester.tap(find.text('Resend Verification Email'));
+      await tester.ensureVisible(find.text('Resend Code'));
+      await tester.tap(find.text('Resend Code'));
       await tester.pump();
 
-      expect(find.textContaining('Resend Verification Email (60s)'), findsOneWidget);
+      expect(find.textContaining('Resend Code (60s)'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -483,12 +489,16 @@ void main() {
       expect(openCalls, greaterThanOrEqualTo(2));
       expect(find.text('Could not open local workspace'), findsNothing);
 
-      // Navigate to Lifestyle & Progress tabs cleanly.
+      // Navigate to Journey -> Lifestyle & Mirror (Progress) tabs cleanly.
+      await tester.tap(find.text('Journey'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Lifestyle'));
       await tester.pumpAndSettle();
       expect(find.text('Could not open local workspace'), findsNothing);
 
-      await tester.tap(find.text('Progress'));
+      await tester.tap(find.text('Mirror'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Progress').first);
       await tester.pumpAndSettle();
       expect(find.text('Could not open local workspace'), findsNothing);
     });

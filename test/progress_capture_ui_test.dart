@@ -77,8 +77,10 @@ void main() {
       auth.emit('uid-prog-cap');
       await tester.pumpAndSettle();
 
-      // Switch to Progress tab.
-      await tester.tap(find.text('Progress').last);
+      // Switch to Mirror tab -> Progress segment.
+      await tester.tap(find.text('Mirror').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Progress').first);
       await tester.pumpAndSettle();
 
       expect(find.text('Weight Trend'), findsOneWidget);
@@ -138,8 +140,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(CompareSliderFrame), findsNothing);
 
-      // Switch to Capture tab -> verify On-device encrypted, Archive, pose & timer pills.
-      await tester.tap(find.text('Capture').last);
+      // Switch to Smart Camera tab -> verify On-device encrypted, Archive, pose & timer pills.
+      await tester.tap(find.text('Smart Camera').last);
       await tester.pumpAndSettle();
       expect(find.text('On-device encrypted'), findsWidgets);
       expect(find.text('Archive'), findsOneWidget);
@@ -224,10 +226,13 @@ void main() {
         auth.emit('uid-scale-$themeMode');
         await tester.pumpAndSettle();
 
-        // Compact navigation bar -> open Destinations sheet to reach Progress.
-        await tester.tap(find.text('Today').first);
+        // Compact navigation bar -> open Destinations sheet to reach Mirror -> Progress segment.
+        await tester.tap(find.text('Home').first);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Progress'));
+        await tester.tap(find.text('Mirror'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Progress').first);
+        await tester.tap(find.text('Progress').first);
         await tester.pumpAndSettle();
         expect(find.text('Weight Trend'), findsOneWidget);
         expect(find.text('Compare Poses'), findsOneWidget);
@@ -247,15 +252,15 @@ void main() {
           greaterThanOrEqualTo(48),
         );
 
-        // Open Capture tab via compact nav dock at 200% scale.
+        // Open Smart Camera tab via compact nav dock at 200% scale.
         await tester.tap(
           find.descendant(
             of: find.byType(SnaparaNavigation),
-            matching: find.text('Progress'),
+            matching: find.text('Mirror'),
           ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Capture').last);
+        await tester.tap(find.text('Smart Camera').last);
         await tester.pumpAndSettle();
         expect(find.text('Archive'), findsOneWidget);
         expect(tester.takeException(), isNull);
@@ -266,13 +271,13 @@ void main() {
   testWidgets('all 6 supported locales render Progress & Capture copy cleanly', (
     tester,
   ) async {
-    final expectedWeightTrend = <Locale, String>{
-      const Locale('en'): 'Weight Trend',
-      const Locale('es'): 'Tendencia de peso',
-      const Locale('th'): 'แนวโน้มน้ำหนัก',
-      const Locale('id'): 'Tren Berat Badan',
-      const Locale('vi'): 'Xu Hướng Cân Nặng',
-      const Locale('pt', 'BR'): 'Tendência de Peso',
+    final expectedWeightTrend = <Locale, (String, String)>{
+      const Locale('en'): ('Progress', 'Weight Trend'),
+      const Locale('es'): ('Progreso', 'Tendencia de peso'),
+      const Locale('th'): ('ความก้าวหน้า', 'แนวโน้มน้ำหนัก'),
+      const Locale('id'): ('Progres', 'Tren Berat Badan'),
+      const Locale('vi'): ('Tiến độ', 'Xu Hướng Cân Nặng'),
+      const Locale('pt', 'BR'): ('Progresso', 'Tendência de Peso'),
     };
 
     for (final entry in expectedWeightTrend.entries) {
@@ -297,9 +302,16 @@ void main() {
       auth.emit('uid-loc-${entry.key.languageCode}');
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byIcon(Icons.insights_rounded));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(SnaparaNavigation),
+          matching: find.byIcon(Icons.auto_awesome_mosaic_outlined),
+        ),
+      );
       await tester.pumpAndSettle();
-      expect(find.text(entry.value), findsOneWidget);
+      await tester.tap(find.text(entry.value.$1).first);
+      await tester.pumpAndSettle();
+      expect(find.text(entry.value.$2), findsOneWidget);
       expect(tester.takeException(), isNull);
     }
   });

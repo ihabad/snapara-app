@@ -7,6 +7,7 @@ import '../../progress/domain/progress_records.dart';
 import '../../settings/domain/app_preferences.dart';
 
 enum ReportRangePreset {
+  daily,
   last7Days,
   last30Days,
   last90Days,
@@ -122,11 +123,13 @@ final class ExportPrivacyOptions {
 final class VaultProfileSettings {
   const VaultProfileSettings({
     this.heightMillimeters,
+    this.ageYears,
     this.showBmi = false,
     this.updatedAtMs = 0,
   });
 
   final int? heightMillimeters;
+  final int? ageYears;
   final bool showBmi;
   final int updatedAtMs;
 }
@@ -143,6 +146,11 @@ final class StudioRangeSummary {
     required this.activityCount,
     required this.habitCompletedCount,
     required this.profileSettings,
+    this.recordedCaloriesTotal,
+    this.recordedSleepMinutesAvg,
+    this.recordedActivityMinutesTotal,
+    this.waterHabitCount,
+    this.stepsHabitCount,
   });
 
   final Journey journey;
@@ -155,9 +163,26 @@ final class StudioRangeSummary {
   final int activityCount;
   final int habitCompletedCount;
   final VaultProfileSettings profileSettings;
+  final int? recordedCaloriesTotal;
+  final int? recordedSleepMinutesAvg;
+  final int? recordedActivityMinutesTotal;
+  final int? waterHabitCount;
+  final int? stepsHabitCount;
 
   int get totalLifestyleEntries =>
       nutritionCount + sleepCount + activityCount + habitCompletedCount;
+
+  bool get hasAnyRecordedData =>
+      photos.isNotEmpty ||
+      activeDays > 0 ||
+      weights.isNotEmpty ||
+      measurements.isNotEmpty ||
+      totalLifestyleEntries > 0 ||
+      recordedCaloriesTotal != null ||
+      recordedSleepMinutesAvg != null ||
+      recordedActivityMinutesTotal != null ||
+      waterHabitCount != null ||
+      stepsHabitCount != null;
 }
 
 final class StudioClipFrame {
@@ -293,6 +318,7 @@ final class AutoMovieConfig {
     'safeZone': safeZoneOverlay.name,
     'targetDurationSeconds': targetDurationSeconds,
     'transitionAudio': transitionAudio,
+    'coverPhotoId': includedFrames.isEmpty ? null : includedFrames.last.photo.id,
     'frameIds': [
       for (final f in frames)
         {

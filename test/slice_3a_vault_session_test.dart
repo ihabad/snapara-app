@@ -32,7 +32,7 @@ void main() {
       await repo.saveLocale(const Locale('pt', 'BR'));
     });
 
-    test('persists and restores ThemeMode and all 6 supported locales', () async {
+    test('persists and restores ThemeMode and all 10 supported locales', () async {
       final store = <String, String>{};
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
@@ -62,10 +62,14 @@ void main() {
       for (final (locale, encoded) in [
         (const Locale('en'), 'en'),
         (const Locale('es'), 'es'),
-        (const Locale('th'), 'th'),
-        (const Locale('id'), 'id'),
+        (const Locale('pt'), 'pt'),
+        (const Locale('de'), 'de'),
+        (const Locale('zh'), 'zh'),
         (const Locale('vi'), 'vi'),
-        (const Locale('pt', 'BR'), 'pt_BR'),
+        (const Locale('id'), 'id'),
+        (const Locale('th'), 'th'),
+        (const Locale('hi'), 'hi'),
+        (const Locale('fr'), 'fr'),
       ]) {
         await repo.saveLocale(locale);
         expect(store['locale'], encoded);
@@ -73,6 +77,10 @@ void main() {
         expect(loaded.themeMode, ThemeMode.light);
         expect(loaded.locale, locale);
       }
+
+      // Legacy pt_BR persisted value migrates cleanly to pt.
+      store['locale'] = 'pt_BR';
+      expect((await repo.load()).locale, const Locale('pt'));
 
       await repo.saveLocale(null);
       expect(store['locale'], '');
@@ -278,7 +286,7 @@ void main() {
       auth.checks['uid-offline-test'] = () async => true;
       auth.emitAccount('uid-offline-test');
       await tester.pumpAndSettle();
-      expect(find.text('Today’s journey'), findsOneWidget);
+      expect(find.text('Create My Mirror'), findsOneWidget);
       expect(gateway.authCalls, 0);
       expect(gateway.opened?.account, 'uid-offline-test');
       expect(gateway.savedGrants['uid-offline-test'], isNotNull);
@@ -306,7 +314,7 @@ void main() {
       lifecycleAuth.checks['uid-offline-test'] = () async => true;
       lifecycleAuth.emitAccount('uid-offline-test');
       await tester.pumpAndSettle();
-      expect(find.text('No active journey yet'), findsOneWidget);
+      expect(find.text('No journey started yet'), findsOneWidget);
 
       gateway.nextAuthResult = false;
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
@@ -316,7 +324,7 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
       expect(find.text('Biometric Unlock'), findsOneWidget);
-      expect(find.text('No active journey yet'), findsNothing);
+      expect(find.text('No journey started yet'), findsNothing);
 
       // Protected /profile sub-route redirects to Unlock Vault while locked.
       final router =
@@ -329,7 +337,7 @@ void main() {
       gateway.nextAuthResult = true;
       await tester.tap(find.text('Biometric Unlock'));
       await tester.pumpAndSettle();
-      expect(find.text('No active journey yet'), findsOneWidget);
+      expect(find.text('No journey started yet'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
@@ -353,14 +361,14 @@ void main() {
       gateway.nextAuthResult = true;
       offlineAuth.emitAccount('uid-offline-test');
       await tester.pumpAndSettle();
-      expect(find.text('Today’s journey'), findsOneWidget);
+      expect(find.text('Create My Mirror'), findsOneWidget);
 
       // Expire the offline grant, trigger verification refresh while still offline -> fails closed!
       gateway.advanceClock(const Duration(days: 8));
       offlineAuth.emitAccount('uid-offline-test');
       await tester.pumpAndSettle();
       expect(find.text('Try again'), findsOneWidget);
-      expect(find.text('Today’s journey'), findsNothing);
+      expect(find.text('Create My Mirror'), findsNothing);
     },
   );
 }
