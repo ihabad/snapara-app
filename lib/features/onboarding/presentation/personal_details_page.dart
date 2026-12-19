@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -207,33 +206,14 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    TextFormField(
+                    SnaparaField(
+                      label: s.onboardingAgeLabel,
+                      externalLabel: true,
+                      hintText: s.onboardingAgeHint,
+                      fillColor: palette.surfaceContainerLowest,
                       controller: _age,
                       keyboardType: TextInputType.number,
-                      textInputAction: TextInputAction.next,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                        LengthLimitingTextInputFormatter(3),
-                      ],
-                      style: context.readingText,
-                      decoration: InputDecoration(
-                        labelText: s.onboardingAgeLabel,
-                        hintText: s.onboardingAgeHint,
-                        filled: true,
-                        fillColor: palette.surfaceContainerLowest,
-                        border: OutlineInputBorder(
-                          borderRadius: SnaparaShape.control,
-                          borderSide: BorderSide(color: context.hairlineColor),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: SnaparaShape.control,
-                          borderSide: BorderSide(color: context.hairlineColor),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: SnaparaShape.control,
-                          borderSide: BorderSide(color: context.accentInk),
-                        ),
-                      ),
+                      action: TextInputAction.next,
                       validator: (input) {
                         final trimmed = (input ?? '').trim();
                         if (trimmed.isEmpty) return null;
@@ -244,7 +224,7 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
                         return null;
                       },
                     ),
-                    const SizedBox(height: SnaparaSpace.md),
+                    const SizedBox(height: SnaparaSpace.lg),
                     SnaparaField(
                       label: s.onboardingHeightOptional(_heightUnitLabel()),
                       externalLabel: true,
@@ -268,7 +248,7 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
                       },
                     ),
                     if (!widget.preferences.hideWeightTracking) ...[
-                      const SizedBox(height: SnaparaSpace.md),
+                      const SizedBox(height: SnaparaSpace.lg),
                       SnaparaField(
                         label: s.onboardingWeightOptional(_weightUnitLabel()),
                         externalLabel: true,

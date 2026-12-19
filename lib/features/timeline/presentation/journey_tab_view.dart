@@ -244,11 +244,11 @@ class _JourneyQuickActionBar extends StatelessWidget {
 
     return Row(
       children: [
-        Expanded(child: items[0]),
-        const SizedBox(width: SnaparaSpace.xs + 2),
-        Expanded(child: items[1]),
-        const SizedBox(width: SnaparaSpace.xs + 2),
-        Expanded(child: items[2]),
+        Expanded(flex: 10, child: items[0]),
+        const SizedBox(width: SnaparaSpace.xs),
+        Expanded(flex: 10, child: items[1]),
+        const SizedBox(width: SnaparaSpace.xs),
+        Expanded(flex: 13, child: items[2]),
       ],
     );
   }
@@ -286,19 +286,20 @@ class _OverviewLinkPill extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: SnaparaSpace.minTarget),
           child: Padding(
             padding: const EdgeInsets.symmetric(
-              horizontal: SnaparaSpace.sm + 2,
+              horizontal: SnaparaSpace.xs + 2,
               vertical: SnaparaSpace.xs,
             ),
             child: Row(
               mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 16, color: palette.onSurface),
-                const SizedBox(width: 6),
+                Icon(icon, size: 15, color: palette.onSurface),
+                const SizedBox(width: 4),
                 Flexible(
                   child: Text(
                     label,
                     maxLines: 1,
+                    softWrap: false,
                     overflow: TextOverflow.ellipsis,
                     style: context.metadata.copyWith(
                       fontWeight: FontWeight.w600,

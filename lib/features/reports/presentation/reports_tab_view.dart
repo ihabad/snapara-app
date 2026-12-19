@@ -260,7 +260,7 @@ class _ReportsTabViewState extends State<ReportsTabView> {
     final after = photos.length < 2 ? null : photos.last;
     final window = widget.reports.effectiveDateWindow();
     final rangeLabel =
-        '${DateFormat.yMMMd(locale).format(window.$1.toLocal())} â€“ ${DateFormat.yMMMd(locale).format(window.$2.toLocal())}';
+        '${DateFormat.yMMMd(locale).format(window.$1.toLocal())} – ${DateFormat.yMMMd(locale).format(window.$2.toLocal())}';
     final weightHidden = widget.preferences.hideWeightTracking;
     final weightUnit = widget.preferences.weightUnit;
     final lengthUnit = widget.preferences.lengthUnit;
@@ -736,44 +736,120 @@ class _ReportsTabViewState extends State<ReportsTabView> {
                       kind: SnaparaStateKind.empty,
                       title: s.reportsEmptyPeriodTitle,
                       message: s.reportsEmptyPeriodBody,
+                      action: Wrap(
+                        spacing: SnaparaSpace.sm,
+                        runSpacing: SnaparaSpace.sm,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          SnaparaAction(
+                            label: s.healthSyncTitle,
+                            icon: Icons.favorite_border_rounded,
+                            onPressed: () =>
+                                context.push('/profile/health-sync'),
+                          ),
+                          SnaparaAction(
+                            label: s.navJourney,
+                            icon: Icons.edit_note_rounded,
+                            kind: SnaparaActionStyle.secondary,
+                            outlined: true,
+                            onPressed: () => context.go('/journey'),
+                          ),
+                        ],
+                      ),
                     )
                   else
-                    Wrap(
-                      spacing: SnaparaSpace.sm,
-                      runSpacing: SnaparaSpace.sm,
-                      children: [
-                        _ReportMetricTile(
-                          label: s.reportsMetricProgress,
-                          value: progressValue,
-                        ),
-                        _ReportMetricTile(
-                          label: s.reportsMetricWeight,
-                          value: weightValue,
-                        ),
-                        _ReportMetricTile(
-                          label: s.reportsMetricNutrition,
-                          value: nutritionValue,
-                        ),
-                        _ReportMetricTile(
-                          label: s.reportsMetricExercise,
-                          value: exerciseValue,
-                        ),
-                        _ReportMetricTile(
-                          label: s.reportsMetricSteps,
-                          value: stepsValue,
-                        ),
-                        _ReportMetricTile(
-                          label: s.reportsMetricWater,
-                          value: waterValue,
-                        ),
-                        _ReportMetricTile(
-                          label: s.reportsMetricSleep,
-                          value: sleepValue,
-                        ),
-                      ],
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final singleCol =
+                            context.expandedText || constraints.maxWidth < 300;
+                        final halfWidth = singleCol
+                            ? constraints.maxWidth
+                            : (constraints.maxWidth - SnaparaSpace.sm) / 2;
+                        final gridItems = <(String, String)>[
+                          (s.reportsMetricWeight, weightValue),
+                          (s.reportsMetricNutrition, nutritionValue),
+                          (s.reportsMetricExercise, exerciseValue),
+                          (s.reportsMetricSteps, stepsValue),
+                          (s.reportsMetricWater, waterValue),
+                          (s.reportsMetricSleep, sleepValue),
+                        ];
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _ReportMetricTile(
+                              label: s.reportsMetricProgress,
+                              value: progressValue,
+                            ),
+                            const SizedBox(height: SnaparaSpace.sm),
+                            Wrap(
+                              spacing: SnaparaSpace.sm,
+                              runSpacing: SnaparaSpace.sm,
+                              children: [
+                                for (final (label, value) in gridItems)
+                                  SizedBox(
+                                    width: halfWidth,
+                                    child: _ReportMetricTile(
+                                      label: label,
+                                      value: value,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        );
+                      },
                     ),
+                  const SizedBox(height: SnaparaSpace.xs + 2),
+                  Text(
+                    s.weightMedicalDisclaimer,
+                    style: context.metadata.copyWith(
+                      fontSize: 11,
+                      height: 1.3,
+                      color: context.palette.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: SnaparaSpace.md),
+
+            // Dedicated Create Video / Transformation Videos card inside Reports & Studio
+            _ReportsBorderCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.movie_creation_outlined,
+                        size: 20,
+                        color: context.accentInk,
+                      ),
+                      const SizedBox(width: SnaparaSpace.sm),
+                      Expanded(
+                        child: SnaparaHeading(s.journeyOverviewVideosAction),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: SnaparaSpace.sm),
-                  Text(s.weightMedicalDisclaimer, style: context.metadata),
+                  Wrap(
+                    spacing: SnaparaSpace.sm,
+                    runSpacing: SnaparaSpace.sm,
+                    children: [
+                      SnaparaAction(
+                        label: s.videosCreateAction,
+                        icon: Icons.add_circle_outline_rounded,
+                        onPressed: () => context.push('/journey/videos/create'),
+                      ),
+                      SnaparaAction(
+                        label: s.journeyOverviewVideosAction,
+                        icon: Icons.video_library_outlined,
+                        kind: SnaparaActionStyle.secondary,
+                        outlined: true,
+                        onPressed: () => context.push('/journey/videos'),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -796,7 +872,7 @@ class _ReportsTabViewState extends State<ReportsTabView> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Â· ',
+                              '· ',
                               style: context.readingText.copyWith(
                                 fontWeight: FontWeight.w700,
                                 color: context.accentInk,
@@ -814,7 +890,7 @@ class _ReportsTabViewState extends State<ReportsTabView> {
             ),
             const SizedBox(height: SnaparaSpace.md),
 
-            // Screen 38 â€” Monthly Recap Entry Card
+            // Screen 38 — Monthly Recap Entry Card
             _ReportsBorderCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

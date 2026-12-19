@@ -32,11 +32,13 @@ class SnaparaScaffold extends StatelessWidget {
               child: SingleChildScrollView(
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsetsDirectional.fromSTEB(
+                padding: EdgeInsetsDirectional.fromSTEB(
                   SnaparaSpace.gutter,
                   SnaparaSpace.sm,
                   SnaparaSpace.gutter,
-                  SnaparaSpace.xl,
+                  visibleDock != null
+                      ? SnaparaSpace.xxl + SnaparaSpace.md
+                      : SnaparaSpace.xl,
                 ),
                 child: Center(
                   child: ConstrainedBox(

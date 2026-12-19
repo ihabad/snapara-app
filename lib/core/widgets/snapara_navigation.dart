@@ -112,7 +112,7 @@ class SnaparaNavigation extends StatelessWidget {
                   vertical: 4,
                 ),
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     for (final (index, entry) in destinations.indexed)
                       Expanded(
@@ -199,16 +199,16 @@ class _DestinationButton extends StatelessWidget {
             borderRadius: SnaparaShape.surface,
             splashFactory: NoSplash.splashFactory,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 62),
+              constraints: const BoxConstraints(minHeight: 58),
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
+                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     Container(
-                      width: 48,
-                      height: 48,
+                      width: 40,
+                      height: 40,
                       decoration: BoxDecoration(
                         color: AppTheme.brandAccent,
                         shape: BoxShape.circle,
@@ -221,7 +221,7 @@ class _DestinationButton extends StatelessWidget {
                       ),
                       child: Icon(
                         destination.icon,
-                        size: 25,
+                        size: 22,
                         color: AppTheme.pureBlack,
                         applyTextScaling: false,
                       ),
@@ -236,10 +236,18 @@ class _DestinationButton extends StatelessWidget {
                         color: selected
                             ? context.accentInk
                             : context.palette.onSurface,
-                        fontSize: 10.5,
-                        height: 1.12,
+                        fontSize: 11,
+                        height: 1.15,
                         fontWeight: FontWeight.w600,
                       ),
+                    ),
+                    const SizedBox(height: 3),
+                    SizedBox(
+                      height: 2,
+                      width: 12,
+                      child: selected
+                          ? ColoredBox(color: context.accentInk)
+                          : null,
                     ),
                   ],
                 ),

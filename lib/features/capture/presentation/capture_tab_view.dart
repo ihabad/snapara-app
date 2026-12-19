@@ -211,54 +211,36 @@ class _CaptureTabViewState extends State<CaptureTabView> {
                       onPressed: _openCamera,
                     ),
                     const SizedBox(height: SnaparaSpace.md),
-                    Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxHeight: 204),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: context.palette.surfaceContainerLowest,
-                            borderRadius: SnaparaShape.surface,
-                            border: Border.all(color: context.hairlineColor),
-                          ),
-                          child: ClipRRect(
-                            borderRadius: SnaparaShape.surface,
-                            child: AspectRatio(
-                              aspectRatio: 3 / 4,
-                              child: Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  CustomPaint(
-                                    painter: CaptureFramingGuidePainter(
-                                      context.palette.onSurface,
-                                    ),
-                                  ),
-                                  Align(
-                                    alignment: Alignment.topCenter,
-                                    child: Padding(
-                                      padding: const EdgeInsets.only(
-                                        top: 10,
-                                        left: 8,
-                                        right: 8,
-                                      ),
-                                      child: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: CaptureTimerSegmentedBar(
-                                          seconds: _timerSeconds,
-                                          onSelected: (sec) => setState(
-                                            () => _timerSeconds = sec,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 220,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: context.palette.surfaceContainerLowest,
+                          borderRadius: SnaparaShape.surface,
+                          border: Border.all(color: context.hairlineColor),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: SnaparaShape.surface,
+                          child: CustomPaint(
+                            painter: CaptureFramingGuidePainter(
+                              context.palette.onSurface,
                             ),
                           ),
                         ),
                       ),
                     ),
                   ],
+                ),
+              ),
+            ),
+            const SizedBox(height: SnaparaSpace.md),
+            Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: CaptureTimerSegmentedBar(
+                  seconds: _timerSeconds,
+                  onSelected: (sec) => setState(() => _timerSeconds = sec),
                 ),
               ),
             ),
@@ -392,11 +374,7 @@ class _CaptureTabViewState extends State<CaptureTabView> {
                 ),
               ],
             ),
-            const SizedBox(height: SnaparaSpace.lg),
-            SnaparaStatus(
-              s.privacyGuaranteeBody,
-              icon: Icons.lock_outline_rounded,
-            ),
+            const SizedBox(height: SnaparaSpace.xxl + SnaparaSpace.md),
           ],
         );
       },
