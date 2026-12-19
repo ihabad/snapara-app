@@ -31,6 +31,7 @@ import '../features/mirror/presentation/mirror_controller.dart';
 import '../features/onboarding/presentation/camera_privacy_consent_page.dart';
 import '../features/onboarding/presentation/choose_experience_page.dart';
 import '../features/onboarding/presentation/personal_details_page.dart';
+import '../features/private_storage/data/android_private_vault.dart';
 import '../features/progress/presentation/progress_controller.dart';
 import '../features/reports/presentation/monthly_recap_page.dart';
 import '../features/reports/presentation/reports_controller.dart';
@@ -79,6 +80,7 @@ GoRouter createAppRouter({
   VoidCallback? onVaultErased,
   Listenable? extraRefresh,
   bool Function()? allowsOfflineAccess,
+  Future<bool> Function()? checkDeviceLockAvailable,
   VoidCallback? onVerifyOnline,
   bool emulatorPreview = false,
 }) {
@@ -644,6 +646,15 @@ GoRouter createAppRouter({
           journeys: journeys,
           progress: progress,
           onVaultDataChanged: onVaultErased ?? onSyncDomainData,
+          checkDeviceLockAvailable:
+              checkDeviceLockAvailable ??
+              () async {
+                final facts = await AndroidPrivateVaultGateway()
+                    .readDevicePrivacyFacts();
+                if (facts == null) return false;
+                return facts.credentialConfigured ||
+                    facts.biometricOrCredentialAvailable;
+              },
         ),
       ),
       GoRoute(
