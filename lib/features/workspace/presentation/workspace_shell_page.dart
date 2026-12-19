@@ -198,6 +198,7 @@ class WorkspaceShellPage extends StatelessWidget {
                 ),
                 WorkspaceStage.vaultLocked => UnlockVaultView(
                   onUnlockBiometric: workspace.unlockVault,
+                  unlockFailed: workspace.unlockAttemptFailed,
                   backup: backup,
                   onVaultRestored: onSyncDomainData,
                   onSignOut: auth?.signOut,

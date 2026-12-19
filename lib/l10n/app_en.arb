@@ -4991,5 +4991,17 @@
   "legalPrivacyAccountBoundary": "Only minimal account, verified entitlement, and credit metadata are synchronized with backend account services. External AI features run only with your explicit consent.",
   "@legalPrivacyAccountBoundary": {
     "description": "Privacy Policy account boundary paragraph."
+  },
+  "vaultLockRequiresDeviceCredential": "Set up a device PIN, pattern, or biometric in system settings before enabling Vault Unlock on Open.",
+  "@vaultLockRequiresDeviceCredential": {
+    "description": "Error shown when a user tries to enable Require Vault Unlock on Open without an enrolled device PIN, pattern, or biometric."
+  },
+  "vaultUnlockFailedBanner": "Could not unlock your vault. Make sure a device PIN, pattern, or biometric is configured, or use Recovery Key.",
+  "@vaultUnlockFailedBanner": {
+    "description": "Error banner shown on the Unlock Vault screen when biometric or device passcode unlock fails or is unavailable."
+  },
+  "deleteAccountOAuthReauthGuidance": "For security, accounts signed in with Google or Apple require a fresh sign-in before deletion. Sign out, sign back in with your provider, and retry Delete Account.",
+  "@deleteAccountOAuthReauthGuidance": {
+    "description": "Guidance shown to Google or Apple OAuth-only accounts when account deletion requires fresh re-authentication."
   }
 }

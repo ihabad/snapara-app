@@ -1163,5 +1163,8 @@
   "legalTermsIntro": "Khi sử dụng Snapara, bạn đồng ý bảo mật thông tin đăng nhập và tuân thủ điều khoản thanh toán cửa hàng cho Premium ($9.99/tháng · 500 tín dụng/tháng), Premium Plus ($14.99/tháng · 1.500 tín dụng/tháng) và Gói Tín dụng Bổ sung (500 Tín dụng giá $1.99).",
   "legalTermsLocalOwnership": "Ảnh, video và nhật ký riêng tư luôn nằm trong bộ nhớ mã hóa trên thiết bị của bạn. Mô phỏng AI chỉ mang tính minh họa, không phải tư vấn y tế.",
   "legalPrivacyLocalFirst": "Snapara hoạt động theo kiến trúc ưu tiên cục bộ: ảnh gốc, video biến đổi, số đo, bữa ăn, dữ liệu sức khỏe và sao lưu .snaparabak luôn được mã hóa trên thiết bị.",
-  "legalPrivacyAccountBoundary": "Chỉ siêu dữ liệu tài khoản tối thiểu, quyền lợi đã xác minh và tín dụng được đồng bộ. Tính năng AI bên ngoài chỉ chạy khi có sự đồng ý rõ ràng của bạn."
+  "legalPrivacyAccountBoundary": "Chỉ siêu dữ liệu tài khoản tối thiểu, quyền lợi đã xác minh và tín dụng được đồng bộ. Tính năng AI bên ngoài chỉ chạy khi có sự đồng ý rõ ràng của bạn.",
+  "vaultLockRequiresDeviceCredential": "Hãy thiết lập mã PIN, hình vẽ hoặc sinh trắc học trong cài đặt hệ thống trước khi bật Khóa két khi mở ứng dụng.",
+  "vaultUnlockFailedBanner": "Không thể mở khóa két. Hãy đảm bảo đã thiết lập PIN, hình vẽ hoặc sinh trắc học, hoặc dùng Khóa khôi phục.",
+  "deleteAccountOAuthReauthGuidance": "Vì lý do bảo mật, tài khoản Google hoặc Apple cần đăng nhập lại trước khi xóa. Hãy đăng xuất, đăng nhập lại rồi thử lại."
 }

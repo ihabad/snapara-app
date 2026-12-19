@@ -1163,5 +1163,8 @@
   "legalTermsIntro": "Al usar Snapara, aceptas mantener seguras tus credenciales y seguir los términos de facturación de la tienda para Premium ($9.99/mes · 500 créditos mensuales), Premium Plus ($14.99/mes · 1,500 créditos mensuales) y Paquetes de Créditos Extra (500 Créditos por $1.99).",
   "legalTermsLocalOwnership": "Tus fotos privadas, videos y registros permanecen cifrados en tu dispositivo. Las simulaciones de IA son solo ilustrativas y no constituyen consejo médico ni resultados garantizados.",
   "legalPrivacyLocalFirst": "Snapara usa una arquitectura local prioritaria: fotos originales, videos de transformación, medidas, comidas, salud y copias .snaparabak permanecen cifrados en tu dispositivo.",
-  "legalPrivacyAccountBoundary": "Solo se sincronizan metadatos mínimos de cuenta, suscripción verificada y créditos. Las funciones de IA externas solo se ejecutan con tu consentimiento explícito."
+  "legalPrivacyAccountBoundary": "Solo se sincronizan metadatos mínimos de cuenta, suscripción verificada y créditos. Las funciones de IA externas solo se ejecutan con tu consentimiento explícito.",
+  "vaultLockRequiresDeviceCredential": "Configura un PIN, patrón o biometría en los ajustes del dispositivo antes de activar el bloqueo de bóveda al abrir.",
+  "vaultUnlockFailedBanner": "No se pudo desbloquear tu bóveda. Verifica que tengas un PIN, patrón o biometría configurado, o usa la clave de recuperación.",
+  "deleteAccountOAuthReauthGuidance": "Por seguridad, las cuentas de Google o Apple requieren iniciar sesión de nuevo antes de eliminarse. Cierra sesión, vuelve a iniciar sesión y reintenta."
 }

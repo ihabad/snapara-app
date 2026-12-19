@@ -1163,5 +1163,8 @@
   "legalTermsIntro": "Ao usar o Snapara, você concorda em manter suas credenciais seguras e seguir os termos de cobrança da loja para Premium ($9.99/mês · 500 créditos mensais), Premium Plus ($14.99/mês · 1.500 créditos mensais) e Pacotes Extras (500 Créditos por $1.99).",
   "legalTermsLocalOwnership": "Suas fotos privadas, vídeos e registros permanecem criptografados no dispositivo. Simulações de IA são apenas ilustrativas e não constituem orientação médica ou garantia.",
   "legalPrivacyLocalFirst": "O Snapara usa arquitetura local-first: fotos originais, vídeos de transformação, medidas, refeições, saúde e backups .snaparabak permanecem criptografados no seu dispositivo.",
-  "legalPrivacyAccountBoundary": "Apenas metadados mínimos de conta, assinatura verificada e créditos são sincronizados. Recursos de IA externos só rodam com seu consentimento explícito."
+  "legalPrivacyAccountBoundary": "Apenas metadados mínimos de conta, assinatura verificada e créditos são sincronizados. Recursos de IA externos só rodam com seu consentimento explícito.",
+  "vaultLockRequiresDeviceCredential": "Configure um PIN, padrão ou biometria nas configurações do dispositivo antes de ativar o bloqueio do cofre ao abrir.",
+  "vaultUnlockFailedBanner": "Não foi possível desbloquear seu cofre. Verifique se há PIN, padrão ou biometria configurado ou use a Chave de Recuperação.",
+  "deleteAccountOAuthReauthGuidance": "Por segurança, contas Google ou Apple exigem um novo login antes da exclusão. Saia, entre novamente com seu provedor e tente de novo."
 }

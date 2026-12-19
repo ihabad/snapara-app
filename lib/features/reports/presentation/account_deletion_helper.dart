@@ -30,12 +30,35 @@ Future<void> runAccountDeletionFlow(
   if (outcome == null || !context.mounted) return;
 
   if (outcome.status == AccountDeletionStatus.requiresOnlineReauth &&
-      onlineVerified &&
-      auth.supportsPasswordReauth) {
-    final reauthenticated = await _promptPasswordReauth(context, auth: auth);
-    if (!reauthenticated || !context.mounted) return;
-    outcome = await backup.requestAccountDeletion(onlineVerified: true);
-    if (outcome == null || !context.mounted) return;
+      onlineVerified) {
+    if (auth.supportsPasswordReauth) {
+      final reauthenticated = await _promptPasswordReauth(context, auth: auth);
+      if (!reauthenticated || !context.mounted) return;
+      outcome = await backup.requestAccountDeletion(onlineVerified: true);
+      if (outcome == null || !context.mounted) return;
+    } else {
+      final shouldSignOut = await showAdaptiveDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog.adaptive(
+          title: Text(s.deleteAccountAction),
+          content: Text(s.deleteAccountOAuthReauthGuidance),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(s.cancelAction),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(s.authSignOut),
+            ),
+          ],
+        ),
+      );
+      if (shouldSignOut == true && context.mounted) {
+        await auth.signOut();
+      }
+      return;
+    }
   }
 
   if (outcome.localVaultErased && context.mounted) {

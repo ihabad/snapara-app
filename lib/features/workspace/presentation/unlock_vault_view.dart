@@ -11,6 +11,7 @@ import '../../reports/presentation/vault_backup_controller.dart';
 class UnlockVaultView extends StatelessWidget {
   const UnlockVaultView({
     required this.onUnlockBiometric,
+    this.unlockFailed = false,
     this.backup,
     this.onVaultRestored,
     this.onSignOut,
@@ -18,6 +19,7 @@ class UnlockVaultView extends StatelessWidget {
   });
 
   final VoidCallback onUnlockBiometric;
+  final bool unlockFailed;
   final VaultBackupController? backup;
   final VoidCallback? onVaultRestored;
   final VoidCallback? onSignOut;
@@ -159,6 +161,40 @@ class UnlockVaultView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (unlockFailed) ...[
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: palette.errorContainer.withValues(alpha: 0.35),
+                      borderRadius: SnaparaShape.control,
+                      border: Border.all(
+                        color: palette.error.withValues(alpha: 0.6),
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(SnaparaSpace.sm),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.error_outline_rounded,
+                            size: 18,
+                            color: palette.error,
+                          ),
+                          const SizedBox(width: SnaparaSpace.xs + 2),
+                          Expanded(
+                            child: Text(
+                              s.vaultUnlockFailedBanner,
+                              style: context.metadata.copyWith(
+                                color: palette.onSurface,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: SnaparaSpace.md),
+                ],
                 Center(
                   child: Container(
                     width: 60,

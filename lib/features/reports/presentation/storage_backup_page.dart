@@ -686,6 +686,7 @@ class PrivacyTransparencyPage extends StatefulWidget {
     this.journeys,
     this.progress,
     this.onVaultDataChanged,
+    this.checkDeviceLockAvailable,
     super.key,
   });
 
@@ -694,6 +695,7 @@ class PrivacyTransparencyPage extends StatefulWidget {
   final JourneyController? journeys;
   final ProgressController? progress;
   final VoidCallback? onVaultDataChanged;
+  final Future<bool> Function()? checkDeviceLockAvailable;
 
   @override
   State<PrivacyTransparencyPage> createState() =>
@@ -950,7 +952,25 @@ class _PrivacyTransparencyPageState extends State<PrivacyTransparencyPage> {
                     label: s.lockVaultOnAppOpenLabel,
                     subtitle: s.lockVaultOnAppOpenSubtitle,
                     value: prefs.lockVaultOnAppOpen,
-                    onChanged: prefs.setLockVaultOnAppOpen,
+                    onChanged: (enabled) async {
+                      if (enabled && widget.checkDeviceLockAvailable != null) {
+                        final messenger = ScaffoldMessenger.of(context);
+                        final available =
+                            await widget.checkDeviceLockAvailable!();
+                        if (!mounted) return;
+                        if (!available) {
+                          messenger.showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                s.vaultLockRequiresDeviceCredential,
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+                      }
+                      await prefs.setLockVaultOnAppOpen(enabled);
+                    },
                   ),
                 ),
               ],

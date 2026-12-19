@@ -5,11 +5,31 @@ import 'package:flutter/foundation.dart';
 typedef AppCheckActivator =
     Future<void> Function({required bool debugMode});
 
-/// Best-effort App Check bootstrap.
+@immutable
+final class AppCheckActivationStatus {
+  const AppCheckActivationStatus({
+    required this.activated,
+    required this.debugMode,
+    required this.timestamp,
+    this.failureCode,
+    this.failureMessage,
+  });
+
+  final bool activated;
+  final bool debugMode;
+  final DateTime timestamp;
+  final String? failureCode;
+  final String? failureMessage;
+}
+
+/// Best-effort App Check bootstrap with structured diagnostic status.
 /// Uses AndroidDebugProvider / AppleDebugProvider in debug builds and
 /// Play Integrity / App Attest in profile/release builds.
 final class AppCheckBootstrap {
   AppCheckBootstrap._();
+
+  static AppCheckActivationStatus? _lastStatus;
+  static AppCheckActivationStatus? get lastStatus => _lastStatus;
 
   static Future<bool> activate({
     FirebaseApp? app,
@@ -33,8 +53,30 @@ final class AppCheckBootstrap {
             );
           };
       await run(debugMode: isDebug);
+      _lastStatus = AppCheckActivationStatus(
+        activated: true,
+        debugMode: isDebug,
+        timestamp: DateTime.now().toUtc(),
+      );
       return true;
-    } catch (_) {
+    } catch (error) {
+      final code = error is FirebaseException
+          ? error.code
+          : error.runtimeType.toString();
+      final message = error is FirebaseException
+          ? (error.message ?? error.toString())
+          : error.toString();
+      _lastStatus = AppCheckActivationStatus(
+        activated: false,
+        debugMode: isDebug,
+        timestamp: DateTime.now().toUtc(),
+        failureCode: code,
+        failureMessage: message,
+      );
+      debugPrint(
+        '[AppCheckBootstrap] activation failed '
+        '(debugMode=$isDebug, code=$code): $message',
+      );
       return false;
     }
   }

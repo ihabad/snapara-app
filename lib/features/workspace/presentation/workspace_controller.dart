@@ -14,9 +14,11 @@ final class WorkspaceController extends ChangeNotifier {
   bool _disposed = false;
   WorkspaceStage _stage = WorkspaceStage.empty;
   WorkspaceOverview? _overview;
+  bool _unlockAttemptFailed = false;
 
   WorkspaceStage get stage => _stage;
   WorkspaceOverview? get overview => _overview;
+  bool get unlockAttemptFailed => _unlockAttemptFailed;
 
   void updateUnlockPrompt({required String title, required String subtitle}) {
     final repo = _repository;
@@ -54,6 +56,7 @@ final class WorkspaceController extends ChangeNotifier {
       if (_disposed || generation != _generation || _uid != uid) return;
       _overview = result;
       _stage = WorkspaceStage.ready;
+      _unlockAttemptFailed = false;
     } on OfflineAccessExpiredException {
       if (_disposed || generation != _generation || _uid != uid) return;
       _overview = null;
@@ -61,9 +64,12 @@ final class WorkspaceController extends ChangeNotifier {
     } on StorageException catch (error) {
       if (_disposed || generation != _generation || _uid != uid) return;
       _overview = null;
-      _stage = error.failure == StorageFailure.locked
-          ? WorkspaceStage.vaultLocked
-          : WorkspaceStage.error;
+      if (error.failure == StorageFailure.locked) {
+        _stage = WorkspaceStage.vaultLocked;
+        _unlockAttemptFailed = interactiveUnlock;
+      } else {
+        _stage = WorkspaceStage.error;
+      }
     } catch (_) {
       if (_disposed || generation != _generation || _uid != uid) return;
       _overview = null;
@@ -77,6 +83,7 @@ final class WorkspaceController extends ChangeNotifier {
     if (_stage == WorkspaceStage.vaultLocked && _overview == null) return;
     _generation++;
     _overview = null;
+    _unlockAttemptFailed = false;
     _stage = WorkspaceStage.vaultLocked;
     notifyListeners();
   }

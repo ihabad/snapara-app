@@ -1163,5 +1163,8 @@
   "aboutDataRetentionBody": "Flashframe Management LLC dba Snapara · snapara.app · support@snapara.app\n数据保留与删除政策 · 1.0 版 · 生效日期：2026 年 12 月 8 日\n\n1. 本机加密库内容：原始照片、衍生图、体重、测量值、生活方式记录和习惯均在本机加密保留，直至删除、回收站满 30 天过期或清除本地加密库。\n2. 账户与认证记录：邮箱、UID、验证状态和个人资料元数据在账户有效期间保留。\n3. 订阅与交易记录：商店 SKU、有效状态和匿名化令牌绑定可按防欺诈和法定记账要求保留。\n4. 支持请求：发往 support@snapara.app 的沟通记录按处理需求保留。\n5. 通知列表：保留至你退订或请求移除。\n6. 技术诊断：可选脱敏诊断不含私密媒体，按短期周期清理。\n7. 删除账户：可在“存储与备份”单独清除本地加密库，或在设置 / support@snapara.app 发起账户删除（商店订阅需单独取消）。\n8. 用户自有导出：Snapara 之外的 .snaparabak、ZIP、PDF、MP4 和分享卡片由你自行删除。\n9. 联系：support@snapara.app · https://snapara.app/delete-account。",
   "planPaymentPendingNotice": "商店付款确认正在处理中。确认后你的 Pro 权限将自动更新。",
   "planValidUntilBadge": "有效期至 {date}",
-  "workspaceOfflineActiveNotice": "离线模式 · 本机加密库已激活"
+  "workspaceOfflineActiveNotice": "离线模式 · 本机加密库已激活",
+  "vaultLockRequiresDeviceCredential": "启用打开时锁定保险库前，请先在系统设置中配置设备 PIN、图案或生物识别。",
+  "vaultUnlockFailedBanner": "无法解锁保险库。请确认设备已设置 PIN、图案或生物识别，或使用恢复密钥。",
+  "deleteAccountOAuthReauthGuidance": "出于安全考虑，使用 Google 或 Apple 登录的账号在删除前需要重新登录。请退出后重新登录，再重试删除账号。"
 }

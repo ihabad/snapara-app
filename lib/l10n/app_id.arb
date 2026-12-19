@@ -1163,5 +1163,8 @@
   "legalTermsIntro": "Dengan menggunakan Snapara, Anda setuju menjaga keamanan akun dan mengikuti ketentuan tagihan toko untuk Premium ($9.99/bulan · 500 kredit bulanan), Premium Plus ($14.99/bulan · 1.500 kredit bulanan), dan Paket Kredit Tambahan (500 Kredit seharga $1.99).",
   "legalTermsLocalOwnership": "Foto, video, dan catatan pribadi Anda tetap terenkripsi di perangkat. Simulasi AI hanya bersifat ilustratif dan bukan nasihat medis.",
   "legalPrivacyLocalFirst": "Snapara menggunakan arsitektur lokal-utama: foto asli, video transformasi, pengukuran, makanan, data kesehatan, dan cadangan .snaparabak tetap terenkripsi di perangkat Anda.",
-  "legalPrivacyAccountBoundary": "Hanya metadata akun minimal, hak terverifikasi, dan kredit yang disinkronkan. Fitur AI eksternal hanya berjalan atas persetujuan eksplisit Anda."
+  "legalPrivacyAccountBoundary": "Hanya metadata akun minimal, hak terverifikasi, dan kredit yang disinkronkan. Fitur AI eksternal hanya berjalan atas persetujuan eksplisit Anda.",
+  "vaultLockRequiresDeviceCredential": "Atur PIN, pola, atau biometrik perangkat di pengaturan sistem sebelum mengaktifkan Kunci Brankas saat Dibuka.",
+  "vaultUnlockFailedBanner": "Tidak dapat membuka brankas. Pastikan PIN, pola, atau biometrik perangkat sudah diatur, atau gunakan Kunci Pemulihan.",
+  "deleteAccountOAuthReauthGuidance": "Demi keamanan, akun Google atau Apple memerlukan login ulang sebelum dihapus. Keluar, masuk kembali dengan penyedia Anda, lalu coba lagi."
 }
