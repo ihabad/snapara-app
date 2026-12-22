@@ -109,11 +109,11 @@ void main() {
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('Online sign-in verification is required'),
+        find.textContaining('require a fresh sign-in before deletion'),
         findsOneWidget,
       );
       expect(backupRepo.eraseVaultCalls, 0);
-      await tester.tap(find.text('Done'));
+      await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       backupRepo.forceReauthRequired = false;
       await tester.ensureVisible(find.byType(BackButton));
