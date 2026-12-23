@@ -140,6 +140,12 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                         label: s.authSendCodeAction,
                         onPressed: working ? null : _submit,
                       ),
+                      const SizedBox(height: SnaparaSpace.md),
+                      Text(
+                        s.authPasswordResetLinkHint,
+                        textAlign: TextAlign.center,
+                        style: context.metadata,
+                      ),
                     ],
                   ),
                 ),
@@ -277,7 +283,23 @@ class _PasswordResetVerifyPageState extends State<PasswordResetVerifyPage> {
                   ),
                 ),
               ],
-              const SizedBox(height: SnaparaSpace.xl),
+              const SizedBox(height: SnaparaSpace.md),
+              AuthInlineBanner(
+                message: s.authPasswordResetVerifyLinkBanner,
+              ),
+              const SizedBox(height: SnaparaSpace.xs),
+              Center(
+                child: AuthLinkButton(
+                  label: s.authBackToLogIn,
+                  onTap: working
+                      ? null
+                      : () {
+                          auth.clearRecoveryFlow();
+                          context.go('/sign-in');
+                        },
+                ),
+              ),
+              const SizedBox(height: SnaparaSpace.md),
               AuthCardSurface(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -137,6 +137,8 @@
   "authPasswordRuleLetter": "Enthält mindestens einen Buchstaben",
   "authPasswordRuleNumberOrSymbol": "Enthält eine Zahl oder ein Symbol",
   "authBackToLogIn": "Zurück zur Anmeldung",
+  "authPasswordResetLinkHint": "Wir senden einen Link zum Zurücksetzen des Passworts an deine E-Mail-Adresse. Öffne den Link im Posteingang, um ein neues Passwort festzulegen – ein Zahlencode ist nicht erforderlich.",
+  "authPasswordResetVerifyLinkBanner": "Per E-Mail-Link zurücksetzen: Öffne den Link zum Zurücksetzen des Passworts in deinem Posteingang und kehre dann zur Anmeldung zurück. Gib unten nur dann einen 6-stelligen Code ein, wenn deine E-Mail einen enthält.",
   "navHome": "Start",
   "navMirror": "Spiegel",
   "navSmartCamera": "Smart Camera",

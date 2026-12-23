@@ -163,10 +163,23 @@ final class FirebaseAuthenticationRepository
     }
   }
 
+  static const String _passwordResetContinueUrl = String.fromEnvironment(
+    'SNAPARA_PASSWORD_RESET_URL',
+  );
+
   @override
   Future<void> sendPasswordReset(String email) async {
     try {
-      await _auth.sendPasswordResetEmail(email: email).timeout(_requestTimeout);
+      final continueUrl = _passwordResetContinueUrl.trim();
+      final actionCodeSettings = continueUrl.isNotEmpty
+          ? ActionCodeSettings(url: continueUrl)
+          : null;
+      await _auth
+          .sendPasswordResetEmail(
+            email: email,
+            actionCodeSettings: actionCodeSettings,
+          )
+          .timeout(_requestTimeout);
     } on FirebaseAuthException catch (error) {
       if (error.code == 'user-not-found') return;
       throw AuthFailure(_mapError(error.code));

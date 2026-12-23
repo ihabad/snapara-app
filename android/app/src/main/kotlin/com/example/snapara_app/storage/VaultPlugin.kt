@@ -362,15 +362,25 @@ internal class VaultHost private constructor(
             result.error("credentialRequired", null, null)
             return
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val status = BiometricManager.from(activity).canAuthenticate(
+        val allowedAuthenticators = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val biometricManager = BiometricManager.from(activity)
+            val candidates = intArrayOf(
                 BiometricManager.Authenticators.BIOMETRIC_STRONG or
                     BiometricManager.Authenticators.DEVICE_CREDENTIAL,
+                BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                    BiometricManager.Authenticators.DEVICE_CREDENTIAL,
+                BiometricManager.Authenticators.DEVICE_CREDENTIAL,
             )
-            if (status != BiometricManager.BIOMETRIC_SUCCESS) {
+            val resolved = candidates.firstOrNull { authenticators ->
+                biometricManager.canAuthenticate(authenticators) == BiometricManager.BIOMETRIC_SUCCESS
+            }
+            if (resolved == null) {
                 result.error("credentialRequired", null, null)
                 return
             }
+            resolved
+        } else {
+            0
         }
 
         var replied = false
@@ -427,10 +437,7 @@ internal class VaultHost private constructor(
             .setTitle(title)
             .setSubtitle(subtitle)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            builder.setAllowedAuthenticators(
-                BiometricManager.Authenticators.BIOMETRIC_STRONG or
-                    BiometricManager.Authenticators.DEVICE_CREDENTIAL,
-            )
+            builder.setAllowedAuthenticators(allowedAuthenticators)
         } else {
             @Suppress("DEPRECATION")
             builder.setDeviceCredentialAllowed(true)

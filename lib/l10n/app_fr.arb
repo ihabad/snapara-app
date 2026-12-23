@@ -137,6 +137,8 @@
   "authPasswordRuleLetter": "Contient au moins une lettre",
   "authPasswordRuleNumberOrSymbol": "Contient un chiffre ou un symbole",
   "authBackToLogIn": "Retour à la connexion",
+  "authPasswordResetLinkHint": "Nous envoyons un lien de réinitialisation du mot de passe à votre adresse e-mail. Ouvrez le lien dans votre boîte de réception pour définir un nouveau mot de passe — aucun code numérique n'est requis.",
+  "authPasswordResetVerifyLinkBanner": "Réinitialiser via le lien e-mail : ouvrez le lien de réinitialisation envoyé dans votre boîte de réception, puis revenez à la connexion. Ne saisissez un code à 6 chiffres ci-dessous que si votre e-mail en contient un.",
   "navHome": "Accueil",
   "navMirror": "Miroir",
   "navSmartCamera": "Caméra intelligente",

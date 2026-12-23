@@ -753,6 +753,8 @@
   "authPasswordRuleLetter": "Inclui pelo menos uma letra",
   "authPasswordRuleNumberOrSymbol": "Inclui um número ou símbolo",
   "authBackToLogIn": "Voltar para Entrar",
+  "authPasswordResetLinkHint": "Enviamos um link de redefinição de senha para o seu e-mail. Abra o link na sua caixa de entrada para definir uma nova senha — nenhum código numérico é necessário.",
+  "authPasswordResetVerifyLinkBanner": "Redefinir por link de e-mail: abra o link de redefinição de senha enviado para a sua caixa de entrada e volte para Entrar. Só insira um código de 6 dígitos abaixo se o seu e-mail incluir um.",
   "navHome": "Início",
   "navMirror": "Espelho",
   "navSmartCamera": "Câmera inteligente",

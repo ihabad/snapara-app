@@ -3206,6 +3206,14 @@
   "@authBackToLogIn": {
     "description": "Link returning from recovery screens to Log In."
   },
+  "authPasswordResetLinkHint": "We send a password reset link to your email. Open the link in your inbox to set a new password—no numeric code is required.",
+  "@authPasswordResetLinkHint": {
+    "description": "Helper text on Forgot Password explaining that password reset uses an email link."
+  },
+  "authPasswordResetVerifyLinkBanner": "Reset via email link: open the password reset link sent to your inbox, then return to Log In. Only enter a 6-digit code below if your email includes one.",
+  "@authPasswordResetVerifyLinkBanner": {
+    "description": "Inline banner on Password Reset Verify explaining the email-link reset flow."
+  },
   "navHome": "Home",
   "@navHome": {
     "description": "Bottom navigation label for the Home tab."
