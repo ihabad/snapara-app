@@ -49,6 +49,11 @@ import '../features/settings/presentation/language_selection_page.dart';
 import '../features/settings/presentation/measurement_units_page.dart';
 import '../features/settings/presentation/notifications_page.dart';
 import '../features/settings/presentation/preferences_controller.dart';
+import '../features/snapara_v2/domain/snapara_v2_shell.dart';
+import '../features/snapara_v2/presentation/v2_age_account_creation_screen.dart';
+import '../features/snapara_v2/presentation/v2_demo_archive_tour_screen.dart';
+import '../features/snapara_v2/presentation/v2_splash_screen.dart';
+import '../features/snapara_v2/presentation/v2_welcome_screen.dart';
 import '../features/timeline/presentation/today_controller.dart';
 import '../features/videos/presentation/create_transformation_video_page.dart';
 import '../features/videos/presentation/transformation_video_controller.dart';
@@ -130,6 +135,7 @@ GoRouter createAppRouter({
     '/reset-password',
     '/reset-password-verify',
     '/reset-password-new',
+    ...SnaparaV2Routes.publicEntryRoutes,
   };
 
   return GoRouter(
@@ -199,6 +205,24 @@ GoRouter createAppRouter({
       GoRoute(
         path: welcomeRoute,
         builder: (context, state) => const WelcomePage(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.splash,
+        builder: (context, state) =>
+            const V2SplashScreen(showContinueAction: true),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.welcome,
+        builder: (context, state) => const V2WelcomeScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.demoTour,
+        builder: (context, state) => const V2DemoArchiveTourScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.createAccount,
+        builder: (context, state) =>
+            V2AgeAccountCreationScreen(controller: authentication),
       ),
       GoRoute(
         path: languageRoute,

@@ -3206,6 +3206,134 @@
   "@authBackToLogIn": {
     "description": "Link returning from recovery screens to Log In."
   },
+  "authPasswordResetLinkHint": "We send a password reset link to your email. Open the link in your inbox to set a new password—no numeric code is required.",
+  "@authPasswordResetLinkHint": {
+    "description": "Helper text on Forgot Password explaining that password reset uses an email link."
+  },
+  "authPasswordResetVerifyLinkBanner": "Reset via email link: open the password reset link sent to your inbox, then return to Log In. Only enter a 6-digit code below if your email includes one.",
+  "@authPasswordResetVerifyLinkBanner": {
+    "description": "Inline banner on Password Reset Verify explaining the email-link reset flow."
+  },
+  "v2TabMirror": "Mirror",
+  "@v2TabMirror": {
+    "description": "Snapara 2.0 navigation tab 1: Mirror."
+  },
+  "v2TabCapture": "Capture",
+  "@v2TabCapture": {
+    "description": "Snapara 2.0 navigation tab 2: Capture."
+  },
+  "v2TabChapters": "Chapters",
+  "@v2TabChapters": {
+    "description": "Snapara 2.0 navigation tab 3: Chapters."
+  },
+  "v2TabIntelligence": "Intelligence",
+  "@v2TabIntelligence": {
+    "description": "Snapara 2.0 navigation tab 4: Intelligence."
+  },
+  "v2TabMe": "Me",
+  "@v2TabMe": {
+    "description": "Snapara 2.0 navigation tab 5: Me."
+  },
+  "v2SplashTagline": "Your private transformation archive, encrypted on device.",
+  "@v2SplashTagline": {
+    "description": "Snapara 2.0 Splash screen tagline."
+  },
+  "v2SplashVaultStatus": "Preparing local-first encrypted vault…",
+  "@v2SplashVaultStatus": {
+    "description": "Snapara 2.0 Splash screen status line."
+  },
+  "v2WelcomePrivacyBadge": "On-device encrypted vault",
+  "@v2WelcomePrivacyBadge": {
+    "description": "Snapara 2.0 Welcome privacy badge."
+  },
+  "v2WelcomeHeadline": "Your life. Your progress. Your story.",
+  "@v2WelcomeHeadline": {
+    "description": "Snapara 2.0 Welcome hero headline."
+  },
+  "v2WelcomeSubtitle": "Organize progress photos, chapters, and personal trends privately on your device.",
+  "@v2WelcomeSubtitle": {
+    "description": "Snapara 2.0 Welcome hero subtitle."
+  },
+  "v2WelcomeShellPreviewTitle": "Five focused spaces",
+  "@v2WelcomeShellPreviewTitle": {
+    "description": "Snapara 2.0 Welcome 5-tab preview heading."
+  },
+  "v2WelcomeGetStarted": "Create Account",
+  "@v2WelcomeGetStarted": {
+    "description": "Snapara 2.0 Welcome primary CTA."
+  },
+  "v2WelcomeDemoTourAction": "Explore Demo Archive Tour",
+  "@v2WelcomeDemoTourAction": {
+    "description": "Snapara 2.0 Welcome secondary CTA to open Demo Archive Tour."
+  },
+  "v2WelcomeSignInAction": "Already have an account? Log In",
+  "@v2WelcomeSignInAction": {
+    "description": "Snapara 2.0 Welcome link to sign in."
+  },
+  "v2DemoTourTitle": "Demo Archive Tour",
+  "@v2DemoTourTitle": {
+    "description": "Snapara 2.0 Demo Archive Tour page title."
+  },
+  "v2DemoIsolatedBadge": "Isolated Demo",
+  "@v2DemoIsolatedBadge": {
+    "description": "Badge identifying the Demo Archive Tour as isolated sample data."
+  },
+  "v2DemoTourSubtitle": "Preview all five Snapara 2.0 spaces using isolated sample data before creating your private vault.",
+  "@v2DemoTourSubtitle": {
+    "description": "Snapara 2.0 Demo Archive Tour subtitle."
+  },
+  "v2DemoTabMirrorBody": "Compare aligned snapshots side by side and review visual change with consistent framing.",
+  "@v2DemoTabMirrorBody": {
+    "description": "Demo tour description for Mirror tab."
+  },
+  "v2DemoTabCaptureBody": "Guided framing overlays and immutable original captures saved straight to your device vault.",
+  "@v2DemoTabCaptureBody": {
+    "description": "Demo tour description for Capture tab."
+  },
+  "v2DemoTabChaptersBody": "Group milestones, timelines, and AutoMovie recaps into clean personal chapters.",
+  "@v2DemoTabChaptersBody": {
+    "description": "Demo tour description for Chapters tab."
+  },
+  "v2DemoTabIntelligenceBody": "Private on-device trends across habits, weight, and lifestyle signals—never uploaded.",
+  "@v2DemoTabIntelligenceBody": {
+    "description": "Demo tour description for Intelligence tab."
+  },
+  "v2DemoTabMeBody": "Control vault lock, encrypted backups, language, and account security from one place.",
+  "@v2DemoTabMeBody": {
+    "description": "Demo tour description for Me tab."
+  },
+  "v2DemoIsolationNotice": "Demo mode is completely isolated and never reads or writes your private device vault.",
+  "@v2DemoIsolationNotice": {
+    "description": "Notice explaining demo isolation."
+  },
+  "v2DemoCreateAccountAction": "Continue to Age & Account Creation",
+  "@v2DemoCreateAccountAction": {
+    "description": "CTA from Demo Archive Tour to Age & Account Creation."
+  },
+  "v2CreateAccountTitle": "Age & Account Creation",
+  "@v2CreateAccountTitle": {
+    "description": "Snapara 2.0 Screen 04 title."
+  },
+  "v2CreateAccountSubtitle": "Confirm your age and create a verified account to unlock your private on-device vault.",
+  "@v2CreateAccountSubtitle": {
+    "description": "Snapara 2.0 Screen 04 subtitle."
+  },
+  "v2CreateAccountNameLabel": "Display name (optional)",
+  "@v2CreateAccountNameLabel": {
+    "description": "Optional display name field label."
+  },
+  "v2CreateAccountAgeCheck": "I confirm that I am at least 13 years old (or meet the minimum digital consent age in my region).",
+  "@v2CreateAccountAgeCheck": {
+    "description": "Age confirmation checkbox label."
+  },
+  "v2CreateAccountAgeRequired": "Please confirm that you meet the minimum age requirement before continuing.",
+  "@v2CreateAccountAgeRequired": {
+    "description": "Validation error when age confirmation checkbox is unchecked."
+  },
+  "v2CreateAccountSubmit": "Create Private Account",
+  "@v2CreateAccountSubmit": {
+    "description": "Primary submit button on Age & Account Creation screen."
+  },
   "navHome": "Home",
   "@navHome": {
     "description": "Bottom navigation label for the Home tab."
