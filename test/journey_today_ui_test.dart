@@ -189,6 +189,8 @@ void main() {
 
         await tester.tap(find.text('Home').first);
         await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Journey').last);
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Journey').last);
         await tester.pumpAndSettle();
 
@@ -241,6 +243,8 @@ void main() {
         await tester.pumpAndSettle();
 
         await tester.tap(find.text('Home').first);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Journey').last);
         await tester.pumpAndSettle();
         await tester.tap(find.text('Journey').last);
         await tester.pumpAndSettle();
