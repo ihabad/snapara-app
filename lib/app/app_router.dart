@@ -31,6 +31,12 @@ import '../features/mirror/presentation/mirror_controller.dart';
 import '../features/onboarding/presentation/camera_privacy_consent_page.dart';
 import '../features/onboarding/presentation/choose_experience_page.dart';
 import '../features/onboarding/presentation/personal_details_page.dart';
+import '../features/premium_showcase/data/snapara_showcase_adapters.dart';
+import '../features/premium_showcase/presentation/snapara_onboarding_consent_screen.dart';
+import '../features/premium_showcase/presentation/snapara_paywall_screen.dart';
+import '../features/premium_showcase/presentation/snapara_showcase_controller.dart';
+import '../features/premium_showcase/presentation/snapara_showcase_shell.dart';
+import '../features/premium_showcase/presentation/snapara_state_views.dart';
 import '../features/private_storage/data/android_private_vault.dart';
 import '../features/progress/presentation/progress_controller.dart';
 import '../features/reports/presentation/monthly_recap_page.dart';
@@ -82,6 +88,7 @@ GoRouter createAppRouter({
   bool Function()? allowsOfflineAccess,
   Future<bool> Function()? checkDeviceLockAvailable,
   VoidCallback? onVerifyOnline,
+  bool enableShowcaseConsentGate = false,
   bool emulatorPreview = false,
 }) {
   if (emulatorPreview) {
@@ -131,6 +138,7 @@ GoRouter createAppRouter({
       authentication,
       accountBoundary,
       workspace,
+      if (enableShowcaseConsentGate) preferences,
       ?extraRefresh,
     ]),
     redirect: (context, state) {
@@ -165,6 +173,11 @@ GoRouter createAppRouter({
           location == verifyRoute ||
           (publicRoutes.contains(location) && location != languageRoute)) {
         return SnaparaTab.home.path;
+      }
+      if (enableShowcaseConsentGate &&
+          location == '/showcase' &&
+          !preferences.cameraPrivacyAcknowledged) {
+        return '/showcase/consent';
       }
       if ((location.startsWith('/capture') ||
               location.startsWith('/journey/videos') ||
@@ -665,8 +678,108 @@ GoRouter createAppRouter({
         path: '/profile/about',
         builder: (context, state) => const AboutSupportPage(),
       ),
+      GoRoute(
+        path: '/showcase/consent',
+        builder: (context, state) => SnaparaOnboardingConsentScreen(
+          onContinue: () async {
+            await preferences.saveCameraConsent(
+              privacyAcknowledged: true,
+              externalAiConsentGranted: true,
+            );
+            if (context.mounted) {
+              context.go('/showcase');
+            }
+          },
+        ),
+      ),
+      GoRoute(
+        path: '/showcase',
+        builder: (context, state) => _SnaparaShowcaseRouteHost(
+          auth: authentication,
+          accountBoundary: accountBoundary,
+          preferences: preferences,
+          journeys: journeys,
+          lifestyle: lifestyle,
+          billing: billing,
+          checkDeviceLockAvailable: checkDeviceLockAvailable,
+        ),
+      ),
+      GoRoute(
+        path: '/showcase/paywall',
+        builder: (context, state) => const SnaparaPaywallScreen(),
+      ),
     ],
   );
+}
+
+class _SnaparaShowcaseRouteHost extends StatefulWidget {
+  const _SnaparaShowcaseRouteHost({
+    required this.auth,
+    required this.accountBoundary,
+    required this.preferences,
+    this.journeys,
+    this.lifestyle,
+    this.billing,
+    this.checkDeviceLockAvailable,
+  });
+
+  final AuthenticationController auth;
+  final AccountBoundaryController accountBoundary;
+  final PreferencesController preferences;
+  final JourneyController? journeys;
+  final LifestyleController? lifestyle;
+  final BillingController? billing;
+  final Future<bool> Function()? checkDeviceLockAvailable;
+
+  @override
+  State<_SnaparaShowcaseRouteHost> createState() =>
+      _SnaparaShowcaseRouteHostState();
+}
+
+class _SnaparaShowcaseRouteHostState extends State<_SnaparaShowcaseRouteHost> {
+  late final SnaparaShowcaseController _controller = SnaparaShowcaseController(
+    authGateway: AuthenticationControllerAdapter(widget.auth),
+    vaultGateway: VaultLockControllerAdapter(
+      preferences: widget.preferences,
+      checkDeviceLockAvailable: widget.checkDeviceLockAvailable,
+    ),
+    progressRepository: ProgressNutritionControllerAdapter(
+      journeys: widget.journeys,
+      lifestyle: widget.lifestyle,
+    ),
+    billingGateway: BillingControllerAdapter(
+      accountBoundary: widget.accountBoundary,
+      billing: widget.billing,
+    ),
+  )..loadAll();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _controller,
+      builder: (context, _) {
+        final state = _controller.viewState;
+        if (state == SnaparaViewStateKind.loading ||
+            state == SnaparaViewStateKind.appCheckError ||
+            state == SnaparaViewStateKind.networkError) {
+          return Scaffold(
+            backgroundColor: const Color(0xFF000000),
+            body: SnaparaStateView(
+              kind: state!,
+              onRetry: _controller.loadAll,
+            ),
+          );
+        }
+        return const SnaparaShowcaseShell();
+      },
+    );
+  }
 }
 
 Widget _guardedFoodRoute(
