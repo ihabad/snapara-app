@@ -3206,6 +3206,134 @@
   "@authBackToLogIn": {
     "description": "Link returning from recovery screens to Log In."
   },
+  "authPasswordResetLinkHint": "We send a password reset link to your email. Open the link in your inbox to set a new password—no numeric code is required.",
+  "@authPasswordResetLinkHint": {
+    "description": "Helper text on Forgot Password explaining that password reset uses an email link."
+  },
+  "authPasswordResetVerifyLinkBanner": "Reset via email link: open the password reset link sent to your inbox, then return to Log In. Only enter a 6-digit code below if your email includes one.",
+  "@authPasswordResetVerifyLinkBanner": {
+    "description": "Inline banner on Password Reset Verify explaining the email-link reset flow."
+  },
+  "v2TabMirror": "Mirror",
+  "@v2TabMirror": {
+    "description": "Snapara 2.0 navigation tab 1: Mirror."
+  },
+  "v2TabCapture": "Capture",
+  "@v2TabCapture": {
+    "description": "Snapara 2.0 navigation tab 2: Capture."
+  },
+  "v2TabChapters": "Chapters",
+  "@v2TabChapters": {
+    "description": "Snapara 2.0 navigation tab 3: Chapters."
+  },
+  "v2TabIntelligence": "Intelligence",
+  "@v2TabIntelligence": {
+    "description": "Snapara 2.0 navigation tab 4: Intelligence."
+  },
+  "v2TabMe": "Me",
+  "@v2TabMe": {
+    "description": "Snapara 2.0 navigation tab 5: Me."
+  },
+  "v2SplashTagline": "Your life. Your progress. Your story.",
+  "@v2SplashTagline": {
+    "description": "Snapara 2.0 Splash screen tagline."
+  },
+  "v2SplashVaultStatus": "Private by design. Personal by nature.",
+  "@v2SplashVaultStatus": {
+    "description": "Snapara 2.0 Splash screen status line."
+  },
+  "v2WelcomePrivacyBadge": "On-device encrypted vault",
+  "@v2WelcomePrivacyBadge": {
+    "description": "Snapara 2.0 Welcome privacy badge."
+  },
+  "v2WelcomeHeadline": "Your transformation,\nunderstood\nthrough time.",
+  "@v2WelcomeHeadline": {
+    "description": "Snapara 2.0 Welcome hero headline."
+  },
+  "v2WelcomeSubtitle": "Organize progress photos, chapters, and personal trends privately on your device.",
+  "@v2WelcomeSubtitle": {
+    "description": "Snapara 2.0 Welcome hero subtitle."
+  },
+  "v2WelcomeShellPreviewTitle": "Five focused spaces",
+  "@v2WelcomeShellPreviewTitle": {
+    "description": "Snapara 2.0 Welcome 5-tab preview heading."
+  },
+  "v2WelcomeGetStarted": "Begin",
+  "@v2WelcomeGetStarted": {
+    "description": "Snapara 2.0 Welcome primary CTA."
+  },
+  "v2WelcomeDemoTourAction": "Explore Demo Archive Tour",
+  "@v2WelcomeDemoTourAction": {
+    "description": "Snapara 2.0 Welcome secondary CTA to open Demo Archive Tour."
+  },
+  "v2WelcomeSignInAction": "I already have an account",
+  "@v2WelcomeSignInAction": {
+    "description": "Snapara 2.0 Welcome link to sign in."
+  },
+  "v2DemoTourTitle": "Explore\nSnapara",
+  "@v2DemoTourTitle": {
+    "description": "Snapara 2.0 Demo Archive Tour page title."
+  },
+  "v2DemoIsolatedBadge": "DEMO ARCHIVE",
+  "@v2DemoIsolatedBadge": {
+    "description": "Badge identifying the Demo Archive Tour as isolated sample data."
+  },
+  "v2DemoTourSubtitle": "Preview all five Snapara 2.0 spaces using isolated sample data before creating your private vault.",
+  "@v2DemoTourSubtitle": {
+    "description": "Snapara 2.0 Demo Archive Tour subtitle."
+  },
+  "v2DemoTabMirrorBody": "Compare aligned snapshots side by side and review visual change with consistent framing.",
+  "@v2DemoTabMirrorBody": {
+    "description": "Demo tour description for Mirror tab."
+  },
+  "v2DemoTabCaptureBody": "Guided framing overlays and immutable original captures saved straight to your device vault.",
+  "@v2DemoTabCaptureBody": {
+    "description": "Demo tour description for Capture tab."
+  },
+  "v2DemoTabChaptersBody": "Group milestones, timelines, and AutoMovie recaps into clean personal chapters.",
+  "@v2DemoTabChaptersBody": {
+    "description": "Demo tour description for Chapters tab."
+  },
+  "v2DemoTabIntelligenceBody": "Private on-device trends across habits, weight, and lifestyle signals—never uploaded.",
+  "@v2DemoTabIntelligenceBody": {
+    "description": "Demo tour description for Intelligence tab."
+  },
+  "v2DemoTabMeBody": "Control vault lock, encrypted backups, language, and account security from one place.",
+  "@v2DemoTabMeBody": {
+    "description": "Demo tour description for Me tab."
+  },
+  "v2DemoIsolationNotice": "Sample data only.\nNothing here is your archive.",
+  "@v2DemoIsolationNotice": {
+    "description": "Notice explaining demo isolation."
+  },
+  "v2DemoCreateAccountAction": "Start tour",
+  "@v2DemoCreateAccountAction": {
+    "description": "CTA from Demo Archive Tour to Age & Account Creation."
+  },
+  "v2CreateAccountTitle": "Create your\nprivate archive.",
+  "@v2CreateAccountTitle": {
+    "description": "Snapara 2.0 Screen 04 title."
+  },
+  "v2CreateAccountSubtitle": "For adults 18 and older.",
+  "@v2CreateAccountSubtitle": {
+    "description": "Snapara 2.0 Screen 04 subtitle."
+  },
+  "v2CreateAccountNameLabel": "Display name (optional)",
+  "@v2CreateAccountNameLabel": {
+    "description": "Optional display name field label."
+  },
+  "v2CreateAccountAgeCheck": "I confirm I am 18 or older.",
+  "@v2CreateAccountAgeCheck": {
+    "description": "Age confirmation checkbox label."
+  },
+  "v2CreateAccountAgeRequired": "Please confirm that you are 18 or older before continuing.",
+  "@v2CreateAccountAgeRequired": {
+    "description": "Validation error when age confirmation checkbox is unchecked."
+  },
+  "v2CreateAccountSubmit": "Continue",
+  "@v2CreateAccountSubmit": {
+    "description": "Primary submit button on Age & Account Creation screen."
+  },
   "navHome": "Home",
   "@navHome": {
     "description": "Bottom navigation label for the Home tab."
@@ -5003,5 +5131,2746 @@
   "deleteAccountOAuthReauthGuidance": "For security, accounts signed in with Google or Apple require a fresh sign-in before deletion. Sign out, sign back in with your provider, and retry Delete Account.",
   "@deleteAccountOAuthReauthGuidance": {
     "description": "Guidance shown to Google or Apple OAuth-only accounts when account deletion requires fresh re-authentication."
+  },
+  "v2WelcomeFeatureArchive": "Living Body Archive",
+  "@v2WelcomeFeatureArchive": {
+    "description": "Snapara 2.0 Part 01 string for v2WelcomeFeatureArchive."
+  },
+  "v2WelcomeFeatureMirror": "Temporal Mirror",
+  "@v2WelcomeFeatureMirror": {
+    "description": "Snapara 2.0 Part 01 string for v2WelcomeFeatureMirror."
+  },
+  "v2WelcomeFeatureFilms": "Transformation Films",
+  "@v2WelcomeFeatureFilms": {
+    "description": "Snapara 2.0 Part 01 string for v2WelcomeFeatureFilms."
+  },
+  "v2DemoRowMirrorSubtitle": "See change through time",
+  "@v2DemoRowMirrorSubtitle": {
+    "description": "Snapara 2.0 Part 01 string for v2DemoRowMirrorSubtitle."
+  },
+  "v2DemoRowChaptersSubtitle": "Ask a question",
+  "@v2DemoRowChaptersSubtitle": {
+    "description": "Snapara 2.0 Part 01 string for v2DemoRowChaptersSubtitle."
+  },
+  "v2DemoRowIntelligenceSubtitle": "Evidence answers",
+  "@v2DemoRowIntelligenceSubtitle": {
+    "description": "Snapara 2.0 Part 01 string for v2DemoRowIntelligenceSubtitle."
+  },
+  "v2DemoRowFilmTitle": "Film",
+  "@v2DemoRowFilmTitle": {
+    "description": "Snapara 2.0 Part 01 string for v2DemoRowFilmTitle."
+  },
+  "v2DemoRowFilmSubtitle": "Tell your story",
+  "@v2DemoRowFilmSubtitle": {
+    "description": "Snapara 2.0 Part 01 string for v2DemoRowFilmSubtitle."
+  },
+  "v2DemoExitAction": "Exit demo",
+  "@v2DemoExitAction": {
+    "description": "Snapara 2.0 Part 01 string for v2DemoExitAction."
+  },
+  "v2CreateAccountStepLabel": "Step 1 of 4",
+  "@v2CreateAccountStepLabel": {
+    "description": "Snapara 2.0 Part 01 string for v2CreateAccountStepLabel."
+  },
+  "v2CreateAccountEmailHint": "you@example.com",
+  "@v2CreateAccountEmailHint": {
+    "description": "Snapara 2.0 Part 01 string for v2CreateAccountEmailHint."
+  },
+  "v2CreateAccountLegalPrefix": "By continuing you agree to the ",
+  "@v2CreateAccountLegalPrefix": {
+    "description": "Snapara 2.0 Part 01 string for v2CreateAccountLegalPrefix."
+  },
+  "v2CreateAccountLegalAnd": " and ",
+  "@v2CreateAccountLegalAnd": {
+    "description": "Snapara 2.0 Part 01 string for v2CreateAccountLegalAnd."
+  },
+  "v2VerifyEmailTitle": "Check your email",
+  "@v2VerifyEmailTitle": {
+    "description": "Snapara 2.0 Part 02 string for v2VerifyEmailTitle."
+  },
+  "v2VerifyEmailSubtitle": "We sent a 6 digit code to {email}",
+  "@v2VerifyEmailSubtitle": {
+    "description": "Subtitle on Screen 05 showing target email.",
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "v2VerifyEmailLinkNote": "We send a verification link to your email. Open the link in your inbox or enter your 6-digit code.",
+  "@v2VerifyEmailLinkNote": {
+    "description": "Snapara 2.0 Part 02 string for v2VerifyEmailLinkNote."
+  },
+  "v2VerifyEmailResendIn": "Resend code in {time}",
+  "@v2VerifyEmailResendIn": {
+    "description": "Countdown label before resending verification code.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "v2VerifyEmailResendAction": "Resend code",
+  "@v2VerifyEmailResendAction": {
+    "description": "Snapara 2.0 Part 02 string for v2VerifyEmailResendAction."
+  },
+  "v2VerifyEmailSubmit": "Verify email",
+  "@v2VerifyEmailSubmit": {
+    "description": "Snapara 2.0 Part 02 string for v2VerifyEmailSubmit."
+  },
+  "v2VerifyEmailIncompleteError": "Enter all 6 digits or open the verification link sent to your email.",
+  "@v2VerifyEmailIncompleteError": {
+    "description": "Snapara 2.0 Part 02 string for v2VerifyEmailIncompleteError."
+  },
+  "v2VerifyEmailChangeAction": "Change email address",
+  "@v2VerifyEmailChangeAction": {
+    "description": "Snapara 2.0 Part 02 string for v2VerifyEmailChangeAction."
+  },
+  "v2VerifyEmailSpamNote": "Check spam if the code does not arrive.",
+  "@v2VerifyEmailSpamNote": {
+    "description": "Snapara 2.0 Part 02 string for v2VerifyEmailSpamNote."
+  },
+  "v2PersonalizationTitle": "What matters\nto you?",
+  "@v2PersonalizationTitle": {
+    "description": "Snapara 2.0 Part 02 string for v2PersonalizationTitle."
+  },
+  "v2PersonalizationSubtitle": "Select any. You can change this later.",
+  "@v2PersonalizationSubtitle": {
+    "description": "Snapara 2.0 Part 02 string for v2PersonalizationSubtitle."
+  },
+  "v2PersonalizationGoalFitness": "Fitness\nimprovement",
+  "@v2PersonalizationGoalFitness": {
+    "description": "Snapara 2.0 Part 02 string for v2PersonalizationGoalFitness."
+  },
+  "v2PersonalizationGoalStrength": "Strength",
+  "@v2PersonalizationGoalStrength": {
+    "description": "Snapara 2.0 Part 02 string for v2PersonalizationGoalStrength."
+  },
+  "v2PersonalizationGoalTransformation": "Transformation",
+  "@v2PersonalizationGoalTransformation": {
+    "description": "Snapara 2.0 Part 02 string for v2PersonalizationGoalTransformation."
+  },
+  "v2PersonalizationGoalConsistency": "Consistency",
+  "@v2PersonalizationGoalConsistency": {
+    "description": "Snapara 2.0 Part 02 string for v2PersonalizationGoalConsistency."
+  },
+  "v2PersonalizationGoalNutrition": "Nutrition",
+  "@v2PersonalizationGoalNutrition": {
+    "description": "Snapara 2.0 Part 02 string for v2PersonalizationGoalNutrition."
+  },
+  "v2PersonalizationGoalPhotos": "Progress\nphotos",
+  "@v2PersonalizationGoalPhotos": {
+    "description": "Snapara 2.0 Part 02 string for v2PersonalizationGoalPhotos."
+  },
+  "v2PersonalizationGoalSleep": "Sleep and\nrecovery",
+  "@v2PersonalizationGoalSleep": {
+    "description": "Snapara 2.0 Part 02 string for v2PersonalizationGoalSleep."
+  },
+  "v2PersonalizationGoalRoutine": "Maintain\nroutine",
+  "@v2PersonalizationGoalRoutine": {
+    "description": "Snapara 2.0 Part 02 string for v2PersonalizationGoalRoutine."
+  },
+  "v2PersonalizationSkip": "Skip for now",
+  "@v2PersonalizationSkip": {
+    "description": "Snapara 2.0 Part 02 string for v2PersonalizationSkip."
+  },
+  "v2PrivacyIntroTitle": "Private by design.\nPersonal by nature.",
+  "@v2PrivacyIntroTitle": {
+    "description": "Snapara 2.0 Part 02 string for v2PrivacyIntroTitle."
+  },
+  "v2PrivacyIntroRow1": "Photos stay on your device.",
+  "@v2PrivacyIntroRow1": {
+    "description": "Snapara 2.0 Part 02 string for v2PrivacyIntroRow1."
+  },
+  "v2PrivacyIntroRow2": "You choose what to import.",
+  "@v2PrivacyIntroRow2": {
+    "description": "Snapara 2.0 Part 02 string for v2PrivacyIntroRow2."
+  },
+  "v2PrivacyIntroRow3": "AI processing is explained before use.",
+  "@v2PrivacyIntroRow3": {
+    "description": "Snapara 2.0 Part 02 string for v2PrivacyIntroRow3."
+  },
+  "v2PrivacyIntroRow4": "Export or delete anytime.",
+  "@v2PrivacyIntroRow4": {
+    "description": "Snapara 2.0 Part 02 string for v2PrivacyIntroRow4."
+  },
+  "v2PrivacyIntroPermissionsNote": "Permissions are optional and requested only when needed.",
+  "@v2PrivacyIntroPermissionsNote": {
+    "description": "Snapara 2.0 Part 02 string for v2PrivacyIntroPermissionsNote."
+  },
+  "v2PrivacyIntroHowItWorks": "How privacy works",
+  "@v2PrivacyIntroHowItWorks": {
+    "description": "Snapara 2.0 Part 02 string for v2PrivacyIntroHowItWorks."
+  },
+  "v2MagicImportTitle": "Start with your\nstory.",
+  "@v2MagicImportTitle": {
+    "description": "Snapara 2.0 Part 02 string for v2MagicImportTitle."
+  },
+  "v2MagicImportSubtitle": "Select existing photos to build your archive.",
+  "@v2MagicImportSubtitle": {
+    "description": "Snapara 2.0 Part 02 string for v2MagicImportSubtitle."
+  },
+  "v2MagicImportCheckDate": "Check date",
+  "@v2MagicImportCheckDate": {
+    "description": "Snapara 2.0 Part 02 string for v2MagicImportCheckDate."
+  },
+  "v2MagicImportSelectionNotice": "Only selected photos are imported.",
+  "@v2MagicImportSelectionNotice": {
+    "description": "Snapara 2.0 Part 02 string for v2MagicImportSelectionNotice."
+  },
+  "v2MagicImportAction": "Import {count} photos",
+  "@v2MagicImportAction": {
+    "description": "Primary CTA on Screen 08 showing selected photo count.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v2MagicImportNoneSelectedError": "Select at least one photo to import, or skip for now.",
+  "@v2MagicImportNoneSelectedError": {
+    "description": "Snapara 2.0 Part 02 string for v2MagicImportNoneSelectedError."
+  },
+  "v2ImportReviewTitle": "Review import",
+  "@v2ImportReviewTitle": {
+    "description": "Snapara 2.0 Part 03 string for v2ImportReviewTitle."
+  },
+  "v2ImportReviewSelectedCount": "{count} photos selected",
+  "@v2ImportReviewSelectedCount": {
+    "description": "Selected photo count subtitle on Screen 09.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v2ImportReviewPossibleDuplicate": "Possible duplicate",
+  "@v2ImportReviewPossibleDuplicate": {
+    "description": "Snapara 2.0 Part 03 string for v2ImportReviewPossibleDuplicate."
+  },
+  "v2ImportReviewTwoPhotos": "2 photos",
+  "@v2ImportReviewTwoPhotos": {
+    "description": "Snapara 2.0 Part 03 string for v2ImportReviewTwoPhotos."
+  },
+  "v2ImportReviewKeepBoth": "Keep both",
+  "@v2ImportReviewKeepBoth": {
+    "description": "Snapara 2.0 Part 03 string for v2ImportReviewKeepBoth."
+  },
+  "v2ImportReviewRemoveOne": "Remove one",
+  "@v2ImportReviewRemoveOne": {
+    "description": "Snapara 2.0 Part 03 string for v2ImportReviewRemoveOne."
+  },
+  "v2ImportReviewCheckDate": "Check date",
+  "@v2ImportReviewCheckDate": {
+    "description": "Snapara 2.0 Part 03 string for v2ImportReviewCheckDate."
+  },
+  "v2ImportReviewChange": "Change",
+  "@v2ImportReviewChange": {
+    "description": "Snapara 2.0 Part 03 string for v2ImportReviewChange."
+  },
+  "v2ImportReviewNowQuestion": "Now?",
+  "@v2ImportReviewNowQuestion": {
+    "description": "Snapara 2.0 Part 03 string for v2ImportReviewNowQuestion."
+  },
+  "v2ImportReviewReadyToImport": "Ready to import",
+  "@v2ImportReviewReadyToImport": {
+    "description": "Snapara 2.0 Part 03 string for v2ImportReviewReadyToImport."
+  },
+  "v2ImportReviewNeedsReview": "Needs review",
+  "@v2ImportReviewNeedsReview": {
+    "description": "Snapara 2.0 Part 03 string for v2ImportReviewNeedsReview."
+  },
+  "v2ImportReviewOriginalsPreserved": "Originals preserved",
+  "@v2ImportReviewOriginalsPreserved": {
+    "description": "Snapara 2.0 Part 03 string for v2ImportReviewOriginalsPreserved."
+  },
+  "v2ImportReviewYes": "Yes",
+  "@v2ImportReviewYes": {
+    "description": "Snapara 2.0 Part 03 string for v2ImportReviewYes."
+  },
+  "v2ImportReviewBackToSelection": "Back to selection",
+  "@v2ImportReviewBackToSelection": {
+    "description": "Snapara 2.0 Part 03 string for v2ImportReviewBackToSelection."
+  },
+  "v2ConnectHealthTitle": "Connect your\nrecords.",
+  "@v2ConnectHealthTitle": {
+    "description": "Snapara 2.0 Part 03 string for v2ConnectHealthTitle."
+  },
+  "v2ConnectHealthSubtitle": "Read only. Disconnect anytime.",
+  "@v2ConnectHealthSubtitle": {
+    "description": "Snapara 2.0 Part 03 string for v2ConnectHealthSubtitle."
+  },
+  "v2ConnectHealthAppleHealth": "Apple Health",
+  "@v2ConnectHealthAppleHealth": {
+    "description": "Snapara 2.0 Part 03 string for v2ConnectHealthAppleHealth."
+  },
+  "v2ConnectHealthNotConnected": "Not connected",
+  "@v2ConnectHealthNotConnected": {
+    "description": "Snapara 2.0 Part 03 string for v2ConnectHealthNotConnected."
+  },
+  "v2ConnectHealthMetricsSummary": "Activity, sleep and weight.",
+  "@v2ConnectHealthMetricsSummary": {
+    "description": "Snapara 2.0 Part 03 string for v2ConnectHealthMetricsSummary."
+  },
+  "v2ConnectHealthActivity": "Activity",
+  "@v2ConnectHealthActivity": {
+    "description": "Snapara 2.0 Part 03 string for v2ConnectHealthActivity."
+  },
+  "v2ConnectHealthSleep": "Sleep",
+  "@v2ConnectHealthSleep": {
+    "description": "Snapara 2.0 Part 03 string for v2ConnectHealthSleep."
+  },
+  "v2ConnectHealthWeight": "Weight",
+  "@v2ConnectHealthWeight": {
+    "description": "Snapara 2.0 Part 03 string for v2ConnectHealthWeight."
+  },
+  "v2ConnectHealthHeartRate": "Heart rate",
+  "@v2ConnectHealthHeartRate": {
+    "description": "Snapara 2.0 Part 03 string for v2ConnectHealthHeartRate."
+  },
+  "v2ConnectHealthWearableTitle": "Supported wearable",
+  "@v2ConnectHealthWearableTitle": {
+    "description": "Snapara 2.0 Part 03 string for v2ConnectHealthWearableTitle."
+  },
+  "v2ConnectHealthWearableSubtitle": "Connect later in Settings",
+  "@v2ConnectHealthWearableSubtitle": {
+    "description": "Snapara 2.0 Part 03 string for v2ConnectHealthWearableSubtitle."
+  },
+  "v2ConnectHealthAction": "Connect Apple Health",
+  "@v2ConnectHealthAction": {
+    "description": "Snapara 2.0 Part 03 string for v2ConnectHealthAction."
+  },
+  "v2ConnectHealthNotNow": "Not now",
+  "@v2ConnectHealthNotNow": {
+    "description": "Snapara 2.0 Part 03 string for v2ConnectHealthNotNow."
+  },
+  "v2HealthDetailConnected": "Connected",
+  "@v2HealthDetailConnected": {
+    "description": "Snapara 2.0 Part 03 string for v2HealthDetailConnected."
+  },
+  "v2HealthDetailReadOnly": "Read only",
+  "@v2HealthDetailReadOnly": {
+    "description": "Snapara 2.0 Part 03 string for v2HealthDetailReadOnly."
+  },
+  "v2HealthDetailLastSync": "Last sync: {time}",
+  "@v2HealthDetailLastSync": {
+    "description": "Last sync timestamp label on Screen 11.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "v2HealthDetailPermissions": "Permissions",
+  "@v2HealthDetailPermissions": {
+    "description": "Snapara 2.0 Part 03 string for v2HealthDetailPermissions."
+  },
+  "v2HealthDetailSourcePriority": "Source priority",
+  "@v2HealthDetailSourcePriority": {
+    "description": "Snapara 2.0 Part 03 string for v2HealthDetailSourcePriority."
+  },
+  "v2HealthDetailManualEntry": "Manual entry",
+  "@v2HealthDetailManualEntry": {
+    "description": "Snapara 2.0 Part 03 string for v2HealthDetailManualEntry."
+  },
+  "v2HealthDetailReadOnlyNote": "Snapara never writes to Apple Health without permission.",
+  "@v2HealthDetailReadOnlyNote": {
+    "description": "Snapara 2.0 Part 03 string for v2HealthDetailReadOnlyNote."
+  },
+  "v2HealthDetailSyncNow": "Sync now",
+  "@v2HealthDetailSyncNow": {
+    "description": "Snapara 2.0 Part 03 string for v2HealthDetailSyncNow."
+  },
+  "v2HealthDetailDisconnect": "Disconnect",
+  "@v2HealthDetailDisconnect": {
+    "description": "Snapara 2.0 Part 03 string for v2HealthDetailDisconnect."
+  },
+  "v2BaselineTitle": "Your starting point.",
+  "@v2BaselineTitle": {
+    "description": "Snapara 2.0 Part 03 string for v2BaselineTitle."
+  },
+  "v2BaselineSubtitle": "Everything here is optional.",
+  "@v2BaselineSubtitle": {
+    "description": "Snapara 2.0 Part 03 string for v2BaselineSubtitle."
+  },
+  "v2BaselineAddFirstPhoto": "Add a first photo",
+  "@v2BaselineAddFirstPhoto": {
+    "description": "Snapara 2.0 Part 03 string for v2BaselineAddFirstPhoto."
+  },
+  "v2BaselineOptional": "Optional",
+  "@v2BaselineOptional": {
+    "description": "Snapara 2.0 Part 03 string for v2BaselineOptional."
+  },
+  "v2BaselineWeightKg": "Weight kg",
+  "@v2BaselineWeightKg": {
+    "description": "Snapara 2.0 Part 03 string for v2BaselineWeightKg."
+  },
+  "v2BaselineHeightCm": "Height cm",
+  "@v2BaselineHeightCm": {
+    "description": "Snapara 2.0 Part 03 string for v2BaselineHeightCm."
+  },
+  "v2BaselineYourGoal": "Your goal",
+  "@v2BaselineYourGoal": {
+    "description": "Snapara 2.0 Part 03 string for v2BaselineYourGoal."
+  },
+  "v2BaselineGoalConsistency": "Build consistency",
+  "@v2BaselineGoalConsistency": {
+    "description": "Snapara 2.0 Part 03 string for v2BaselineGoalConsistency."
+  },
+  "v2BaselineGoalFitness": "Improve fitness",
+  "@v2BaselineGoalFitness": {
+    "description": "Snapara 2.0 Part 03 string for v2BaselineGoalFitness."
+  },
+  "v2BaselineGoalRoutine": "Maintain routine",
+  "@v2BaselineGoalRoutine": {
+    "description": "Snapara 2.0 Part 03 string for v2BaselineGoalRoutine."
+  },
+  "v2BaselinePersonalNote": "Personal note (optional)",
+  "@v2BaselinePersonalNote": {
+    "description": "Snapara 2.0 Part 03 string for v2BaselinePersonalNote."
+  },
+  "v2BaselineNoteHint": "Add a note for yourself...",
+  "@v2BaselineNoteHint": {
+    "description": "Snapara 2.0 Part 03 string for v2BaselineNoteHint."
+  },
+  "v2BaselineEnterSnapara": "Enter Snapara",
+  "@v2BaselineEnterSnapara": {
+    "description": "Snapara 2.0 Part 03 string for v2BaselineEnterSnapara."
+  },
+  "v2BaselineSkipSetup": "Skip setup",
+  "@v2BaselineSkipSetup": {
+    "description": "Snapara 2.0 Part 03 string for v2BaselineSkipSetup."
+  },
+  "v2EmptyMirrorSubtitle": "Your archive starts here.",
+  "@v2EmptyMirrorSubtitle": {
+    "description": "Snapara 2.0 Part 04 string for v2EmptyMirrorSubtitle."
+  },
+  "v2EmptyMirrorHeadline": "Your first chapter\nbegins with one photo.",
+  "@v2EmptyMirrorHeadline": {
+    "description": "Snapara 2.0 Part 04 string for v2EmptyMirrorHeadline."
+  },
+  "v2EmptyMirrorCaption": "Capture today, import your history,\nor explore a demo archive.",
+  "@v2EmptyMirrorCaption": {
+    "description": "Snapara 2.0 Part 04 string for v2EmptyMirrorCaption."
+  },
+  "v2EmptyMirrorAddFirstPhoto": "Add first photo",
+  "@v2EmptyMirrorAddFirstPhoto": {
+    "description": "Snapara 2.0 Part 04 string for v2EmptyMirrorAddFirstPhoto."
+  },
+  "v2EmptyMirrorImportHistory": "Import history",
+  "@v2EmptyMirrorImportHistory": {
+    "description": "Snapara 2.0 Part 04 string for v2EmptyMirrorImportHistory."
+  },
+  "v2EmptyMirrorExploreDemo": "Explore demo archive",
+  "@v2EmptyMirrorExploreDemo": {
+    "description": "Snapara 2.0 Part 04 string for v2EmptyMirrorExploreDemo."
+  },
+  "v2CameraPermTitle": "Camera access",
+  "@v2CameraPermTitle": {
+    "description": "Snapara 2.0 Part 04 string for v2CameraPermTitle."
+  },
+  "v2CameraPermSubtitle": "Guided captures need your camera.",
+  "@v2CameraPermSubtitle": {
+    "description": "Snapara 2.0 Part 04 string for v2CameraPermSubtitle."
+  },
+  "v2CameraPermRow1": "Pose and framing guidance",
+  "@v2CameraPermRow1": {
+    "description": "Snapara 2.0 Part 04 string for v2CameraPermRow1."
+  },
+  "v2CameraPermRow2": "Lighting and distance feedback",
+  "@v2CameraPermRow2": {
+    "description": "Snapara 2.0 Part 04 string for v2CameraPermRow2."
+  },
+  "v2CameraPermRow3": "Previous photo ghost overlay",
+  "@v2CameraPermRow3": {
+    "description": "Snapara 2.0 Part 04 string for v2CameraPermRow3."
+  },
+  "v2CameraPermPrivacyNotice": "Photos stay on your device unless you choose to share.",
+  "@v2CameraPermPrivacyNotice": {
+    "description": "Snapara 2.0 Part 04 string for v2CameraPermPrivacyNotice."
+  },
+  "v2CameraPermAllow": "Allow camera",
+  "@v2CameraPermAllow": {
+    "description": "Snapara 2.0 Part 04 string for v2CameraPermAllow."
+  },
+  "v2CameraPermImportInstead": "Import instead",
+  "@v2CameraPermImportInstead": {
+    "description": "Snapara 2.0 Part 04 string for v2CameraPermImportInstead."
+  },
+  "v2CaptureFrameFront": "Front",
+  "@v2CaptureFrameFront": {
+    "description": "Snapara 2.0 Part 04 string for v2CaptureFrameFront."
+  },
+  "v2CaptureFrameSide": "Side",
+  "@v2CaptureFrameSide": {
+    "description": "Snapara 2.0 Part 04 string for v2CaptureFrameSide."
+  },
+  "v2CaptureFrameBack": "Back",
+  "@v2CaptureFrameBack": {
+    "description": "Snapara 2.0 Part 04 string for v2CaptureFrameBack."
+  },
+  "v2CaptureStatusLightingGood": "Lighting Good",
+  "@v2CaptureStatusLightingGood": {
+    "description": "Snapara 2.0 Part 04 string for v2CaptureStatusLightingGood."
+  },
+  "v2CaptureStatusPoseAligned": "Pose Aligned",
+  "@v2CaptureStatusPoseAligned": {
+    "description": "Snapara 2.0 Part 04 string for v2CaptureStatusPoseAligned."
+  },
+  "v2CaptureStatusDistanceGood": "Distance Good",
+  "@v2CaptureStatusDistanceGood": {
+    "description": "Snapara 2.0 Part 04 string for v2CaptureStatusDistanceGood."
+  },
+  "v2CaptureGhostLabel": "Previous photo ghost",
+  "@v2CaptureGhostLabel": {
+    "description": "Snapara 2.0 Part 04 string for v2CaptureGhostLabel."
+  },
+  "v2CaptureMatchFramingHint": "Match your previous framing",
+  "@v2CaptureMatchFramingHint": {
+    "description": "Snapara 2.0 Part 04 string for v2CaptureMatchFramingHint."
+  },
+  "v2ReviewCaptureTitle": "Review capture",
+  "@v2ReviewCaptureTitle": {
+    "description": "Snapara 2.0 Part 04 string for v2ReviewCaptureTitle."
+  },
+  "v2ReviewQualityLighting": "Lighting",
+  "@v2ReviewQualityLighting": {
+    "description": "Snapara 2.0 Part 04 string for v2ReviewQualityLighting."
+  },
+  "v2ReviewQualityFraming": "Framing",
+  "@v2ReviewQualityFraming": {
+    "description": "Snapara 2.0 Part 04 string for v2ReviewQualityFraming."
+  },
+  "v2ReviewQualityPose": "Pose",
+  "@v2ReviewQualityPose": {
+    "description": "Snapara 2.0 Part 04 string for v2ReviewQualityPose."
+  },
+  "v2ReviewQualityDistance": "Distance",
+  "@v2ReviewQualityDistance": {
+    "description": "Snapara 2.0 Part 04 string for v2ReviewQualityDistance."
+  },
+  "v2ReviewQualityGood": "Good",
+  "@v2ReviewQualityGood": {
+    "description": "Snapara 2.0 Part 04 string for v2ReviewQualityGood."
+  },
+  "v2ReviewQualityAligned": "Aligned",
+  "@v2ReviewQualityAligned": {
+    "description": "Snapara 2.0 Part 04 string for v2ReviewQualityAligned."
+  },
+  "v2ReviewQualitySimilar": "Similar",
+  "@v2ReviewQualitySimilar": {
+    "description": "Snapara 2.0 Part 04 string for v2ReviewQualitySimilar."
+  },
+  "v2ProofSealTitle": "Proof Seal",
+  "@v2ProofSealTitle": {
+    "description": "Snapara 2.0 Part 04 string for v2ProofSealTitle."
+  },
+  "v2ProofSealVerified": "Verified",
+  "@v2ProofSealVerified": {
+    "description": "Snapara 2.0 Part 04 string for v2ProofSealVerified."
+  },
+  "v2ProofSealOriginalPreserved": "Originals preserved",
+  "@v2ProofSealOriginalPreserved": {
+    "description": "Snapara 2.0 Part 04 string for v2ProofSealOriginalPreserved."
+  },
+  "v2ProofSealIntegrityNote": "Proof Seal shows the file has not changed since recording.",
+  "@v2ProofSealIntegrityNote": {
+    "description": "Snapara 2.0 Part 04 string for v2ProofSealIntegrityNote."
+  },
+  "v2ReviewSaveToArchive": "Save to Archive",
+  "@v2ReviewSaveToArchive": {
+    "description": "Snapara 2.0 Part 04 string for v2ReviewSaveToArchive."
+  },
+  "v2ReviewRetake": "Retake",
+  "@v2ReviewRetake": {
+    "description": "Snapara 2.0 Part 04 string for v2ReviewRetake."
+  },
+  "v2MirrorDemoArchiveBadge": "Demo archive",
+  "@v2MirrorDemoArchiveBadge": {
+    "description": "Snapara 2.0 Part 05 string for v2MirrorDemoArchiveBadge."
+  },
+  "v2MirrorCaptureTag": "Snapara capture",
+  "@v2MirrorCaptureTag": {
+    "description": "Snapara 2.0 Part 05 string for v2MirrorCaptureTag."
+  },
+  "v2MirrorImportedPhotoTag": "Imported photo",
+  "@v2MirrorImportedPhotoTag": {
+    "description": "Snapara 2.0 Part 05 string for v2MirrorImportedPhotoTag."
+  },
+  "v2MirrorRecordedStatus": "Recorded",
+  "@v2MirrorRecordedStatus": {
+    "description": "Snapara 2.0 Part 05 string for v2MirrorRecordedStatus."
+  },
+  "v2MirrorSessionsCount": "4 sessions",
+  "@v2MirrorSessionsCount": {
+    "description": "Snapara 2.0 Part 05 string for v2MirrorSessionsCount."
+  },
+  "v2MirrorCompareAction": "Compare",
+  "@v2MirrorCompareAction": {
+    "description": "Snapara 2.0 Part 05 string for v2MirrorCompareAction."
+  },
+  "v2MirrorCreateFilmAction": "Create film",
+  "@v2MirrorCreateFilmAction": {
+    "description": "Snapara 2.0 Part 05 string for v2MirrorCreateFilmAction."
+  },
+  "v2ComparePickerTitle": "Choose comparison",
+  "@v2ComparePickerTitle": {
+    "description": "Snapara 2.0 Part 05 string for v2ComparePickerTitle."
+  },
+  "v2ComparePickerSubtitle": "Comparable photos give clearer evidence.",
+  "@v2ComparePickerSubtitle": {
+    "description": "Snapara 2.0 Part 05 string for v2ComparePickerSubtitle."
+  },
+  "v2CompareQualityPreview": "Quality preview",
+  "@v2CompareQualityPreview": {
+    "description": "Snapara 2.0 Part 05 string for v2CompareQualityPreview."
+  },
+  "v2CompareHighMatch": "High match",
+  "@v2CompareHighMatch": {
+    "description": "Snapara 2.0 Part 05 string for v2CompareHighMatch."
+  },
+  "v2ComparePhotosAction": "Compare photos",
+  "@v2ComparePhotosAction": {
+    "description": "Snapara 2.0 Part 05 string for v2ComparePhotosAction."
+  },
+  "v2CompareFindBestMatch": "Find best match",
+  "@v2CompareFindBestMatch": {
+    "description": "Snapara 2.0 Part 05 string for v2CompareFindBestMatch."
+  },
+  "v2CompareHeaderSubtitle": "Same framing, real records.",
+  "@v2CompareHeaderSubtitle": {
+    "description": "Snapara 2.0 Part 05 string for v2CompareHeaderSubtitle."
+  },
+  "v2CompareQualityCardTitle": "Comparison quality",
+  "@v2CompareQualityCardTitle": {
+    "description": "Snapara 2.0 Part 05 string for v2CompareQualityCardTitle."
+  },
+  "v2CompareConditionsConsistent": "Conditions consistent",
+  "@v2CompareConditionsConsistent": {
+    "description": "Snapara 2.0 Part 05 string for v2CompareConditionsConsistent."
+  },
+  "v2CompareNoiseFloorCaveat": "Photos alone do not prove body composition change.",
+  "@v2CompareNoiseFloorCaveat": {
+    "description": "Snapara 2.0 Part 05 string for v2CompareNoiseFloorCaveat."
+  },
+  "v2CompareChangeDates": "Change dates",
+  "@v2CompareChangeDates": {
+    "description": "Snapara 2.0 Part 05 string for v2CompareChangeDates."
+  },
+  "v2PhotoDetailMorning": "Morning",
+  "@v2PhotoDetailMorning": {
+    "description": "Snapara 2.0 Part 05 string for v2PhotoDetailMorning."
+  },
+  "v2PhotoDetailProofVerified": "Proof Seal verified",
+  "@v2PhotoDetailProofVerified": {
+    "description": "Snapara 2.0 Part 05 string for v2PhotoDetailProofVerified."
+  },
+  "v2PhotoDetailChapterLabel": "Chapter",
+  "@v2PhotoDetailChapterLabel": {
+    "description": "Snapara 2.0 Part 05 string for v2PhotoDetailChapterLabel."
+  },
+  "v2PhotoDetailNoteLabel": "Note",
+  "@v2PhotoDetailNoteLabel": {
+    "description": "Snapara 2.0 Part 05 string for v2PhotoDetailNoteLabel."
+  },
+  "v2PhotoDetailMorningCapture": "Morning capture",
+  "@v2PhotoDetailMorningCapture": {
+    "description": "Snapara 2.0 Part 05 string for v2PhotoDetailMorningCapture."
+  },
+  "v2PhotoDetailHideAction": "Hide",
+  "@v2PhotoDetailHideAction": {
+    "description": "Snapara 2.0 Part 05 string for v2PhotoDetailHideAction."
+  },
+  "v2PhotoDetailShareAction": "Share",
+  "@v2PhotoDetailShareAction": {
+    "description": "Snapara 2.0 Part 05 string for v2PhotoDetailShareAction."
+  },
+  "v2TimelineTitle": "Timeline",
+  "@v2TimelineTitle": {
+    "description": "Snapara 2.0 Part 06 string for v2TimelineTitle."
+  },
+  "v2TimelineSubtitle": "Your archive through time.",
+  "@v2TimelineSubtitle": {
+    "description": "Snapara 2.0 Part 06 string for v2TimelineSubtitle."
+  },
+  "v2FilterAll": "All",
+  "@v2FilterAll": {
+    "description": "Snapara 2.0 Part 06 string for v2FilterAll."
+  },
+  "v2FilterPhotos": "Photos",
+  "@v2FilterPhotos": {
+    "description": "Snapara 2.0 Part 06 string for v2FilterPhotos."
+  },
+  "v2FilterRecords": "Records",
+  "@v2FilterRecords": {
+    "description": "Snapara 2.0 Part 06 string for v2FilterRecords."
+  },
+  "v2FilterFilms": "Films",
+  "@v2FilterFilms": {
+    "description": "Snapara 2.0 Part 06 string for v2FilterFilms."
+  },
+  "v2TimelineWeightRecorded": "Weight recorded",
+  "@v2TimelineWeightRecorded": {
+    "description": "Snapara 2.0 Part 06 string for v2TimelineWeightRecorded."
+  },
+  "v2TimelineChapterSleepRoutine": "Sleep Routine",
+  "@v2TimelineChapterSleepRoutine": {
+    "description": "Snapara 2.0 Part 06 string for v2TimelineChapterSleepRoutine."
+  },
+  "v2TimelineCompleted": "completed",
+  "@v2TimelineCompleted": {
+    "description": "Snapara 2.0 Part 06 string for v2TimelineCompleted."
+  },
+  "v2TimelineSessionsRecorded": "16 sessions recorded",
+  "@v2TimelineSessionsRecorded": {
+    "description": "Snapara 2.0 Part 06 string for v2TimelineSessionsRecorded."
+  },
+  "v2CaptureHistoryTitle": "Capture history",
+  "@v2CaptureHistoryTitle": {
+    "description": "Snapara 2.0 Part 06 string for v2CaptureHistoryTitle."
+  },
+  "v2CaptureHistoryCompareSelected": "Compare selected",
+  "@v2CaptureHistoryCompareSelected": {
+    "description": "Snapara 2.0 Part 06 string for v2CaptureHistoryCompareSelected."
+  },
+  "v2ArchiveSearchTitle": "Search",
+  "@v2ArchiveSearchTitle": {
+    "description": "Snapara 2.0 Part 06 string for v2ArchiveSearchTitle."
+  },
+  "v2ArchiveSearchSubtitle": "Find anything in your archive.",
+  "@v2ArchiveSearchSubtitle": {
+    "description": "Snapara 2.0 Part 06 string for v2ArchiveSearchSubtitle."
+  },
+  "v2ArchiveSearchHint": "Search your archive",
+  "@v2ArchiveSearchHint": {
+    "description": "Snapara 2.0 Part 06 string for v2ArchiveSearchHint."
+  },
+  "v2ArchiveSearchRecent": "Recent",
+  "@v2ArchiveSearchRecent": {
+    "description": "Snapara 2.0 Part 06 string for v2ArchiveSearchRecent."
+  },
+  "v2ArchiveSearchSeeAll": "See all",
+  "@v2ArchiveSearchSeeAll": {
+    "description": "Snapara 2.0 Part 06 string for v2ArchiveSearchSeeAll."
+  },
+  "v2ArchiveSearchConsistencyChapter": "Consistency Chapter",
+  "@v2ArchiveSearchConsistencyChapter": {
+    "description": "Snapara 2.0 Part 06 string for v2ArchiveSearchConsistencyChapter."
+  },
+  "v2ArchiveSearchFrontPhoto": "Front photo",
+  "@v2ArchiveSearchFrontPhoto": {
+    "description": "Snapara 2.0 Part 06 string for v2ArchiveSearchFrontPhoto."
+  },
+  "v2ArchiveSearchSleepReport": "Sleep Routine report",
+  "@v2ArchiveSearchSleepReport": {
+    "description": "Snapara 2.0 Part 06 string for v2ArchiveSearchSleepReport."
+  },
+  "v2ArchiveSearchJourneyFilm": "48 Week Journey film",
+  "@v2ArchiveSearchJourneyFilm": {
+    "description": "Snapara 2.0 Part 06 string for v2ArchiveSearchJourneyFilm."
+  },
+  "v2ArchiveSearchBrowseByYear": "Browse by year",
+  "@v2ArchiveSearchBrowseByYear": {
+    "description": "Snapara 2.0 Part 06 string for v2ArchiveSearchBrowseByYear."
+  },
+  "v2MetadataEditTitle": "Edit details",
+  "@v2MetadataEditTitle": {
+    "description": "Snapara 2.0 Part 06 string for v2MetadataEditTitle."
+  },
+  "v2MetadataSourceLabel": "Source",
+  "@v2MetadataSourceLabel": {
+    "description": "Snapara 2.0 Part 06 string for v2MetadataSourceLabel."
+  },
+  "v2MetadataOriginalCannotEdit": "Original file cannot be edited",
+  "@v2MetadataOriginalCannotEdit": {
+    "description": "Snapara 2.0 Part 06 string for v2MetadataOriginalCannotEdit."
+  },
+  "v2MetadataSaveDetails": "Save details",
+  "@v2MetadataSaveDetails": {
+    "description": "Snapara 2.0 Part 06 string for v2MetadataSaveDetails."
+  },
+  "v2MetadataCancel": "Cancel",
+  "@v2MetadataCancel": {
+    "description": "Snapara 2.0 Part 06 string for v2MetadataCancel."
+  },
+  "v2ChaptersSubtitle": "Start with a question.",
+  "@v2ChaptersSubtitle": {
+    "description": "Snapara 2.0 Part 07 string for v2ChaptersSubtitle."
+  },
+  "v2ChaptersActiveBadge": "Active",
+  "@v2ChaptersActiveBadge": {
+    "description": "Snapara 2.0 Part 07 string for v2ChaptersActiveBadge."
+  },
+  "v2ChaptersConsistencyQuestion": "Can I train consistently for eight weeks?",
+  "@v2ChaptersConsistencyQuestion": {
+    "description": "Snapara 2.0 Part 07 string for v2ChaptersConsistencyQuestion."
+  },
+  "v2ChaptersProgressWeeks": "5 of 8 weeks",
+  "@v2ChaptersProgressWeeks": {
+    "description": "Snapara 2.0 Part 07 string for v2ChaptersProgressWeeks."
+  },
+  "v2ChaptersPlannedPhotos": "10 planned photos",
+  "@v2ChaptersPlannedPhotos": {
+    "description": "Snapara 2.0 Part 07 string for v2ChaptersPlannedPhotos."
+  },
+  "v2ChaptersCapturedCount": "8 captured",
+  "@v2ChaptersCapturedCount": {
+    "description": "Snapara 2.0 Part 07 string for v2ChaptersCapturedCount."
+  },
+  "v2ChaptersNextCaptureFri": "Next capture: Fri",
+  "@v2ChaptersNextCaptureFri": {
+    "description": "Snapara 2.0 Part 07 string for v2ChaptersNextCaptureFri."
+  },
+  "v2ChaptersCompletedLabel": "Completed",
+  "@v2ChaptersCompletedLabel": {
+    "description": "Snapara 2.0 Part 07 string for v2ChaptersCompletedLabel."
+  },
+  "v2ChaptersSupportedByEvidence": "Supported by available evidence",
+  "@v2ChaptersSupportedByEvidence": {
+    "description": "Snapara 2.0 Part 07 string for v2ChaptersSupportedByEvidence."
+  },
+  "v2ChaptersPausedLabel": "Paused",
+  "@v2ChaptersPausedLabel": {
+    "description": "Snapara 2.0 Part 07 string for v2ChaptersPausedLabel."
+  },
+  "v2ChaptersMorningWalks": "Morning Walks",
+  "@v2ChaptersMorningWalks": {
+    "description": "Snapara 2.0 Part 07 string for v2ChaptersMorningWalks."
+  },
+  "v2ChaptersResumeAction": "Resume",
+  "@v2ChaptersResumeAction": {
+    "description": "Snapara 2.0 Part 07 string for v2ChaptersResumeAction."
+  },
+  "v2ChaptersCreateAction": "Create chapter",
+  "@v2ChaptersCreateAction": {
+    "description": "Snapara 2.0 Part 07 string for v2ChaptersCreateAction."
+  },
+  "v2ChapterTemplatesTitle": "Chapter Templates",
+  "@v2ChapterTemplatesTitle": {
+    "description": "Snapara 2.0 Part 07 string for v2ChapterTemplatesTitle."
+  },
+  "v2ChapterTemplatesHeadline": "Start a chapter",
+  "@v2ChapterTemplatesHeadline": {
+    "description": "Snapara 2.0 Part 07 string for v2ChapterTemplatesHeadline."
+  },
+  "v2ChapterTemplatesSubtitle": "Choose a question or create your own.",
+  "@v2ChapterTemplatesSubtitle": {
+    "description": "Snapara 2.0 Part 07 string for v2ChapterTemplatesSubtitle."
+  },
+  "v2ChapterTemplateStrength": "Strength Progress",
+  "@v2ChapterTemplateStrength": {
+    "description": "Snapara 2.0 Part 07 string for v2ChapterTemplateStrength."
+  },
+  "v2ChapterTemplatePhotoJourney": "Photo Journey",
+  "@v2ChapterTemplatePhotoJourney": {
+    "description": "Snapara 2.0 Part 07 string for v2ChapterTemplatePhotoJourney."
+  },
+  "v2ChapterTemplateCustomTitle": "Create custom chapter",
+  "@v2ChapterTemplateCustomTitle": {
+    "description": "Snapara 2.0 Part 07 string for v2ChapterTemplateCustomTitle."
+  },
+  "v2ChapterTemplateCustomSubtitle": "Any duration, any schedule.",
+  "@v2ChapterTemplateCustomSubtitle": {
+    "description": "Snapara 2.0 Part 07 string for v2ChapterTemplateCustomSubtitle."
+  },
+  "v2CreateChapterNameLabel": "Chapter name",
+  "@v2CreateChapterNameLabel": {
+    "description": "Snapara 2.0 Part 07 string for v2CreateChapterNameLabel."
+  },
+  "v2CreateChapterQuestionLabel": "Your question",
+  "@v2CreateChapterQuestionLabel": {
+    "description": "Snapara 2.0 Part 07 string for v2CreateChapterQuestionLabel."
+  },
+  "v2CreateChapterDurationLabel": "Duration weeks",
+  "@v2CreateChapterDurationLabel": {
+    "description": "Snapara 2.0 Part 07 string for v2CreateChapterDurationLabel."
+  },
+  "v2CreateChapterCustomChip": "Custom",
+  "@v2CreateChapterCustomChip": {
+    "description": "Snapara 2.0 Part 07 string for v2CreateChapterCustomChip."
+  },
+  "v2CreateChapterPhotoScheduleLabel": "Photo schedule",
+  "@v2CreateChapterPhotoScheduleLabel": {
+    "description": "Snapara 2.0 Part 07 string for v2CreateChapterPhotoScheduleLabel."
+  },
+  "v2CreateChapterOnePerWeek": "1 per week",
+  "@v2CreateChapterOnePerWeek": {
+    "description": "Snapara 2.0 Part 07 string for v2CreateChapterOnePerWeek."
+  },
+  "v2CreateChapterTwoPerWeek": "2 per week",
+  "@v2CreateChapterTwoPerWeek": {
+    "description": "Snapara 2.0 Part 07 string for v2CreateChapterTwoPerWeek."
+  },
+  "v2CreateChapterNoPhotos": "No photos",
+  "@v2CreateChapterNoPhotos": {
+    "description": "Snapara 2.0 Part 07 string for v2CreateChapterNoPhotos."
+  },
+  "v2CreateChapterPlannedSummary": "{total} planned photographs · {weeks} weeks × {perWeek} per week",
+  "@v2CreateChapterPlannedSummary": {
+    "description": "Computed planned photographs summary on Screen 27.",
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "weeks": {
+        "type": "int"
+      },
+      "perWeek": {
+        "type": "int"
+      }
+    }
+  },
+  "v2CreateChapterNonPunitiveNote": "Plans, not requirements. Missed captures are never failures.",
+  "@v2CreateChapterNonPunitiveNote": {
+    "description": "Snapara 2.0 Part 07 string for v2CreateChapterNonPunitiveNote."
+  },
+  "v2CreateChapterPreferredDays": "Preferred days",
+  "@v2CreateChapterPreferredDays": {
+    "description": "Snapara 2.0 Part 07 string for v2CreateChapterPreferredDays."
+  },
+  "v2CreateChapterSealAction": "Seal chapter",
+  "@v2CreateChapterSealAction": {
+    "description": "Snapara 2.0 Part 07 string for v2CreateChapterSealAction."
+  },
+  "v2ActiveChapterBadge": "Active chapter",
+  "@v2ActiveChapterBadge": {
+    "description": "Snapara 2.0 Part 07 string for v2ActiveChapterBadge."
+  },
+  "v2ActiveChapterWeekProgress": "Week 5 of 8",
+  "@v2ActiveChapterWeekProgress": {
+    "description": "Snapara 2.0 Part 07 string for v2ActiveChapterWeekProgress."
+  },
+  "v2ActiveChapterSessionsRecorded": "Sessions recorded",
+  "@v2ActiveChapterSessionsRecorded": {
+    "description": "Snapara 2.0 Part 07 string for v2ActiveChapterSessionsRecorded."
+  },
+  "v2ActiveChapterCapturesLabel": "Captures",
+  "@v2ActiveChapterCapturesLabel": {
+    "description": "Snapara 2.0 Part 07 string for v2ActiveChapterCapturesLabel."
+  },
+  "v2ActiveChapterCapturesValue": "8 of 16 planned",
+  "@v2ActiveChapterCapturesValue": {
+    "description": "Snapara 2.0 Part 07 string for v2ActiveChapterCapturesValue."
+  },
+  "v2ActiveChapterProtocolSealed": "Protocol sealed",
+  "@v2ActiveChapterProtocolSealed": {
+    "description": "Snapara 2.0 Part 07 string for v2ActiveChapterProtocolSealed."
+  },
+  "v2ActiveChapterProtocolNote": "Original question and schedule preserved",
+  "@v2ActiveChapterProtocolNote": {
+    "description": "Snapara 2.0 Part 07 string for v2ActiveChapterProtocolNote."
+  },
+  "v2ActiveChapterCaptureNow": "Capture now",
+  "@v2ActiveChapterCaptureNow": {
+    "description": "Snapara 2.0 Part 07 string for v2ActiveChapterCaptureNow."
+  },
+  "v2ActiveChapterViewEvidence": "View evidence",
+  "@v2ActiveChapterViewEvidence": {
+    "description": "Snapara 2.0 Part 07 string for v2ActiveChapterViewEvidence."
+  },
+  "v2ActiveChapterPauseAction": "Pause chapter",
+  "@v2ActiveChapterPauseAction": {
+    "description": "Snapara 2.0 Part 07 string for v2ActiveChapterPauseAction."
+  },
+  "v2ReviewCompletedBadge": "Completed chapter",
+  "@v2ReviewCompletedBadge": {
+    "description": "Snapara 2.0 Part 08 string for v2ReviewCompletedBadge."
+  },
+  "v2ReviewSleepQuestion": "What happens to my sleep when I change my evening routine?",
+  "@v2ReviewSleepQuestion": {
+    "description": "Snapara 2.0 Part 08 string for v2ReviewSleepQuestion."
+  },
+  "v2ReviewBasedOnRecorded": "Based on your recorded data.",
+  "@v2ReviewBasedOnRecorded": {
+    "description": "Snapara 2.0 Part 08 string for v2ReviewBasedOnRecorded."
+  },
+  "v2ReviewEvidenceTitle": "Evidence",
+  "@v2ReviewEvidenceTitle": {
+    "description": "Snapara 2.0 Part 08 string for v2ReviewEvidenceTitle."
+  },
+  "v2ReviewFiveFindings": "5 findings",
+  "@v2ReviewFiveFindings": {
+    "description": "Snapara 2.0 Part 08 string for v2ReviewFiveFindings."
+  },
+  "v2ReviewRecordedNights": "56 nights",
+  "@v2ReviewRecordedNights": {
+    "description": "Snapara 2.0 Part 08 string for v2ReviewRecordedNights."
+  },
+  "v2ReviewCalculatedAverage": "Calculated average",
+  "@v2ReviewCalculatedAverage": {
+    "description": "Snapara 2.0 Part 08 string for v2ReviewCalculatedAverage."
+  },
+  "v2ReviewObservedLaterSleep": "Observed later sleep",
+  "@v2ReviewObservedLaterSleep": {
+    "description": "Snapara 2.0 Part 08 string for v2ReviewObservedLaterSleep."
+  },
+  "v2ReviewTrainingDays": "Training days",
+  "@v2ReviewTrainingDays": {
+    "description": "Snapara 2.0 Part 08 string for v2ReviewTrainingDays."
+  },
+  "v2ReviewSealedProtocol": "Sealed protocol",
+  "@v2ReviewSealedProtocol": {
+    "description": "Snapara 2.0 Part 08 string for v2ReviewSealedProtocol."
+  },
+  "v2ReviewSavedBadge": "Saved",
+  "@v2ReviewSavedBadge": {
+    "description": "Snapara 2.0 Part 08 string for v2ReviewSavedBadge."
+  },
+  "v2ReviewDurationLabel": "Duration",
+  "@v2ReviewDurationLabel": {
+    "description": "Snapara 2.0 Part 08 string for v2ReviewDurationLabel."
+  },
+  "v2ReviewSourcesLabel": "Sources",
+  "@v2ReviewSourcesLabel": {
+    "description": "Snapara 2.0 Part 08 string for v2ReviewSourcesLabel."
+  },
+  "v2ReviewAppleHealthAndNotes": "Apple Health and notes",
+  "@v2ReviewAppleHealthAndNotes": {
+    "description": "Snapara 2.0 Part 08 string for v2ReviewAppleHealthAndNotes."
+  },
+  "v2ReviewMeaningfulDifference": "Meaningful difference",
+  "@v2ReviewMeaningfulDifference": {
+    "description": "Snapara 2.0 Part 08 string for v2ReviewMeaningfulDifference."
+  },
+  "v2ReviewThirtyMinutes": "30 minutes",
+  "@v2ReviewThirtyMinutes": {
+    "description": "Snapara 2.0 Part 08 string for v2ReviewThirtyMinutes."
+  },
+  "v2ReviewCausationCaveat": "This does not prove causation.",
+  "@v2ReviewCausationCaveat": {
+    "description": "Snapara 2.0 Part 08 string for v2ReviewCausationCaveat."
+  },
+  "v2WeeklyReflectionTitle": "Weekly reflection",
+  "@v2WeeklyReflectionTitle": {
+    "description": "Snapara 2.0 Part 08 string for v2WeeklyReflectionTitle."
+  },
+  "v2WeeklyReflectionWeekOf": "Week of 16 Dec.",
+  "@v2WeeklyReflectionWeekOf": {
+    "description": "Snapara 2.0 Part 08 string for v2WeeklyReflectionWeekOf."
+  },
+  "v2WeeklySleepAverage": "Sleep average",
+  "@v2WeeklySleepAverage": {
+    "description": "Snapara 2.0 Part 08 string for v2WeeklySleepAverage."
+  },
+  "v2WeeklyCapturesPlanned": "2 of 2 planned",
+  "@v2WeeklyCapturesPlanned": {
+    "description": "Snapara 2.0 Part 08 string for v2WeeklyCapturesPlanned."
+  },
+  "v2WeeklyWhatChanged": "What changed",
+  "@v2WeeklyWhatChanged": {
+    "description": "Snapara 2.0 Part 08 string for v2WeeklyWhatChanged."
+  },
+  "v2WeeklyWhatChangedBody": "Training was most consistent on Mon, Wed and Fri.",
+  "@v2WeeklyWhatChangedBody": {
+    "description": "Snapara 2.0 Part 08 string for v2WeeklyWhatChangedBody."
+  },
+  "v2WeeklyYourReflection": "Your reflection",
+  "@v2WeeklyYourReflection": {
+    "description": "Snapara 2.0 Part 08 string for v2WeeklyYourReflection."
+  },
+  "v2WeeklyReflectionHint": "What do you want to remember from this week?",
+  "@v2WeeklyReflectionHint": {
+    "description": "Snapara 2.0 Part 08 string for v2WeeklyReflectionHint."
+  },
+  "v2WeeklySaveReflection": "Save reflection",
+  "@v2WeeklySaveReflection": {
+    "description": "Snapara 2.0 Part 08 string for v2WeeklySaveReflection."
+  },
+  "v2WeeklySkipThisWeek": "Skip this week",
+  "@v2WeeklySkipThisWeek": {
+    "description": "Snapara 2.0 Part 08 string for v2WeeklySkipThisWeek."
+  },
+  "v2MilestonesTitle": "Milestones",
+  "@v2MilestonesTitle": {
+    "description": "Snapara 2.0 Part 08 string for v2MilestonesTitle."
+  },
+  "v2MilestonesSubtitle": "Moments worth remembering.",
+  "@v2MilestonesSubtitle": {
+    "description": "Snapara 2.0 Part 08 string for v2MilestonesSubtitle."
+  },
+  "v2MilestonesOneYear": "One year archive",
+  "@v2MilestonesOneYear": {
+    "description": "Snapara 2.0 Part 08 string for v2MilestonesOneYear."
+  },
+  "v2MilestonesFirstCapture": "First capture",
+  "@v2MilestonesFirstCapture": {
+    "description": "Snapara 2.0 Part 08 string for v2MilestonesFirstCapture."
+  },
+  "v2MilestonesFirstChapter": "First chapter completed",
+  "@v2MilestonesFirstChapter": {
+    "description": "Snapara 2.0 Part 08 string for v2MilestonesFirstChapter."
+  },
+  "v2MilestonesHundredPhotos": "100 photos archived",
+  "@v2MilestonesHundredPhotos": {
+    "description": "Snapara 2.0 Part 08 string for v2MilestonesHundredPhotos."
+  },
+  "v2MilestonesUpcoming": "UPCOMING",
+  "@v2MilestonesUpcoming": {
+    "description": "Snapara 2.0 Part 08 string for v2MilestonesUpcoming."
+  },
+  "v2MilestonesFortyEightWeeks": "48 week journey",
+  "@v2MilestonesFortyEightWeeks": {
+    "description": "Snapara 2.0 Part 08 string for v2MilestonesFortyEightWeeks."
+  },
+  "v2MilestonesTwoYear": "Two year archive",
+  "@v2MilestonesTwoYear": {
+    "description": "Snapara 2.0 Part 08 string for v2MilestonesTwoYear."
+  },
+  "v2MilestonesEvidenceFooter": "Milestones celebrate evidence, never pressure.",
+  "@v2MilestonesEvidenceFooter": {
+    "description": "Snapara 2.0 Part 08 string for v2MilestonesEvidenceFooter."
+  },
+  "v2AdjustChapterTitle": "Adjust chapter",
+  "@v2AdjustChapterTitle": {
+    "description": "Snapara 2.0 Part 08 string for v2AdjustChapterTitle."
+  },
+  "v2AdjustPauseTab": "Pause",
+  "@v2AdjustPauseTab": {
+    "description": "Snapara 2.0 Part 08 string for v2AdjustPauseTab."
+  },
+  "v2AdjustExtendTab": "Extend",
+  "@v2AdjustExtendTab": {
+    "description": "Snapara 2.0 Part 08 string for v2AdjustExtendTab."
+  },
+  "v2AdjustOneWeek": "1 week",
+  "@v2AdjustOneWeek": {
+    "description": "Snapara 2.0 Part 08 string for v2AdjustOneWeek."
+  },
+  "v2AdjustTwoWeeks": "2 weeks",
+  "@v2AdjustTwoWeeks": {
+    "description": "Snapara 2.0 Part 08 string for v2AdjustTwoWeeks."
+  },
+  "v2AdjustUntilResume": "Until I resume",
+  "@v2AdjustUntilResume": {
+    "description": "Snapara 2.0 Part 08 string for v2AdjustUntilResume."
+  },
+  "v2AdjustAddWeeks": "Add weeks",
+  "@v2AdjustAddWeeks": {
+    "description": "Snapara 2.0 Part 08 string for v2AdjustAddWeeks."
+  },
+  "v2AdjustNewTotal": "New total: {weeks} weeks",
+  "@v2AdjustNewTotal": {
+    "description": "New total duration label on Screen 32.",
+    "placeholders": {
+      "weeks": {
+        "type": "int"
+      }
+    }
+  },
+  "v2AdjustSealedAmendmentNotice": "Original protocol stays sealed. Changes are recorded as amendments.",
+  "@v2AdjustSealedAmendmentNotice": {
+    "description": "Snapara 2.0 Part 08 string for v2AdjustSealedAmendmentNotice."
+  },
+  "v2AdjustSaveAction": "Save adjustment",
+  "@v2AdjustSaveAction": {
+    "description": "Snapara 2.0 Part 08 string for v2AdjustSaveAction."
+  },
+  "v2AdjustEndEarlyAction": "End chapter early",
+  "@v2AdjustEndEarlyAction": {
+    "description": "Snapara 2.0 Part 08 string for v2AdjustEndEarlyAction."
+  },
+  "v2IntelSubtitle": "Answers from your evidence.",
+  "@v2IntelSubtitle": {
+    "description": "Snapara 2.0 Part 09 string for v2IntelSubtitle."
+  },
+  "v2IntelAskCardTitle": "Ask your\ntransformation.",
+  "@v2IntelAskCardTitle": {
+    "description": "Snapara 2.0 Part 09 string for v2IntelAskCardTitle."
+  },
+  "v2IntelSuggestedHeader": "SUGGESTED",
+  "@v2IntelSuggestedHeader": {
+    "description": "Snapara 2.0 Part 09 string for v2IntelSuggestedHeader."
+  },
+  "v2IntelSuggest1": "Compare my progress since January.",
+  "@v2IntelSuggest1": {
+    "description": "Snapara 2.0 Part 09 string for v2IntelSuggest1."
+  },
+  "v2IntelSuggest2": "Find my most consistent training period.",
+  "@v2IntelSuggest2": {
+    "description": "Snapara 2.0 Part 09 string for v2IntelSuggest2."
+  },
+  "v2IntelSuggest3": "Show first and latest comparable photos.",
+  "@v2IntelSuggest3": {
+    "description": "Snapara 2.0 Part 09 string for v2IntelSuggest3."
+  },
+  "v2IntelSuggest4": "What information is missing?",
+  "@v2IntelSuggest4": {
+    "description": "Snapara 2.0 Part 09 string for v2IntelSuggest4."
+  },
+  "v2IntelEvidenceHeader": "EVIDENCE",
+  "@v2IntelEvidenceHeader": {
+    "description": "Snapara 2.0 Part 09 string for v2IntelEvidenceHeader."
+  },
+  "v2IntelLabelCalculated": "Calculated",
+  "@v2IntelLabelCalculated": {
+    "description": "Snapara 2.0 Part 09 string for v2IntelLabelCalculated."
+  },
+  "v2IntelLabelObserved": "Observed",
+  "@v2IntelLabelObserved": {
+    "description": "Snapara 2.0 Part 09 string for v2IntelLabelObserved."
+  },
+  "v2IntelLabelInterpreted": "Interpreted",
+  "@v2IntelLabelInterpreted": {
+    "description": "Snapara 2.0 Part 09 string for v2IntelLabelInterpreted."
+  },
+  "v2IntelAskInputHint": "Ask about your journey",
+  "@v2IntelAskInputHint": {
+    "description": "Snapara 2.0 Part 09 string for v2IntelAskInputHint."
+  },
+  "v2VoiceTitle": "Voice Intelligence",
+  "@v2VoiceTitle": {
+    "description": "Snapara 2.0 Part 09 string for v2VoiceTitle."
+  },
+  "v2VoiceListening": "Listening.",
+  "@v2VoiceListening": {
+    "description": "Snapara 2.0 Part 09 string for v2VoiceListening."
+  },
+  "v2VoiceChipShowEvidence": "Show evidence",
+  "@v2VoiceChipShowEvidence": {
+    "description": "Snapara 2.0 Part 09 string for v2VoiceChipShowEvidence."
+  },
+  "v2VoiceChipConsistentPeriod": "Find consistent period",
+  "@v2VoiceChipConsistentPeriod": {
+    "description": "Snapara 2.0 Part 09 string for v2VoiceChipConsistentPeriod."
+  },
+  "v2VoiceChipCreateReport": "Create report",
+  "@v2VoiceChipCreateReport": {
+    "description": "Snapara 2.0 Part 09 string for v2VoiceChipCreateReport."
+  },
+  "v2VoiceScopeNotice": "Voice is processed only for this question.",
+  "@v2VoiceScopeNotice": {
+    "description": "Snapara 2.0 Part 09 string for v2VoiceScopeNotice."
+  },
+  "v2VoiceStopAction": "Stop",
+  "@v2VoiceStopAction": {
+    "description": "Snapara 2.0 Part 09 string for v2VoiceStopAction."
+  },
+  "v2VoiceAskAction": "Ask",
+  "@v2VoiceAskAction": {
+    "description": "Snapara 2.0 Part 09 string for v2VoiceAskAction."
+  },
+  "v2AnswerBadge": "ANSWER",
+  "@v2AnswerBadge": {
+    "description": "Snapara 2.0 Part 09 string for v2AnswerBadge."
+  },
+  "v2AnswerHeadline": "Mar to May 2026.",
+  "@v2AnswerHeadline": {
+    "description": "Snapara 2.0 Part 09 string for v2AnswerHeadline."
+  },
+  "v2AnswerSubheadline": "Your most consistent recorded period.",
+  "@v2AnswerSubheadline": {
+    "description": "Snapara 2.0 Part 09 string for v2AnswerSubheadline."
+  },
+  "v2AnswerWeeklySessions": "WEEKLY SESSIONS",
+  "@v2AnswerWeeklySessions": {
+    "description": "Snapara 2.0 Part 09 string for v2AnswerWeeklySessions."
+  },
+  "v2AnswerRow1Value": "42 sessions",
+  "@v2AnswerRow1Value": {
+    "description": "Snapara 2.0 Part 09 string for v2AnswerRow1Value."
+  },
+  "v2AnswerRow2Value": "3.5 sessions per week",
+  "@v2AnswerRow2Value": {
+    "description": "Snapara 2.0 Part 09 string for v2AnswerRow2Value."
+  },
+  "v2AnswerRow3Value": "Fewer gaps than other periods",
+  "@v2AnswerRow3Value": {
+    "description": "Snapara 2.0 Part 09 string for v2AnswerRow3Value."
+  },
+  "v2AnswerRow4Value": "Consistency improved during this chapter.",
+  "@v2AnswerRow4Value": {
+    "description": "Snapara 2.0 Part 09 string for v2AnswerRow4Value."
+  },
+  "v2AnswerFollowUpHeader": "FOLLOW UP",
+  "@v2AnswerFollowUpHeader": {
+    "description": "Snapara 2.0 Part 09 string for v2AnswerFollowUpHeader."
+  },
+  "v2AnswerFollowUp1": "Compare with last year",
+  "@v2AnswerFollowUp1": {
+    "description": "Snapara 2.0 Part 09 string for v2AnswerFollowUp1."
+  },
+  "v2AnswerFollowUp2": "Show photos",
+  "@v2AnswerFollowUp2": {
+    "description": "Snapara 2.0 Part 09 string for v2AnswerFollowUp2."
+  },
+  "v2AnswerFollowUpHint": "Ask a follow up",
+  "@v2AnswerFollowUpHint": {
+    "description": "Snapara 2.0 Part 09 string for v2AnswerFollowUpHint."
+  },
+  "v2InsufficientQuestion": "Has my body composition changed?",
+  "@v2InsufficientQuestion": {
+    "description": "Snapara 2.0 Part 09 string for v2InsufficientQuestion."
+  },
+  "v2InsufficientTitle": "Not enough evidence yet",
+  "@v2InsufficientTitle": {
+    "description": "Snapara 2.0 Part 09 string for v2InsufficientTitle."
+  },
+  "v2InsufficientSubtitle": "Snapara will not guess from photos alone.",
+  "@v2InsufficientSubtitle": {
+    "description": "Snapara 2.0 Part 09 string for v2InsufficientSubtitle."
+  },
+  "v2InsufficientMissingHeader": "Missing information",
+  "@v2InsufficientMissingHeader": {
+    "description": "Snapara 2.0 Part 09 string for v2InsufficientMissingHeader."
+  },
+  "v2InsufficientThreeNeeded": "3 needed",
+  "@v2InsufficientThreeNeeded": {
+    "description": "Snapara 2.0 Part 09 string for v2InsufficientThreeNeeded."
+  },
+  "v2InsufficientMissing1": "Comparable front photos",
+  "@v2InsufficientMissing1": {
+    "description": "Snapara 2.0 Part 09 string for v2InsufficientMissing1."
+  },
+  "v2InsufficientMissing2": "Consistent lighting and framing",
+  "@v2InsufficientMissing2": {
+    "description": "Snapara 2.0 Part 09 string for v2InsufficientMissing2."
+  },
+  "v2InsufficientMissing3": "Recorded weight history",
+  "@v2InsufficientMissing3": {
+    "description": "Snapara 2.0 Part 09 string for v2InsufficientMissing3."
+  },
+  "v2InsufficientHelpHeader": "What would help",
+  "@v2InsufficientHelpHeader": {
+    "description": "Snapara 2.0 Part 09 string for v2InsufficientHelpHeader."
+  },
+  "v2InsufficientHelp1": "Capture a guided photo",
+  "@v2InsufficientHelp1": {
+    "description": "Snapara 2.0 Part 09 string for v2InsufficientHelp1."
+  },
+  "v2InsufficientHelp2": "Import older photos",
+  "@v2InsufficientHelp2": {
+    "description": "Snapara 2.0 Part 09 string for v2InsufficientHelp2."
+  },
+  "v2InsufficientHelp3": "Connect health records",
+  "@v2InsufficientHelp3": {
+    "description": "Snapara 2.0 Part 09 string for v2InsufficientHelp3."
+  },
+  "v2InsufficientCaptureCta": "Capture guided photo",
+  "@v2InsufficientCaptureCta": {
+    "description": "Snapara 2.0 Part 09 string for v2InsufficientCaptureCta."
+  },
+  "v2InsufficientAskAnother": "Ask another question",
+  "@v2InsufficientAskAnother": {
+    "description": "Snapara 2.0 Part 09 string for v2InsufficientAskAnother."
+  },
+  "v2ReportBuilderTitle": "Build report",
+  "@v2ReportBuilderTitle": {
+    "description": "Snapara 2.0 Part 10 string for v2ReportBuilderTitle."
+  },
+  "v2ReportBuilderSubtitle": "Evidence first, interpretation labeled.",
+  "@v2ReportBuilderSubtitle": {
+    "description": "Snapara 2.0 Part 10 string for v2ReportBuilderSubtitle."
+  },
+  "v2ReportBuilderTag": "INTELLIGENCE REPORT BUILDER",
+  "@v2ReportBuilderTag": {
+    "description": "Snapara 2.0 Part 10 string for v2ReportBuilderTag."
+  },
+  "v2ReportBuilderFrom": "From",
+  "@v2ReportBuilderFrom": {
+    "description": "Snapara 2.0 Part 10 string for v2ReportBuilderFrom."
+  },
+  "v2ReportBuilderTo": "To",
+  "@v2ReportBuilderTo": {
+    "description": "Snapara 2.0 Part 10 string for v2ReportBuilderTo."
+  },
+  "v2ReportBuilderInclude": "Include",
+  "@v2ReportBuilderInclude": {
+    "description": "Snapara 2.0 Part 10 string for v2ReportBuilderInclude."
+  },
+  "v2ReportBuilderFitnessRecords": "Fitness records",
+  "@v2ReportBuilderFitnessRecords": {
+    "description": "Snapara 2.0 Part 10 string for v2ReportBuilderFitnessRecords."
+  },
+  "v2ReportBuilderSleepRecords": "Sleep records",
+  "@v2ReportBuilderSleepRecords": {
+    "description": "Snapara 2.0 Part 10 string for v2ReportBuilderSleepRecords."
+  },
+  "v2ReportBuilderPersonalNotes": "Personal notes",
+  "@v2ReportBuilderPersonalNotes": {
+    "description": "Snapara 2.0 Part 10 string for v2ReportBuilderPersonalNotes."
+  },
+  "v2ReportBuilderLimitations": "Limitations",
+  "@v2ReportBuilderLimitations": {
+    "description": "Snapara 2.0 Part 10 string for v2ReportBuilderLimitations."
+  },
+  "v2ReportBuilderEvidenceLegend": "Evidence legend",
+  "@v2ReportBuilderEvidenceLegend": {
+    "description": "Snapara 2.0 Part 10 string for v2ReportBuilderEvidenceLegend."
+  },
+  "v2ReportBuilderGenerateAction": "Generate report",
+  "@v2ReportBuilderGenerateAction": {
+    "description": "Snapara 2.0 Part 10 string for v2ReportBuilderGenerateAction."
+  },
+  "v2ReportBuilderSaveDraft": "Save draft",
+  "@v2ReportBuilderSaveDraft": {
+    "description": "Snapara 2.0 Part 10 string for v2ReportBuilderSaveDraft."
+  },
+  "v2ReportDetailHeader": "Chapter report",
+  "@v2ReportDetailHeader": {
+    "description": "Snapara 2.0 Part 10 string for v2ReportDetailHeader."
+  },
+  "v2ReportDetailSummary": "Summary",
+  "@v2ReportDetailSummary": {
+    "description": "Snapara 2.0 Part 10 string for v2ReportDetailSummary."
+  },
+  "v2ReportDetailProtocol": "Protocol",
+  "@v2ReportDetailProtocol": {
+    "description": "Snapara 2.0 Part 10 string for v2ReportDetailProtocol."
+  },
+  "v2ReportDetailQuestionLabel": "Question",
+  "@v2ReportDetailQuestionLabel": {
+    "description": "Snapara 2.0 Part 10 string for v2ReportDetailQuestionLabel."
+  },
+  "v2ReportDetailLimitationsNote": "This report does not prove causation.",
+  "@v2ReportDetailLimitationsNote": {
+    "description": "Snapara 2.0 Part 10 string for v2ReportDetailLimitationsNote."
+  },
+  "v2ReportDetailExportAction": "Export report",
+  "@v2ReportDetailExportAction": {
+    "description": "Snapara 2.0 Part 10 string for v2ReportDetailExportAction."
+  },
+  "v2ReportDetailShareProAction": "Share with professional",
+  "@v2ReportDetailShareProAction": {
+    "description": "Snapara 2.0 Part 10 string for v2ReportDetailShareProAction."
+  },
+  "v2ReportExportPagesBadge": "4 pages",
+  "@v2ReportExportPagesBadge": {
+    "description": "Snapara 2.0 Part 10 string for v2ReportExportPagesBadge."
+  },
+  "v2ReportExportDocTitle": "Sleep Routine Report",
+  "@v2ReportExportDocTitle": {
+    "description": "Snapara 2.0 Part 10 string for v2ReportExportDocTitle."
+  },
+  "v2ReportExportPageOf": "Page 1 of 4",
+  "@v2ReportExportPageOf": {
+    "description": "Snapara 2.0 Part 10 string for v2ReportExportPageOf."
+  },
+  "v2ReportExportFormatHeader": "FORMAT",
+  "@v2ReportExportFormatHeader": {
+    "description": "Snapara 2.0 Part 10 string for v2ReportExportFormatHeader."
+  },
+  "v2ReportExportSelectedPhotos": "Selected photos",
+  "@v2ReportExportSelectedPhotos": {
+    "description": "Snapara 2.0 Part 10 string for v2ReportExportSelectedPhotos."
+  },
+  "v2ReportExportProofSealInfo": "Proof Seal information",
+  "@v2ReportExportProofSealInfo": {
+    "description": "Snapara 2.0 Part 10 string for v2ReportExportProofSealInfo."
+  },
+  "v2ReportExportReviewBeforeSharing": "Review before sharing",
+  "@v2ReportExportReviewBeforeSharing": {
+    "description": "Snapara 2.0 Part 10 string for v2ReportExportReviewBeforeSharing."
+  },
+  "v2ReportExportShareInstead": "Share instead",
+  "@v2ReportExportShareInstead": {
+    "description": "Snapara 2.0 Part 10 string for v2ReportExportShareInstead."
+  },
+  "v2ShareTitle": "Share a report",
+  "@v2ShareTitle": {
+    "description": "Snapara 2.0 Part 10 string for v2ShareTitle."
+  },
+  "v2ShareSubtitle": "You choose exactly what is included.",
+  "@v2ShareSubtitle": {
+    "description": "Snapara 2.0 Part 10 string for v2ShareSubtitle."
+  },
+  "v2ShareRecipientEmail": "Recipient email",
+  "@v2ShareRecipientEmail": {
+    "description": "Snapara 2.0 Part 10 string for v2ShareRecipientEmail."
+  },
+  "v2ShareIncludedHeader": "INCLUDED",
+  "@v2ShareIncludedHeader": {
+    "description": "Snapara 2.0 Part 10 string for v2ShareIncludedHeader."
+  },
+  "v2ShareChapterSummary": "Chapter summary",
+  "@v2ShareChapterSummary": {
+    "description": "Snapara 2.0 Part 10 string for v2ShareChapterSummary."
+  },
+  "v2ShareAccessHeader": "ACCESS",
+  "@v2ShareAccessHeader": {
+    "description": "Snapara 2.0 Part 10 string for v2ShareAccessHeader."
+  },
+  "v2ShareExpiresSevenDays": "Expires in 7 days",
+  "@v2ShareExpiresSevenDays": {
+    "description": "Snapara 2.0 Part 10 string for v2ShareExpiresSevenDays."
+  },
+  "v2ShareAllowDownload": "Allow download",
+  "@v2ShareAllowDownload": {
+    "description": "Snapara 2.0 Part 10 string for v2ShareAllowDownload."
+  },
+  "v2ShareRevokeAnytime": "Revoke anytime",
+  "@v2ShareRevokeAnytime": {
+    "description": "Snapara 2.0 Part 10 string for v2ShareRevokeAnytime."
+  },
+  "v2ShareConsentNotice": "Nothing is shared until you confirm.",
+  "@v2ShareConsentNotice": {
+    "description": "Snapara 2.0 Part 10 string for v2ShareConsentNotice."
+  },
+  "v2ShareReviewAction": "Review share",
+  "@v2ShareReviewAction": {
+    "description": "Snapara 2.0 Part 10 string for v2ShareReviewAction."
+  },
+  "v2ShareRecipientRequired": "Enter a recipient email before reviewing share.",
+  "@v2ShareRecipientRequired": {
+    "description": "Snapara 2.0 Part 10 string for v2ShareRecipientRequired."
+  },
+  "v2FilmFortyEightWeek": "48 Week Journey",
+  "@v2FilmFortyEightWeek": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmFortyEightWeek."
+  },
+  "v2FilmPhotosSelected24": "24 photos selected",
+  "@v2FilmPhotosSelected24": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmPhotosSelected24."
+  },
+  "v2FilmPhotoSelection": "Photo selection",
+  "@v2FilmPhotoSelection": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmPhotoSelection."
+  },
+  "v2FilmAiAuto": "AI Auto",
+  "@v2FilmAiAuto": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmAiAuto."
+  },
+  "v2FilmManual": "Manual",
+  "@v2FilmManual": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmManual."
+  },
+  "v2FilmAiEdit": "AI + Edit",
+  "@v2FilmAiEdit": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmAiEdit."
+  },
+  "v2FilmStyleLabel": "Style",
+  "@v2FilmStyleLabel": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmStyleLabel."
+  },
+  "v2FilmStyleCinematic": "Cinematic",
+  "@v2FilmStyleCinematic": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmStyleCinematic."
+  },
+  "v2FilmStyleMinimal": "Minimal",
+  "@v2FilmStyleMinimal": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmStyleMinimal."
+  },
+  "v2FilmStyleDocumentary": "Documentary",
+  "@v2FilmStyleDocumentary": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmStyleDocumentary."
+  },
+  "v2FilmMusicLabel": "Music",
+  "@v2FilmMusicLabel": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmMusicLabel."
+  },
+  "v2FilmMusicOriginal": "Original score",
+  "@v2FilmMusicOriginal": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmMusicOriginal."
+  },
+  "v2FilmMusicCalmPiano": "Calm piano",
+  "@v2FilmMusicCalmPiano": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmMusicCalmPiano."
+  },
+  "v2FilmMusicNone": "No music",
+  "@v2FilmMusicNone": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmMusicNone."
+  },
+  "v2FilmDuration20s": "20 seconds",
+  "@v2FilmDuration20s": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmDuration20s."
+  },
+  "v2FilmDuration15s": "15 seconds",
+  "@v2FilmDuration15s": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmDuration15s."
+  },
+  "v2FilmClosingFrame": "Made with Snapara closing frame",
+  "@v2FilmClosingFrame": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmClosingFrame."
+  },
+  "v2FilmPreviewAction": "Preview film",
+  "@v2FilmPreviewAction": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmPreviewAction."
+  },
+  "v2FilmStyleAndMusicTitle": "Style and music",
+  "@v2FilmStyleAndMusicTitle": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmStyleAndMusicTitle."
+  },
+  "v2FilmStyleHeader": "Film style",
+  "@v2FilmStyleHeader": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmStyleHeader."
+  },
+  "v2FilmDateCaptions": "Date captions",
+  "@v2FilmDateCaptions": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmDateCaptions."
+  },
+  "v2FilmDateCaptionsSub": "Show date on each frame",
+  "@v2FilmDateCaptionsSub": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmDateCaptionsSub."
+  },
+  "v2FilmPreviewTitle": "Preview",
+  "@v2FilmPreviewTitle": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmPreviewTitle."
+  },
+  "v2FilmOverlayHeadline": "Your journey.\nYour story.",
+  "@v2FilmOverlayHeadline": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmOverlayHeadline."
+  },
+  "v2FilmFormatLabel": "Format",
+  "@v2FilmFormatLabel": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmFormatLabel."
+  },
+  "v2FilmFrameRateLabel": "Frame rate",
+  "@v2FilmFrameRateLabel": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmFrameRateLabel."
+  },
+  "v2FilmStatusLabel": "Status",
+  "@v2FilmStatusLabel": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmStatusLabel."
+  },
+  "v2FilmStatusReady": "Ready",
+  "@v2FilmStatusReady": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmStatusReady."
+  },
+  "v2FilmStatusDraft": "Draft",
+  "@v2FilmStatusDraft": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmStatusDraft."
+  },
+  "v2FilmCompletedNov": "Completed Nov 2026",
+  "@v2FilmCompletedNov": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmCompletedNov."
+  },
+  "v2FilmShareNotice": "You choose where to share. Nothing is published automatically.",
+  "@v2FilmShareNotice": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmShareNotice."
+  },
+  "v2FilmSaveAction": "Save film",
+  "@v2FilmSaveAction": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmSaveAction."
+  },
+  "v2FilmLibrarySubtitle": "Your journey in motion",
+  "@v2FilmLibrarySubtitle": {
+    "description": "Snapara 2.0 Part 11 string for v2FilmLibrarySubtitle."
+  },
+  "v2FitnessTitle": "Fitness",
+  "@v2FitnessTitle": {
+    "description": "Snapara 2.0 Part 12 string for v2FitnessTitle."
+  },
+  "v2FitnessDashboardPill": "Fitness Dashboard",
+  "@v2FitnessDashboardPill": {
+    "description": "Snapara 2.0 Part 12 string for v2FitnessDashboardPill."
+  },
+  "v2PeriodWeek": "Week",
+  "@v2PeriodWeek": {
+    "description": "Snapara 2.0 Part 12 string for v2PeriodWeek."
+  },
+  "v2PeriodMonth": "Month",
+  "@v2PeriodMonth": {
+    "description": "Snapara 2.0 Part 12 string for v2PeriodMonth."
+  },
+  "v2PeriodYear": "Year",
+  "@v2PeriodYear": {
+    "description": "Snapara 2.0 Part 12 string for v2PeriodYear."
+  },
+  "v2FitnessSessionsLabel": "Sessions",
+  "@v2FitnessSessionsLabel": {
+    "description": "Snapara 2.0 Part 12 string for v2FitnessSessionsLabel."
+  },
+  "v2FitnessActiveMinutes": "Active minutes",
+  "@v2FitnessActiveMinutes": {
+    "description": "Snapara 2.0 Part 12 string for v2FitnessActiveMinutes."
+  },
+  "v2FitnessWeightLatest": "Weight latest",
+  "@v2FitnessWeightLatest": {
+    "description": "Snapara 2.0 Part 12 string for v2FitnessWeightLatest."
+  },
+  "v2FitnessTrainingSessions": "Training sessions",
+  "@v2FitnessTrainingSessions": {
+    "description": "Snapara 2.0 Part 12 string for v2FitnessTrainingSessions."
+  },
+  "v2FitnessManualEntries": "Manual entries",
+  "@v2FitnessManualEntries": {
+    "description": "Snapara 2.0 Part 12 string for v2FitnessManualEntries."
+  },
+  "v2ManualEntryTitle": "Add record",
+  "@v2ManualEntryTitle": {
+    "description": "Snapara 2.0 Part 12 string for v2ManualEntryTitle."
+  },
+  "v2ManualEntryDate": "Date",
+  "@v2ManualEntryDate": {
+    "description": "Snapara 2.0 Part 12 string for v2ManualEntryDate."
+  },
+  "v2ManualEntryTime": "Time",
+  "@v2ManualEntryTime": {
+    "description": "Snapara 2.0 Part 12 string for v2ManualEntryTime."
+  },
+  "v2ManualEntryRecordedByYou": "Recorded by you",
+  "@v2ManualEntryRecordedByYou": {
+    "description": "Snapara 2.0 Part 12 string for v2ManualEntryRecordedByYou."
+  },
+  "v2ManualEntryProvenanceNotice": "Manual records are labeled Recorded by you.",
+  "@v2ManualEntryProvenanceNotice": {
+    "description": "Snapara 2.0 Part 12 string for v2ManualEntryProvenanceNotice."
+  },
+  "v2ManualEntrySaveAction": "Save record",
+  "@v2ManualEntrySaveAction": {
+    "description": "Snapara 2.0 Part 12 string for v2ManualEntrySaveAction."
+  },
+  "v2WearableTitle": "Connect wearable",
+  "@v2WearableTitle": {
+    "description": "Snapara 2.0 Part 12 string for v2WearableTitle."
+  },
+  "v2WearableSubtitle": "Bring activity and sleep records into your archive.",
+  "@v2WearableSubtitle": {
+    "description": "Snapara 2.0 Part 12 string for v2WearableSubtitle."
+  },
+  "v2WearableStep1": "1 Open your wearable app",
+  "@v2WearableStep1": {
+    "description": "Snapara 2.0 Part 12 string for v2WearableStep1."
+  },
+  "v2WearableStep2": "2 Allow health sharing",
+  "@v2WearableStep2": {
+    "description": "Snapara 2.0 Part 12 string for v2WearableStep2."
+  },
+  "v2WearableStep3": "3 Return to Snapara",
+  "@v2WearableStep3": {
+    "description": "Snapara 2.0 Part 12 string for v2WearableStep3."
+  },
+  "v2WearableStartConnection": "Start connection",
+  "@v2WearableStartConnection": {
+    "description": "Snapara 2.0 Part 12 string for v2WearableStartConnection."
+  },
+  "v2WearableConnectLater": "Connect later",
+  "@v2WearableConnectLater": {
+    "description": "Snapara 2.0 Part 12 string for v2WearableConnectLater."
+  },
+  "v2OfflineTitle": "Offline and Sync.",
+  "@v2OfflineTitle": {
+    "description": "Snapara 2.0 Part 12 string for v2OfflineTitle."
+  },
+  "v2OfflineBannerTitle": "You are offline",
+  "@v2OfflineBannerTitle": {
+    "description": "Snapara 2.0 Part 12 string for v2OfflineBannerTitle."
+  },
+  "v2OfflineBannerSubtitle": "Your archive remains available on this device.",
+  "@v2OfflineBannerSubtitle": {
+    "description": "Snapara 2.0 Part 12 string for v2OfflineBannerSubtitle."
+  },
+  "v2OfflinePendingHeader": "Pending",
+  "@v2OfflinePendingHeader": {
+    "description": "Snapara 2.0 Part 12 string for v2OfflinePendingHeader."
+  },
+  "v2OfflineCapturesWaiting": "Captures waiting",
+  "@v2OfflineCapturesWaiting": {
+    "description": "Snapara 2.0 Part 12 string for v2OfflineCapturesWaiting."
+  },
+  "v2OfflineRecordsWaiting": "Records waiting",
+  "@v2OfflineRecordsWaiting": {
+    "description": "Snapara 2.0 Part 12 string for v2OfflineRecordsWaiting."
+  },
+  "v2OfflineFilmRenderWaiting": "Film render waiting",
+  "@v2OfflineFilmRenderWaiting": {
+    "description": "Snapara 2.0 Part 12 string for v2OfflineFilmRenderWaiting."
+  },
+  "v2OfflineSyncAuto": "Sync automatically",
+  "@v2OfflineSyncAuto": {
+    "description": "Snapara 2.0 Part 12 string for v2OfflineSyncAuto."
+  },
+  "v2OfflineLastSyncLabel": "Last sync",
+  "@v2OfflineLastSyncLabel": {
+    "description": "Snapara 2.0 Part 12 string for v2OfflineLastSyncLabel."
+  },
+  "v2OfflineStorageOnDevice": "Storage on device",
+  "@v2OfflineStorageOnDevice": {
+    "description": "Snapara 2.0 Part 12 string for v2OfflineStorageOnDevice."
+  },
+  "v2OfflineReassurance": "Nothing is lost. Sync resumes when you reconnect.",
+  "@v2OfflineReassurance": {
+    "description": "Snapara 2.0 Part 12 string for v2OfflineReassurance."
+  },
+  "v2OfflineRetrySync": "Retry sync",
+  "@v2OfflineRetrySync": {
+    "description": "Snapara 2.0 Part 12 string for v2OfflineRetrySync."
+  },
+  "v2OfflineManageStorage": "Manage storage",
+  "@v2OfflineManageStorage": {
+    "description": "Snapara 2.0 Part 12 string for v2OfflineManageStorage."
+  },
+  "v2MeYourArchive": "Your archive",
+  "@v2MeYourArchive": {
+    "description": "Snapara 2.0 Part 13 string for v2MeYourArchive."
+  },
+  "v2MePrivateDemoSub": "Private · Demo archive",
+  "@v2MePrivateDemoSub": {
+    "description": "Snapara 2.0 Part 13 string for v2MePrivateDemoSub."
+  },
+  "v2MePersonalVaultHeader": "Personal Vault",
+  "@v2MePersonalVaultHeader": {
+    "description": "Snapara 2.0 Part 13 string for v2MePersonalVaultHeader."
+  },
+  "v2MeOriginalPhotos": "Original photos",
+  "@v2MeOriginalPhotos": {
+    "description": "Snapara 2.0 Part 13 string for v2MeOriginalPhotos."
+  },
+  "v2MeProofSeals": "Proof Seals",
+  "@v2MeProofSeals": {
+    "description": "Snapara 2.0 Part 13 string for v2MeProofSeals."
+  },
+  "v2MeHealthRecords": "Health records",
+  "@v2MeHealthRecords": {
+    "description": "Snapara 2.0 Part 13 string for v2MeHealthRecords."
+  },
+  "v2MeExports": "Exports",
+  "@v2MeExports": {
+    "description": "Snapara 2.0 Part 13 string for v2MeExports."
+  },
+  "v2MeSharedReports": "Shared reports",
+  "@v2MeSharedReports": {
+    "description": "Snapara 2.0 Part 13 string for v2MeSharedReports."
+  },
+  "v2MeAccountHeader": "Account",
+  "@v2MeAccountHeader": {
+    "description": "Snapara 2.0 Part 13 string for v2MeAccountHeader."
+  },
+  "v2MeSubscription": "Subscription",
+  "@v2MeSubscription": {
+    "description": "Snapara 2.0 Part 13 string for v2MeSubscription."
+  },
+  "v2MeDemoPill": "Demo",
+  "@v2MeDemoPill": {
+    "description": "Snapara 2.0 Part 13 string for v2MeDemoPill."
+  },
+  "v2MePrivacySettings": "Privacy and Settings",
+  "@v2MePrivacySettings": {
+    "description": "Snapara 2.0 Part 13 string for v2MePrivacySettings."
+  },
+  "v2MeNotifications": "Notifications",
+  "@v2MeNotifications": {
+    "description": "Snapara 2.0 Part 13 string for v2MeNotifications."
+  },
+  "v2ProfileTitle": "Profile",
+  "@v2ProfileTitle": {
+    "description": "Snapara 2.0 Part 13 string for v2ProfileTitle."
+  },
+  "v2ProfileChangePhoto": "Change photo",
+  "@v2ProfileChangePhoto": {
+    "description": "Snapara 2.0 Part 13 string for v2ProfileChangePhoto."
+  },
+  "v2ProfileDisplayName": "Display name",
+  "@v2ProfileDisplayName": {
+    "description": "Snapara 2.0 Part 13 string for v2ProfileDisplayName."
+  },
+  "v2ProfileDob": "Date of birth",
+  "@v2ProfileDob": {
+    "description": "Snapara 2.0 Part 13 string for v2ProfileDob."
+  },
+  "v2ProfileDobHint": "Used only to confirm 18 plus",
+  "@v2ProfileDobHint": {
+    "description": "Snapara 2.0 Part 13 string for v2ProfileDobHint."
+  },
+  "v2ProfilePreferencesHeader": "Preferences",
+  "@v2ProfilePreferencesHeader": {
+    "description": "Snapara 2.0 Part 13 string for v2ProfilePreferencesHeader."
+  },
+  "v2ProfileUnits": "Units",
+  "@v2ProfileUnits": {
+    "description": "Snapara 2.0 Part 13 string for v2ProfileUnits."
+  },
+  "v2ProfileMetric": "Metric",
+  "@v2ProfileMetric": {
+    "description": "Snapara 2.0 Part 13 string for v2ProfileMetric."
+  },
+  "v2ProfileLanguage": "Language",
+  "@v2ProfileLanguage": {
+    "description": "Snapara 2.0 Part 13 string for v2ProfileLanguage."
+  },
+  "v2ProfileEnglish": "English",
+  "@v2ProfileEnglish": {
+    "description": "Snapara 2.0 Part 13 string for v2ProfileEnglish."
+  },
+  "v2ProfileTimeZone": "Time zone",
+  "@v2ProfileTimeZone": {
+    "description": "Snapara 2.0 Part 13 string for v2ProfileTimeZone."
+  },
+  "v2ProfileAutomatic": "Automatic",
+  "@v2ProfileAutomatic": {
+    "description": "Snapara 2.0 Part 13 string for v2ProfileAutomatic."
+  },
+  "v2ProfileSaveChanges": "Save changes",
+  "@v2ProfileSaveChanges": {
+    "description": "Snapara 2.0 Part 13 string for v2ProfileSaveChanges."
+  },
+  "v2SubHeadline": "Your story,\nwithout limits.",
+  "@v2SubHeadline": {
+    "description": "Snapara 2.0 Part 13 string for v2SubHeadline."
+  },
+  "v2SubBenefit1": "Unlimited chapters",
+  "@v2SubBenefit1": {
+    "description": "Snapara 2.0 Part 13 string for v2SubBenefit1."
+  },
+  "v2SubBenefit2": "Transformation Films",
+  "@v2SubBenefit2": {
+    "description": "Snapara 2.0 Part 13 string for v2SubBenefit2."
+  },
+  "v2SubBenefit3": "Advanced Intelligence",
+  "@v2SubBenefit3": {
+    "description": "Snapara 2.0 Part 13 string for v2SubBenefit3."
+  },
+  "v2SubBenefit4": "Professional reports",
+  "@v2SubBenefit4": {
+    "description": "Snapara 2.0 Part 13 string for v2SubBenefit4."
+  },
+  "v2SubBenefit5": "Priority export",
+  "@v2SubBenefit5": {
+    "description": "Snapara 2.0 Part 13 string for v2SubBenefit5."
+  },
+  "v2SubAnnual": "Annual",
+  "@v2SubAnnual": {
+    "description": "Snapara 2.0 Part 13 string for v2SubAnnual."
+  },
+  "v2SubMonthly": "Monthly",
+  "@v2SubMonthly": {
+    "description": "Snapara 2.0 Part 13 string for v2SubMonthly."
+  },
+  "v2SubBestValue": "Best value",
+  "@v2SubBestValue": {
+    "description": "Snapara 2.0 Part 13 string for v2SubBestValue."
+  },
+  "v2SubPriceBeforePurchase": "Price shown before purchase",
+  "@v2SubPriceBeforePurchase": {
+    "description": "Snapara 2.0 Part 13 string for v2SubPriceBeforePurchase."
+  },
+  "v2SubCancelAnytimeStore": "Cancel anytime in your store settings.",
+  "@v2SubCancelAnytimeStore": {
+    "description": "Snapara 2.0 Part 13 string for v2SubCancelAnytimeStore."
+  },
+  "v2SubRestorePurchase": "Restore purchase",
+  "@v2SubRestorePurchase": {
+    "description": "Snapara 2.0 Part 13 string for v2SubRestorePurchase."
+  },
+  "v2SubContinueFree": "Continue free",
+  "@v2SubContinueFree": {
+    "description": "Snapara 2.0 Part 13 string for v2SubContinueFree."
+  },
+  "v2ManageSubCurrentPlan": "Current plan",
+  "@v2ManageSubCurrentPlan": {
+    "description": "Snapara 2.0 Part 13 string for v2ManageSubCurrentPlan."
+  },
+  "v2ManageSubRenewsStore": "Renews through your app store",
+  "@v2ManageSubRenewsStore": {
+    "description": "Snapara 2.0 Part 13 string for v2ManageSubRenewsStore."
+  },
+  "v2ManageSubNextRenewal": "Next renewal",
+  "@v2ManageSubNextRenewal": {
+    "description": "Snapara 2.0 Part 13 string for v2ManageSubNextRenewal."
+  },
+  "v2ManageSubShownInStore": "Shown in store settings",
+  "@v2ManageSubShownInStore": {
+    "description": "Snapara 2.0 Part 13 string for v2ManageSubShownInStore."
+  },
+  "v2ManageSubYourBenefits": "Your benefits",
+  "@v2ManageSubYourBenefits": {
+    "description": "Snapara 2.0 Part 13 string for v2ManageSubYourBenefits."
+  },
+  "v2ManageSubChangePlan": "Change plan",
+  "@v2ManageSubChangePlan": {
+    "description": "Snapara 2.0 Part 13 string for v2ManageSubChangePlan."
+  },
+  "v2ManageSubBillingHistory": "Billing history",
+  "@v2ManageSubBillingHistory": {
+    "description": "Snapara 2.0 Part 13 string for v2ManageSubBillingHistory."
+  },
+  "v2ManageSubArchiveExportable": "Your archive remains exportable.",
+  "@v2ManageSubArchiveExportable": {
+    "description": "Snapara 2.0 Part 13 string for v2ManageSubArchiveExportable."
+  },
+  "v2ManageSubManageInStore": "Manage in store",
+  "@v2ManageSubManageInStore": {
+    "description": "Snapara 2.0 Part 13 string for v2ManageSubManageInStore."
+  },
+  "v2ManageSubContinueFreeExpiry": "Continue free after expiry",
+  "@v2ManageSubContinueFreeExpiry": {
+    "description": "Snapara 2.0 Part 13 string for v2ManageSubContinueFreeExpiry."
+  },
+  "v2SettingsPrivacyHeader": "Privacy",
+  "@v2SettingsPrivacyHeader": {
+    "description": "Snapara 2.0 Part 14 string for v2SettingsPrivacyHeader."
+  },
+  "v2SettingsPhotosOnDevice": "Photos on this device",
+  "@v2SettingsPhotosOnDevice": {
+    "description": "Snapara 2.0 Part 14 string for v2SettingsPhotosOnDevice."
+  },
+  "v2SettingsAiProcessing": "AI processing",
+  "@v2SettingsAiProcessing": {
+    "description": "Snapara 2.0 Part 14 string for v2SettingsAiProcessing."
+  },
+  "v2SettingsHealthConnections": "Health connections",
+  "@v2SettingsHealthConnections": {
+    "description": "Snapara 2.0 Part 14 string for v2SettingsHealthConnections."
+  },
+  "v2SettingsAppearance": "Appearance",
+  "@v2SettingsAppearance": {
+    "description": "Snapara 2.0 Part 14 string for v2SettingsAppearance."
+  },
+  "v2SettingsDark": "Dark",
+  "@v2SettingsDark": {
+    "description": "Snapara 2.0 Part 14 string for v2SettingsDark."
+  },
+  "v2SettingsOn": "On",
+  "@v2SettingsOn": {
+    "description": "Snapara 2.0 Part 14 string for v2SettingsOn."
+  },
+  "v2SettingsOff": "Off",
+  "@v2SettingsOff": {
+    "description": "Snapara 2.0 Part 14 string for v2SettingsOff."
+  },
+  "v2SettingsDataHeader": "Data",
+  "@v2SettingsDataHeader": {
+    "description": "Snapara 2.0 Part 14 string for v2SettingsDataHeader."
+  },
+  "v2SettingsExportArchive": "Export my archive",
+  "@v2SettingsExportArchive": {
+    "description": "Snapara 2.0 Part 14 string for v2SettingsExportArchive."
+  },
+  "v2SettingsStorage": "Storage",
+  "@v2SettingsStorage": {
+    "description": "Snapara 2.0 Part 14 string for v2SettingsStorage."
+  },
+  "v2SettingsDeleteAccount": "Delete account",
+  "@v2SettingsDeleteAccount": {
+    "description": "Snapara 2.0 Part 14 string for v2SettingsDeleteAccount."
+  },
+  "v2SettingsControlNotice": "You control what Snapara can access.",
+  "@v2SettingsControlNotice": {
+    "description": "Snapara 2.0 Part 14 string for v2SettingsControlNotice."
+  },
+  "v2SharedReportsSubtitle": "You control every share.",
+  "@v2SharedReportsSubtitle": {
+    "description": "Snapara 2.0 Part 14 string for v2SharedReportsSubtitle."
+  },
+  "v2SharedExpiresLabel": "Expires",
+  "@v2SharedExpiresLabel": {
+    "description": "Snapara 2.0 Part 14 string for v2SharedExpiresLabel."
+  },
+  "v2SharedDownloadsLabel": "Downloads",
+  "@v2SharedDownloadsLabel": {
+    "description": "Snapara 2.0 Part 14 string for v2SharedDownloadsLabel."
+  },
+  "v2SharedRevokeAccess": "Revoke access",
+  "@v2SharedRevokeAccess": {
+    "description": "Snapara 2.0 Part 14 string for v2SharedRevokeAccess."
+  },
+  "v2SharedRevokedBadge": "Revoked",
+  "@v2SharedRevokedBadge": {
+    "description": "Snapara 2.0 Part 14 string for v2SharedRevokedBadge."
+  },
+  "v2SharedExpiredBadge": "Expired",
+  "@v2SharedExpiredBadge": {
+    "description": "Snapara 2.0 Part 14 string for v2SharedExpiredBadge."
+  },
+  "v2SharedConsistencySummary": "Consistency summary",
+  "@v2SharedConsistencySummary": {
+    "description": "Snapara 2.0 Part 14 string for v2SharedConsistencySummary."
+  },
+  "v2SharedAccessEnded": "Access ended: 12 Dec 2026",
+  "@v2SharedAccessEnded": {
+    "description": "Snapara 2.0 Part 14 string for v2SharedAccessEnded."
+  },
+  "v2SharedRevokeNotice": "Revoking stops future access immediately.",
+  "@v2SharedRevokeNotice": {
+    "description": "Snapara 2.0 Part 14 string for v2SharedRevokeNotice."
+  },
+  "v2NotifSubtitle": "Gentle reminders, never pressure.",
+  "@v2NotifSubtitle": {
+    "description": "Snapara 2.0 Part 14 string for v2NotifSubtitle."
+  },
+  "v2NotifCaptureReminders": "Capture reminders",
+  "@v2NotifCaptureReminders": {
+    "description": "Snapara 2.0 Part 14 string for v2NotifCaptureReminders."
+  },
+  "v2NotifChapterCheckIn": "Chapter check in",
+  "@v2NotifChapterCheckIn": {
+    "description": "Snapara 2.0 Part 14 string for v2NotifChapterCheckIn."
+  },
+  "v2NotifFilmReady": "Film ready",
+  "@v2NotifFilmReady": {
+    "description": "Snapara 2.0 Part 14 string for v2NotifFilmReady."
+  },
+  "v2NotifProductUpdates": "Product updates",
+  "@v2NotifProductUpdates": {
+    "description": "Snapara 2.0 Part 14 string for v2NotifProductUpdates."
+  },
+  "v2NotifQuietHours": "Quiet hours",
+  "@v2NotifQuietHours": {
+    "description": "Snapara 2.0 Part 14 string for v2NotifQuietHours."
+  },
+  "v2NotifStart": "Start",
+  "@v2NotifStart": {
+    "description": "Snapara 2.0 Part 14 string for v2NotifStart."
+  },
+  "v2NotifEnd": "End",
+  "@v2NotifEnd": {
+    "description": "Snapara 2.0 Part 14 string for v2NotifEnd."
+  },
+  "v2NotifReminderStyle": "Reminder style",
+  "@v2NotifReminderStyle": {
+    "description": "Snapara 2.0 Part 14 string for v2NotifReminderStyle."
+  },
+  "v2NotifGentle": "Gentle",
+  "@v2NotifGentle": {
+    "description": "Snapara 2.0 Part 14 string for v2NotifGentle."
+  },
+  "v2NotifStandard": "Standard",
+  "@v2NotifStandard": {
+    "description": "Snapara 2.0 Part 14 string for v2NotifStandard."
+  },
+  "v2NotifMissedNeverFailure": "Missed captures are never failures.",
+  "@v2NotifMissedNeverFailure": {
+    "description": "Snapara 2.0 Part 14 string for v2NotifMissedNeverFailure."
+  },
+  "v2NotifPreviewReminder": "Preview reminder",
+  "@v2NotifPreviewReminder": {
+    "description": "Snapara 2.0 Part 14 string for v2NotifPreviewReminder."
+  },
+  "v2HelpTitle": "Help and Support",
+  "@v2HelpTitle": {
+    "description": "Snapara 2.0 Part 14 string for v2HelpTitle."
+  },
+  "v2HelpSearchHint": "Search help",
+  "@v2HelpSearchHint": {
+    "description": "Snapara 2.0 Part 14 string for v2HelpSearchHint."
+  },
+  "v2HelpTopic1": "Privacy and your photos",
+  "@v2HelpTopic1": {
+    "description": "Snapara 2.0 Part 14 string for v2HelpTopic1."
+  },
+  "v2HelpTopic2": "Captures and Proof Seal",
+  "@v2HelpTopic2": {
+    "description": "Snapara 2.0 Part 14 string for v2HelpTopic2."
+  },
+  "v2HelpTopic3": "Chapters and reports",
+  "@v2HelpTopic3": {
+    "description": "Snapara 2.0 Part 14 string for v2HelpTopic3."
+  },
+  "v2HelpTopic4": "Films and sharing",
+  "@v2HelpTopic4": {
+    "description": "Snapara 2.0 Part 14 string for v2HelpTopic4."
+  },
+  "v2HelpTopic5": "Subscription and billing",
+  "@v2HelpTopic5": {
+    "description": "Snapara 2.0 Part 14 string for v2HelpTopic5."
+  },
+  "v2HelpAllSystemsNormal": "All systems normal",
+  "@v2HelpAllSystemsNormal": {
+    "description": "Snapara 2.0 Part 14 string for v2HelpAllSystemsNormal."
+  },
+  "v2HelpArchiveAvailable": "Archive and export available",
+  "@v2HelpArchiveAvailable": {
+    "description": "Snapara 2.0 Part 14 string for v2HelpArchiveAvailable."
+  },
+  "v2HelpContactSupport": "Contact support",
+  "@v2HelpContactSupport": {
+    "description": "Snapara 2.0 Part 14 string for v2HelpContactSupport."
+  },
+  "v2HelpSendFeedback": "Send feedback",
+  "@v2HelpSendFeedback": {
+    "description": "Snapara 2.0 Part 14 string for v2HelpSendFeedback."
+  },
+  "v2HelpAboutSnapara": "About Snapara",
+  "@v2HelpAboutSnapara": {
+    "description": "Snapara 2.0 Part 14 string for v2HelpAboutSnapara."
+  },
+  "v2DataTitle": "Your data",
+  "@v2DataTitle": {
+    "description": "Snapara 2.0 Part 15 string for v2DataTitle."
+  },
+  "v2DataExportFullCopy": "A full copy of your Snapara data",
+  "@v2DataExportFullCopy": {
+    "description": "Snapara 2.0 Part 15 string for v2DataExportFullCopy."
+  },
+  "v2DataRecordsChapters": "Records and chapters",
+  "@v2DataRecordsChapters": {
+    "description": "Snapara 2.0 Part 15 string for v2DataRecordsChapters."
+  },
+  "v2DataFilmsReports": "Films and reports",
+  "@v2DataFilmsReports": {
+    "description": "Snapara 2.0 Part 15 string for v2DataFilmsReports."
+  },
+  "v2DataPrepareExport": "Prepare export",
+  "@v2DataPrepareExport": {
+    "description": "Snapara 2.0 Part 15 string for v2DataPrepareExport."
+  },
+  "v2DataExportReadyNotice": "You will be notified when your export is ready.",
+  "@v2DataExportReadyNotice": {
+    "description": "Snapara 2.0 Part 15 string for v2DataExportReadyNotice."
+  },
+  "v2DataDeleteWarning": "This permanently deletes your Snapara account and archive.",
+  "@v2DataDeleteWarning": {
+    "description": "Snapara 2.0 Part 15 string for v2DataDeleteWarning."
+  },
+  "v2DataLearnDeletion": "Learn what deletion includes",
+  "@v2DataLearnDeletion": {
+    "description": "Snapara 2.0 Part 15 string for v2DataLearnDeletion."
+  },
+  "v2DeleteConfirmTitle": "Delete your account?",
+  "@v2DeleteConfirmTitle": {
+    "description": "Snapara 2.0 Part 15 string for v2DeleteConfirmTitle."
+  },
+  "v2DeleteConfirmSubtitle": "This cannot be undone.",
+  "@v2DeleteConfirmSubtitle": {
+    "description": "Snapara 2.0 Part 15 string for v2DeleteConfirmSubtitle."
+  },
+  "v2DeleteConseq1": "Archive and original photos deleted",
+  "@v2DeleteConseq1": {
+    "description": "Snapara 2.0 Part 15 string for v2DeleteConseq1."
+  },
+  "v2DeleteConseq2": "Chapters and reports deleted",
+  "@v2DeleteConseq2": {
+    "description": "Snapara 2.0 Part 15 string for v2DeleteConseq2."
+  },
+  "v2DeleteConseq3": "Films and shared links revoked",
+  "@v2DeleteConseq3": {
+    "description": "Snapara 2.0 Part 15 string for v2DeleteConseq3."
+  },
+  "v2DeleteConseq4": "Subscription must be cancelled in store.",
+  "@v2DeleteConseq4": {
+    "description": "Snapara 2.0 Part 15 string for v2DeleteConseq4."
+  },
+  "v2DeleteExportFirst": "Export your archive first",
+  "@v2DeleteExportFirst": {
+    "description": "Snapara 2.0 Part 15 string for v2DeleteExportFirst."
+  },
+  "v2DeleteTypeLabel": "Type DELETE to confirm",
+  "@v2DeleteTypeLabel": {
+    "description": "Snapara 2.0 Part 15 string for v2DeleteTypeLabel."
+  },
+  "v2DeletePermanently": "Delete permanently",
+  "@v2DeletePermanently": {
+    "description": "Snapara 2.0 Part 15 string for v2DeletePermanently."
+  },
+  "v2DeleteKeepAccount": "Keep my account",
+  "@v2DeleteKeepAccount": {
+    "description": "Snapara 2.0 Part 15 string for v2DeleteKeepAccount."
+  },
+  "v2LoginWelcomeBack": "Welcome back",
+  "@v2LoginWelcomeBack": {
+    "description": "Snapara 2.0 Part 15 string for v2LoginWelcomeBack."
+  },
+  "v2LoginSubtitle": "Your archive is waiting.",
+  "@v2LoginSubtitle": {
+    "description": "Snapara 2.0 Part 15 string for v2LoginSubtitle."
+  },
+  "v2LoginRememberMe": "Remember me",
+  "@v2LoginRememberMe": {
+    "description": "Snapara 2.0 Part 15 string for v2LoginRememberMe."
+  },
+  "v2LoginForgotPassword": "Forgot password",
+  "@v2LoginForgotPassword": {
+    "description": "Snapara 2.0 Part 15 string for v2LoginForgotPassword."
+  },
+  "v2LoginAction": "Log in",
+  "@v2LoginAction": {
+    "description": "Snapara 2.0 Part 15 string for v2LoginAction."
+  },
+  "v2LoginNewToSnapara": "New to Snapara? ",
+  "@v2LoginNewToSnapara": {
+    "description": "Snapara 2.0 Part 15 string for v2LoginNewToSnapara."
+  },
+  "v2LoginCreateAccount": "Create account",
+  "@v2LoginCreateAccount": {
+    "description": "Snapara 2.0 Part 15 string for v2LoginCreateAccount."
+  },
+  "v2ResetTitle": "Create new\npassword",
+  "@v2ResetTitle": {
+    "description": "Snapara 2.0 Part 15 string for v2ResetTitle."
+  },
+  "v2ResetSubtitle": "Choose a password you have not used before.",
+  "@v2ResetSubtitle": {
+    "description": "Snapara 2.0 Part 15 string for v2ResetSubtitle."
+  },
+  "v2ResetNewPassword": "New password",
+  "@v2ResetNewPassword": {
+    "description": "Snapara 2.0 Part 15 string for v2ResetNewPassword."
+  },
+  "v2ResetConfirmPassword": "Confirm password",
+  "@v2ResetConfirmPassword": {
+    "description": "Snapara 2.0 Part 15 string for v2ResetConfirmPassword."
+  },
+  "v2ResetRuleTenChars": "At least 10 characters",
+  "@v2ResetRuleTenChars": {
+    "description": "Snapara 2.0 Part 15 string for v2ResetRuleTenChars."
+  },
+  "v2ResetRuleNumber": "One number",
+  "@v2ResetRuleNumber": {
+    "description": "Snapara 2.0 Part 15 string for v2ResetRuleNumber."
+  },
+  "v2ResetRuleSymbol": "One symbol",
+  "@v2ResetRuleSymbol": {
+    "description": "Snapara 2.0 Part 15 string for v2ResetRuleSymbol."
+  },
+  "v2ResetRuleMatch": "Passwords match",
+  "@v2ResetRuleMatch": {
+    "description": "Snapara 2.0 Part 15 string for v2ResetRuleMatch."
+  },
+  "v2ResetSubmit": "Reset password",
+  "@v2ResetSubmit": {
+    "description": "Snapara 2.0 Part 15 string for v2ResetSubmit."
+  },
+  "v2UnitsLanguageTitle": "Units and Language",
+  "v2MeasurementSystemLabel": "Measurement system",
+  "v2UnitMetric": "Metric",
+  "v2UnitImperial": "Imperial",
+  "v2UnitWeightLabel": "Weight",
+  "v2UnitHeightLabel": "Height",
+  "v2UnitDistanceLabel": "Distance",
+  "v2UnitDateFormatLabel": "Date format",
+  "v2UnitKg": "kg",
+  "v2UnitLb": "lb",
+  "v2UnitCm": "cm",
+  "v2UnitFtIn": "ft / in",
+  "v2UnitKm": "km",
+  "v2UnitMi": "mi",
+  "v2UnitDateSample": "23 Dec 2026",
+  "v2UnitDateSampleUs": "Dec 23, 2026",
+  "v2LanguageSectionLabel": "Language",
+  "v2LanguageEnglish": "English",
+  "v2LanguageArabic": "Arabic",
+  "v2LanguageSpanish": "Spanish",
+  "v2LanguageFrench": "French",
+  "v2LanguageChangeNote": "Language changes apply immediately. Reports keep their original language.",
+  "v2StorageTitle": "Storage",
+  "v2StorageSubtitle": "All archive",
+  "v2StorageUsedValue": "1.2 GB",
+  "v2StorageUsedCaption": "Used on this device",
+  "v2StorageLegendOriginals": "Originals",
+  "v2StorageLegendMedia": "Media",
+  "v2StorageLegendOther": "Other",
+  "v2StorageOriginalPhotos": "Original photos",
+  "v2StorageOriginalPhotosSize": "820 MB",
+  "v2StorageFilms": "Films",
+  "v2StorageFilmsSize": "260 MB",
+  "v2StorageExports": "Exports",
+  "v2StorageExportsSize": "90 MB",
+  "v2StorageCache": "Cache",
+  "v2StorageCacheSize": "30 MB",
+  "v2StorageCacheClearedSize": "0 MB",
+  "v2StorageOriginalsGuardNote": "Originals are never deleted to free cache.",
+  "v2StorageClearCacheCta": "Clear cache",
+  "v2StorageCacheClearedToast": "Cache cleared. Original photos preserved.",
+  "v2StorageExportArchiveCta": "Export archive",
+  "v2AccessibilityTitle": "Accessibility",
+  "v2AccessibilitySubtitle": "Make Snapara work your way.",
+  "v2AccessibilityTextSizeLabel": "Text size",
+  "v2AccessibilityFollowsSystem": "Follows system setting",
+  "v2AccessibilityReduceMotion": "Reduce motion",
+  "v2AccessibilityHighContrast": "High contrast",
+  "v2AccessibilityVoiceGuidance": "Voice guidance",
+  "v2AccessibilityHapticFeedback": "Haptic feedback",
+  "v2AccessibilityLargerTouchTargets": "Larger touch targets",
+  "v2AccessibilityPreviewLabel": "Preview",
+  "v2AccessibilityPreviewText": "Your progress, clearly readable.",
+  "v2AccessibilitySampleButton": "Sample button",
+  "v2AccessibilityChartsAltNote": "Charts include text alternatives.",
+  "v2AppearanceTitle": "Appearance",
+  "v2AppearanceThemeLabel": "Theme",
+  "v2AppearanceThemeDark": "Dark",
+  "v2AppearanceThemeSystem": "System",
+  "v2AppearanceAccentLabel": "Accent intensity",
+  "v2AppearanceAccentSubtle": "Subtle",
+  "v2AppearanceAccentBalanced": "Balanced",
+  "v2AppearanceAccentBold": "Bold",
+  "v2AppearanceReduceTransparency": "Reduce transparency",
+  "v2AppearanceShowDateCaptions": "Show date captions",
+  "v2AppearanceFilmClosingFrame": "Film closing frame",
+  "v2AppearancePreviewLabel": "Preview",
+  "v2AppearancePreviewTitle": "Mirror",
+  "v2AppearancePreviewDate": "Dec 2026",
+  "v2AppearanceIdentityNote": "Snapara identity colors stay consistent.",
+  "@v2UnitsLanguageTitle": {
+    "description": "Snapara 2.0 Part 16 string: v2UnitsLanguageTitle"
+  },
+  "@v2MeasurementSystemLabel": {
+    "description": "Snapara 2.0 Part 16 string: v2MeasurementSystemLabel"
+  },
+  "@v2UnitMetric": {
+    "description": "Snapara 2.0 Part 16 string: v2UnitMetric"
+  },
+  "@v2UnitImperial": {
+    "description": "Snapara 2.0 Part 16 string: v2UnitImperial"
+  },
+  "@v2UnitWeightLabel": {
+    "description": "Snapara 2.0 Part 16 string: v2UnitWeightLabel"
+  },
+  "@v2UnitHeightLabel": {
+    "description": "Snapara 2.0 Part 16 string: v2UnitHeightLabel"
+  },
+  "@v2UnitDistanceLabel": {
+    "description": "Snapara 2.0 Part 16 string: v2UnitDistanceLabel"
+  },
+  "@v2UnitDateFormatLabel": {
+    "description": "Snapara 2.0 Part 16 string: v2UnitDateFormatLabel"
+  },
+  "@v2UnitKg": {
+    "description": "Snapara 2.0 Part 16 string: v2UnitKg"
+  },
+  "@v2UnitLb": {
+    "description": "Snapara 2.0 Part 16 string: v2UnitLb"
+  },
+  "@v2UnitCm": {
+    "description": "Snapara 2.0 Part 16 string: v2UnitCm"
+  },
+  "@v2UnitFtIn": {
+    "description": "Snapara 2.0 Part 16 string: v2UnitFtIn"
+  },
+  "@v2UnitKm": {
+    "description": "Snapara 2.0 Part 16 string: v2UnitKm"
+  },
+  "@v2UnitMi": {
+    "description": "Snapara 2.0 Part 16 string: v2UnitMi"
+  },
+  "@v2UnitDateSample": {
+    "description": "Snapara 2.0 Part 16 string: v2UnitDateSample"
+  },
+  "@v2UnitDateSampleUs": {
+    "description": "Snapara 2.0 Part 16 string: v2UnitDateSampleUs"
+  },
+  "@v2LanguageSectionLabel": {
+    "description": "Snapara 2.0 Part 16 string: v2LanguageSectionLabel"
+  },
+  "@v2LanguageEnglish": {
+    "description": "Snapara 2.0 Part 16 string: v2LanguageEnglish"
+  },
+  "@v2LanguageArabic": {
+    "description": "Snapara 2.0 Part 16 string: v2LanguageArabic"
+  },
+  "@v2LanguageSpanish": {
+    "description": "Snapara 2.0 Part 16 string: v2LanguageSpanish"
+  },
+  "@v2LanguageFrench": {
+    "description": "Snapara 2.0 Part 16 string: v2LanguageFrench"
+  },
+  "@v2LanguageChangeNote": {
+    "description": "Snapara 2.0 Part 16 string: v2LanguageChangeNote"
+  },
+  "@v2StorageTitle": {
+    "description": "Snapara 2.0 Part 16 string: v2StorageTitle"
+  },
+  "@v2StorageSubtitle": {
+    "description": "Snapara 2.0 Part 16 string: v2StorageSubtitle"
+  },
+  "@v2StorageUsedValue": {
+    "description": "Snapara 2.0 Part 16 string: v2StorageUsedValue"
+  },
+  "@v2StorageUsedCaption": {
+    "description": "Snapara 2.0 Part 16 string: v2StorageUsedCaption"
+  },
+  "@v2StorageLegendOriginals": {
+    "description": "Snapara 2.0 Part 16 string: v2StorageLegendOriginals"
+  },
+  "@v2StorageLegendMedia": {
+    "description": "Snapara 2.0 Part 16 string: v2StorageLegendMedia"
+  },
+  "@v2StorageLegendOther": {
+    "description": "Snapara 2.0 Part 16 string: v2StorageLegendOther"
+  },
+  "@v2StorageOriginalPhotos": {
+    "description": "Snapara 2.0 Part 16 string: v2StorageOriginalPhotos"
+  },
+  "@v2StorageOriginalPhotosSize": {
+    "description": "Snapara 2.0 Part 16 string: v2StorageOriginalPhotosSize"
+  },
+  "@v2StorageFilms": {
+    "description": "Snapara 2.0 Part 16 string: v2StorageFilms"
+  },
+  "@v2StorageFilmsSize": {
+    "description": "Snapara 2.0 Part 16 string: v2StorageFilmsSize"
+  },
+  "@v2StorageExports": {
+    "description": "Snapara 2.0 Part 16 string: v2StorageExports"
+  },
+  "@v2StorageExportsSize": {
+    "description": "Snapara 2.0 Part 16 string: v2StorageExportsSize"
+  },
+  "@v2StorageCache": {
+    "description": "Snapara 2.0 Part 16 string: v2StorageCache"
+  },
+  "@v2StorageCacheSize": {
+    "description": "Snapara 2.0 Part 16 string: v2StorageCacheSize"
+  },
+  "@v2StorageCacheClearedSize": {
+    "description": "Snapara 2.0 Part 16 string: v2StorageCacheClearedSize"
+  },
+  "@v2StorageOriginalsGuardNote": {
+    "description": "Snapara 2.0 Part 16 string: v2StorageOriginalsGuardNote"
+  },
+  "@v2StorageClearCacheCta": {
+    "description": "Snapara 2.0 Part 16 string: v2StorageClearCacheCta"
+  },
+  "@v2StorageCacheClearedToast": {
+    "description": "Snapara 2.0 Part 16 string: v2StorageCacheClearedToast"
+  },
+  "@v2StorageExportArchiveCta": {
+    "description": "Snapara 2.0 Part 16 string: v2StorageExportArchiveCta"
+  },
+  "@v2AccessibilityTitle": {
+    "description": "Snapara 2.0 Part 16 string: v2AccessibilityTitle"
+  },
+  "@v2AccessibilitySubtitle": {
+    "description": "Snapara 2.0 Part 16 string: v2AccessibilitySubtitle"
+  },
+  "@v2AccessibilityTextSizeLabel": {
+    "description": "Snapara 2.0 Part 16 string: v2AccessibilityTextSizeLabel"
+  },
+  "@v2AccessibilityFollowsSystem": {
+    "description": "Snapara 2.0 Part 16 string: v2AccessibilityFollowsSystem"
+  },
+  "@v2AccessibilityReduceMotion": {
+    "description": "Snapara 2.0 Part 16 string: v2AccessibilityReduceMotion"
+  },
+  "@v2AccessibilityHighContrast": {
+    "description": "Snapara 2.0 Part 16 string: v2AccessibilityHighContrast"
+  },
+  "@v2AccessibilityVoiceGuidance": {
+    "description": "Snapara 2.0 Part 16 string: v2AccessibilityVoiceGuidance"
+  },
+  "@v2AccessibilityHapticFeedback": {
+    "description": "Snapara 2.0 Part 16 string: v2AccessibilityHapticFeedback"
+  },
+  "@v2AccessibilityLargerTouchTargets": {
+    "description": "Snapara 2.0 Part 16 string: v2AccessibilityLargerTouchTargets"
+  },
+  "@v2AccessibilityPreviewLabel": {
+    "description": "Snapara 2.0 Part 16 string: v2AccessibilityPreviewLabel"
+  },
+  "@v2AccessibilityPreviewText": {
+    "description": "Snapara 2.0 Part 16 string: v2AccessibilityPreviewText"
+  },
+  "@v2AccessibilitySampleButton": {
+    "description": "Snapara 2.0 Part 16 string: v2AccessibilitySampleButton"
+  },
+  "@v2AccessibilityChartsAltNote": {
+    "description": "Snapara 2.0 Part 16 string: v2AccessibilityChartsAltNote"
+  },
+  "@v2AppearanceTitle": {
+    "description": "Snapara 2.0 Part 16 string: v2AppearanceTitle"
+  },
+  "@v2AppearanceThemeLabel": {
+    "description": "Snapara 2.0 Part 16 string: v2AppearanceThemeLabel"
+  },
+  "@v2AppearanceThemeDark": {
+    "description": "Snapara 2.0 Part 16 string: v2AppearanceThemeDark"
+  },
+  "@v2AppearanceThemeSystem": {
+    "description": "Snapara 2.0 Part 16 string: v2AppearanceThemeSystem"
+  },
+  "@v2AppearanceAccentLabel": {
+    "description": "Snapara 2.0 Part 16 string: v2AppearanceAccentLabel"
+  },
+  "@v2AppearanceAccentSubtle": {
+    "description": "Snapara 2.0 Part 16 string: v2AppearanceAccentSubtle"
+  },
+  "@v2AppearanceAccentBalanced": {
+    "description": "Snapara 2.0 Part 16 string: v2AppearanceAccentBalanced"
+  },
+  "@v2AppearanceAccentBold": {
+    "description": "Snapara 2.0 Part 16 string: v2AppearanceAccentBold"
+  },
+  "@v2AppearanceReduceTransparency": {
+    "description": "Snapara 2.0 Part 16 string: v2AppearanceReduceTransparency"
+  },
+  "@v2AppearanceShowDateCaptions": {
+    "description": "Snapara 2.0 Part 16 string: v2AppearanceShowDateCaptions"
+  },
+  "@v2AppearanceFilmClosingFrame": {
+    "description": "Snapara 2.0 Part 16 string: v2AppearanceFilmClosingFrame"
+  },
+  "@v2AppearancePreviewLabel": {
+    "description": "Snapara 2.0 Part 16 string: v2AppearancePreviewLabel"
+  },
+  "@v2AppearancePreviewTitle": {
+    "description": "Snapara 2.0 Part 16 string: v2AppearancePreviewTitle"
+  },
+  "@v2AppearancePreviewDate": {
+    "description": "Snapara 2.0 Part 16 string: v2AppearancePreviewDate"
+  },
+  "@v2AppearanceIdentityNote": {
+    "description": "Snapara 2.0 Part 16 string: v2AppearanceIdentityNote"
+  },
+  "v2TaglineLifeProgressStory": "Your life. Your progress. Your story.",
+  "@v2TaglineLifeProgressStory": {
+    "description": "Snapara 2.0 Part 17 string: v2TaglineLifeProgressStory"
+  },
+  "v2AboutLegalTitle": "About and Legal",
+  "@v2AboutLegalTitle": {
+    "description": "Snapara 2.0 Part 17 string: v2AboutLegalTitle"
+  },
+  "v2AboutVersionLabel": "Version",
+  "@v2AboutVersionLabel": {
+    "description": "Snapara 2.0 Part 17 string: v2AboutVersionLabel"
+  },
+  "v2AboutVersionValue": "Shown in store listing",
+  "@v2AboutVersionValue": {
+    "description": "Snapara 2.0 Part 17 string: v2AboutVersionValue"
+  },
+  "v2AboutCategoryLabel": "Category",
+  "@v2AboutCategoryLabel": {
+    "description": "Snapara 2.0 Part 17 string: v2AboutCategoryLabel"
+  },
+  "v2AboutCategoryValue": "Health and Fitness",
+  "@v2AboutCategoryValue": {
+    "description": "Snapara 2.0 Part 17 string: v2AboutCategoryValue"
+  },
+  "v2AboutAgeRatingLabel": "Age Rating",
+  "@v2AboutAgeRatingLabel": {
+    "description": "Snapara 2.0 Part 17 string: v2AboutAgeRatingLabel"
+  },
+  "v2AboutAgeRatingValue": "Adults 18+",
+  "@v2AboutAgeRatingValue": {
+    "description": "Snapara 2.0 Part 17 string: v2AboutAgeRatingValue"
+  },
+  "v2AboutLegalSection": "Legal",
+  "@v2AboutLegalSection": {
+    "description": "Snapara 2.0 Part 17 string: v2AboutLegalSection"
+  },
+  "v2AboutTermsOfService": "Terms of Service",
+  "@v2AboutTermsOfService": {
+    "description": "Snapara 2.0 Part 17 string: v2AboutTermsOfService"
+  },
+  "v2AboutPrivacyPolicy": "Privacy Policy",
+  "@v2AboutPrivacyPolicy": {
+    "description": "Snapara 2.0 Part 17 string: v2AboutPrivacyPolicy"
+  },
+  "v2AboutHealthDataNotice": "Health data notice",
+  "@v2AboutHealthDataNotice": {
+    "description": "Snapara 2.0 Part 17 string: v2AboutHealthDataNotice"
+  },
+  "v2AboutOpenSourceLicenses": "Open source licenses",
+  "@v2AboutOpenSourceLicenses": {
+    "description": "Snapara 2.0 Part 17 string: v2AboutOpenSourceLicenses"
+  },
+  "v2AboutAcknowledgements": "Acknowledgements",
+  "@v2AboutAcknowledgements": {
+    "description": "Snapara 2.0 Part 17 string: v2AboutAcknowledgements"
+  },
+  "v2AboutNotMedicalDisclaimer": "Snapara is not a medical diagnosis service.",
+  "@v2AboutNotMedicalDisclaimer": {
+    "description": "Snapara 2.0 Part 17 string: v2AboutNotMedicalDisclaimer"
+  },
+  "v2PrivacyPolicyTitle": "Privacy Policy",
+  "@v2PrivacyPolicyTitle": {
+    "description": "Snapara 2.0 Part 17 string: v2PrivacyPolicyTitle"
+  },
+  "v2PrivacyPolicySubtitle": "How Snapara handles your archive",
+  "@v2PrivacyPolicySubtitle": {
+    "description": "Snapara 2.0 Part 17 string: v2PrivacyPolicySubtitle"
+  },
+  "v2PrivacyPolicyPrivateByDesignTitle": "Private by design",
+  "@v2PrivacyPolicyPrivateByDesignTitle": {
+    "description": "Snapara 2.0 Part 17 string: v2PrivacyPolicyPrivateByDesignTitle"
+  },
+  "v2PrivacyPolicyPrivateByDesignBody": "Nothing is shared or published automatically.",
+  "@v2PrivacyPolicyPrivateByDesignBody": {
+    "description": "Snapara 2.0 Part 17 string: v2PrivacyPolicyPrivateByDesignBody"
+  },
+  "v2PrivacyPolicyPhotosArchive": "Photos and archive",
+  "@v2PrivacyPolicyPhotosArchive": {
+    "description": "Snapara 2.0 Part 17 string: v2PrivacyPolicyPhotosArchive"
+  },
+  "v2PrivacyPolicyHealthFitness": "Health and fitness data",
+  "@v2PrivacyPolicyHealthFitness": {
+    "description": "Snapara 2.0 Part 17 string: v2PrivacyPolicyHealthFitness"
+  },
+  "v2PrivacyPolicySharingProfessionals": "Sharing and professionals",
+  "@v2PrivacyPolicySharingProfessionals": {
+    "description": "Snapara 2.0 Part 17 string: v2PrivacyPolicySharingProfessionals"
+  },
+  "v2PrivacyPolicyRetentionDeletion": "Retention and deletion",
+  "@v2PrivacyPolicyRetentionDeletion": {
+    "description": "Snapara 2.0 Part 17 string: v2PrivacyPolicyRetentionDeletion"
+  },
+  "v2PrivacyPolicyYourControls": "Your controls",
+  "@v2PrivacyPolicyYourControls": {
+    "description": "Snapara 2.0 Part 17 string: v2PrivacyPolicyYourControls"
+  },
+  "v2PrivacyPolicyVersionNote": "Full policy version is shown in your account records.",
+  "@v2PrivacyPolicyVersionNote": {
+    "description": "Snapara 2.0 Part 17 string: v2PrivacyPolicyVersionNote"
+  },
+  "v2PrivacyPolicyDownloadCta": "Download policy",
+  "@v2PrivacyPolicyDownloadCta": {
+    "description": "Snapara 2.0 Part 17 string: v2PrivacyPolicyDownloadCta"
+  },
+  "v2TermsTitle": "Terms of Service",
+  "@v2TermsTitle": {
+    "description": "Snapara 2.0 Part 17 string: v2TermsTitle"
+  },
+  "v2TermsSubtitle": "The rules for using Snapara.",
+  "@v2TermsSubtitle": {
+    "description": "Snapara 2.0 Part 17 string: v2TermsSubtitle"
+  },
+  "v2TermsAdultsTitle": "Adults 18 plus",
+  "@v2TermsAdultsTitle": {
+    "description": "Snapara 2.0 Part 17 string: v2TermsAdultsTitle"
+  },
+  "v2TermsAdultsBody": "Snapara is a health and fitness evidence archive, not a medical diagnosis service.",
+  "@v2TermsAdultsBody": {
+    "description": "Snapara 2.0 Part 17 string: v2TermsAdultsBody"
+  },
+  "v2TermsAccountArchive": "Your account and archive",
+  "@v2TermsAccountArchive": {
+    "description": "Snapara 2.0 Part 17 string: v2TermsAccountArchive"
+  },
+  "v2TermsSubscriptionsBilling": "Subscriptions and billing",
+  "@v2TermsSubscriptionsBilling": {
+    "description": "Snapara 2.0 Part 17 string: v2TermsSubscriptionsBilling"
+  },
+  "v2TermsAcceptableUse": "Acceptable use",
+  "@v2TermsAcceptableUse": {
+    "description": "Snapara 2.0 Part 17 string: v2TermsAcceptableUse"
+  },
+  "v2TermsHealthDisclaimer": "Health disclaimer",
+  "@v2TermsHealthDisclaimer": {
+    "description": "Snapara 2.0 Part 17 string: v2TermsHealthDisclaimer"
+  },
+  "v2TermsEndingAccount": "Ending your account",
+  "@v2TermsEndingAccount": {
+    "description": "Snapara 2.0 Part 17 string: v2TermsEndingAccount"
+  },
+  "v2TermsVersionNote": "Full terms version is shown in your account records.",
+  "@v2TermsVersionNote": {
+    "description": "Snapara 2.0 Part 17 string: v2TermsVersionNote"
+  },
+  "v2TermsDownloadCta": "Download terms",
+  "@v2TermsDownloadCta": {
+    "description": "Snapara 2.0 Part 17 string: v2TermsDownloadCta"
+  },
+  "v2ClosingTitle": "SNAPARA 2.0",
+  "@v2ClosingTitle": {
+    "description": "Snapara 2.0 Part 17 string: v2ClosingTitle"
+  },
+  "v2ClosingSubtitle": "Navigation architecture",
+  "@v2ClosingSubtitle": {
+    "description": "Snapara 2.0 Part 17 string: v2ClosingSubtitle"
+  },
+  "v2ClosingMirrorDesc": "See change through time",
+  "@v2ClosingMirrorDesc": {
+    "description": "Snapara 2.0 Part 17 string: v2ClosingMirrorDesc"
+  },
+  "v2ClosingCaptureDesc": "Guided proof capture",
+  "@v2ClosingCaptureDesc": {
+    "description": "Snapara 2.0 Part 17 string: v2ClosingCaptureDesc"
+  },
+  "v2ClosingChaptersDesc": "Questions with evidence",
+  "@v2ClosingChaptersDesc": {
+    "description": "Snapara 2.0 Part 17 string: v2ClosingChaptersDesc"
+  },
+  "v2ClosingIntelligenceDesc": "Answers with limits",
+  "@v2ClosingIntelligenceDesc": {
+    "description": "Snapara 2.0 Part 17 string: v2ClosingIntelligenceDesc"
+  },
+  "v2ClosingMeDesc": "Vault, privacy and control",
+  "@v2ClosingMeDesc": {
+    "description": "Snapara 2.0 Part 17 string: v2ClosingMeDesc"
+  },
+  "v2ClosingTaglineLine1": "Your life. Your progress.",
+  "@v2ClosingTaglineLine1": {
+    "description": "Snapara 2.0 Part 17 string: v2ClosingTaglineLine1"
+  },
+  "v2ClosingTaglineLine2": "Your story.",
+  "@v2ClosingTaglineLine2": {
+    "description": "Snapara 2.0 Part 17 string: v2ClosingTaglineLine2"
   }
 }
