@@ -50,9 +50,73 @@ import '../features/settings/presentation/measurement_units_page.dart';
 import '../features/settings/presentation/notifications_page.dart';
 import '../features/settings/presentation/preferences_controller.dart';
 import '../features/snapara_v2/domain/snapara_v2_shell.dart';
+import '../features/snapara_v2/presentation/v2_active_chapter_detail_screen.dart';
 import '../features/snapara_v2/presentation/v2_age_account_creation_screen.dart';
+import '../features/snapara_v2/presentation/v2_archive_search_screen.dart';
+import '../features/snapara_v2/presentation/v2_baseline_setup_screen.dart';
+import '../features/snapara_v2/presentation/v2_camera_permission_screen.dart';
+import '../features/snapara_v2/presentation/v2_capture_history_screen.dart';
+import '../features/snapara_v2/presentation/v2_capture_preview_proof_seal_screen.dart';
+import '../features/snapara_v2/presentation/v2_chapter_pause_extend_screen.dart';
+import '../features/snapara_v2/presentation/v2_chapter_review_screen.dart';
+import '../features/snapara_v2/presentation/v2_chapter_templates_screen.dart';
+import '../features/snapara_v2/presentation/v2_chapters_home_screen.dart';
+import '../features/snapara_v2/presentation/v2_compare_date_picker_screen.dart';
+import '../features/snapara_v2/presentation/v2_compare_noise_floor_screen.dart';
+import '../features/snapara_v2/presentation/v2_connect_health_screen.dart';
+import '../features/snapara_v2/presentation/v2_create_custom_chapter_screen.dart';
+import '../features/snapara_v2/presentation/v2_create_transformation_film_screen.dart';
+import '../features/snapara_v2/presentation/v2_delete_account_confirmation_screen.dart';
 import '../features/snapara_v2/presentation/v2_demo_archive_tour_screen.dart';
+import '../features/snapara_v2/presentation/v2_email_verification_screen.dart';
+import '../features/snapara_v2/presentation/v2_empty_mirror_screen.dart';
+import '../features/snapara_v2/presentation/v2_evidence_answer_screen.dart';
+import '../features/snapara_v2/presentation/v2_export_delete_screen.dart';
+import '../features/snapara_v2/presentation/v2_film_library_screen.dart';
+import '../features/snapara_v2/presentation/v2_film_preview_export_screen.dart';
+import '../features/snapara_v2/presentation/v2_film_style_music_screen.dart';
+import '../features/snapara_v2/presentation/v2_fitness_dashboard_screen.dart';
+import '../features/snapara_v2/presentation/v2_health_connection_detail_screen.dart';
+import '../features/snapara_v2/presentation/v2_help_support_screen.dart';
+import '../features/snapara_v2/presentation/v2_import_review_screen.dart';
+import '../features/snapara_v2/presentation/v2_insufficient_evidence_screen.dart';
+import '../features/snapara_v2/presentation/v2_intelligence_home_screen.dart';
+import '../features/snapara_v2/presentation/v2_intelligence_report_builder_screen.dart';
+import '../features/snapara_v2/presentation/v2_login_recovery_screen.dart';
+import '../features/snapara_v2/presentation/v2_magic_import_screen.dart';
+import '../features/snapara_v2/presentation/v2_manage_subscription_screen.dart';
+import '../features/snapara_v2/presentation/v2_manual_entry_screen.dart';
+import '../features/snapara_v2/presentation/v2_me_vault_screen.dart';
+import '../features/snapara_v2/presentation/v2_milestones_screen.dart';
+import '../features/snapara_v2/presentation/v2_mirror_home_screen.dart';
+import '../features/snapara_v2/presentation/v2_notifications_screen.dart';
+import '../features/snapara_v2/presentation/v2_offline_sync_screen.dart';
+import '../features/snapara_v2/presentation/v2_personalization_screen.dart';
+import '../features/snapara_v2/presentation/v2_photo_detail_screen.dart';
+import '../features/snapara_v2/presentation/v2_photo_metadata_edit_screen.dart';
+import '../features/snapara_v2/presentation/v2_privacy_introduction_screen.dart';
+import '../features/snapara_v2/presentation/v2_privacy_settings_screen.dart';
+import '../features/snapara_v2/presentation/v2_professional_sharing_screen.dart';
+import '../features/snapara_v2/presentation/v2_profile_edit_screen.dart';
+import '../features/snapara_v2/presentation/v2_report_detail_screen.dart';
+import '../features/snapara_v2/presentation/v2_report_export_preview_screen.dart';
+import '../features/snapara_v2/presentation/v2_reset_password_screen.dart';
+import '../features/snapara_v2/presentation/v2_units_language_screen.dart';
+import '../features/snapara_v2/presentation/v2_storage_management_screen.dart';
+import '../features/snapara_v2/presentation/v2_accessibility_settings_screen.dart';
+import '../features/snapara_v2/presentation/v2_appearance_settings_screen.dart';
+import '../features/snapara_v2/presentation/v2_about_legal_screen.dart';
+import '../features/snapara_v2/presentation/v2_privacy_policy_screen.dart';
+import '../features/snapara_v2/presentation/v2_terms_of_service_screen.dart';
+import '../features/snapara_v2/presentation/v2_closing_architecture_panel.dart';
+import '../features/snapara_v2/presentation/v2_shared_reports_screen.dart';
+import '../features/snapara_v2/presentation/v2_smart_capture_screen.dart';
 import '../features/snapara_v2/presentation/v2_splash_screen.dart';
+import '../features/snapara_v2/presentation/v2_subscription_screen.dart';
+import '../features/snapara_v2/presentation/v2_timeline_archive_screen.dart';
+import '../features/snapara_v2/presentation/v2_voice_intelligence_screen.dart';
+import '../features/snapara_v2/presentation/v2_wearable_connection_screen.dart';
+import '../features/snapara_v2/presentation/v2_weekly_reflection_screen.dart';
 import '../features/snapara_v2/presentation/v2_welcome_screen.dart';
 import '../features/timeline/presentation/today_controller.dart';
 import '../features/videos/presentation/create_transformation_video_page.dart';
@@ -223,6 +287,264 @@ GoRouter createAppRouter({
         path: SnaparaV2Routes.createAccount,
         builder: (context, state) =>
             V2AgeAccountCreationScreen(controller: authentication),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.emailVerification,
+        builder: (context, state) =>
+            V2EmailVerificationScreen(controller: authentication),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.personalization,
+        builder: (context, state) => const V2PersonalizationScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.privacyIntro,
+        builder: (context, state) => const V2PrivacyIntroductionScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.magicImport,
+        builder: (context, state) => const V2MagicImportScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.importReview,
+        builder: (context, state) => const V2ImportReviewScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.connectHealth,
+        builder: (context, state) => const V2ConnectHealthScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.healthDetail,
+        builder: (context, state) => const V2HealthConnectionDetailScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.baselineSetup,
+        builder: (context, state) => const V2BaselineSetupScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.emptyMirror,
+        builder: (context, state) => const V2EmptyMirrorScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.cameraPermission,
+        builder: (context, state) => const V2CameraPermissionScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.smartCapture,
+        builder: (context, state) => const V2SmartCaptureScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.capturePreviewProofSeal,
+        builder: (context, state) => const V2CapturePreviewProofSealScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.mirrorHome,
+        builder: (context, state) => const V2MirrorHomeScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.compareDatePicker,
+        builder: (context, state) => const V2CompareDatePickerScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.compareNoiseFloor,
+        builder: (context, state) => const V2CompareNoiseFloorScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.photoDetail,
+        builder: (context, state) => const V2PhotoDetailScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.timelineArchive,
+        builder: (context, state) => const V2TimelineArchiveScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.captureHistory,
+        builder: (context, state) => const V2CaptureHistoryScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.archiveSearch,
+        builder: (context, state) => const V2ArchiveSearchScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.photoMetadataEdit,
+        builder: (context, state) => const V2PhotoMetadataEditScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.chaptersHome,
+        builder: (context, state) => const V2ChaptersHomeScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.chapterTemplates,
+        builder: (context, state) => const V2ChapterTemplatesScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.createCustomChapter,
+        builder: (context, state) => const V2CreateCustomChapterScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.activeChapterDetail,
+        builder: (context, state) => const V2ActiveChapterDetailScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.chapterReview,
+        builder: (context, state) => const V2ChapterReviewScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.weeklyReflection,
+        builder: (context, state) => const V2WeeklyReflectionScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.milestones,
+        builder: (context, state) => const V2MilestonesScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.chapterPauseExtend,
+        builder: (context, state) => const V2ChapterPauseExtendScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.intelligenceHome,
+        builder: (context, state) => const V2IntelligenceHomeScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.voiceIntelligence,
+        builder: (context, state) => const V2VoiceIntelligenceScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.evidenceAnswer,
+        builder: (context, state) => const V2EvidenceAnswerScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.insufficientEvidence,
+        builder: (context, state) => const V2InsufficientEvidenceScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.reportBuilder,
+        builder: (context, state) => const V2IntelligenceReportBuilderScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.reportDetail,
+        builder: (context, state) => const V2ReportDetailScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.reportExportPreview,
+        builder: (context, state) => const V2ReportExportPreviewScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.professionalSharing,
+        builder: (context, state) => const V2ProfessionalSharingScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.createTransformationFilm,
+        builder: (context, state) => const V2CreateTransformationFilmScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.filmStyleMusic,
+        builder: (context, state) => const V2FilmStyleMusicScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.filmPreviewExport,
+        builder: (context, state) => const V2FilmPreviewExportScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.filmLibrary,
+        builder: (context, state) => const V2FilmLibraryScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.fitnessDashboard,
+        builder: (context, state) => const V2FitnessDashboardScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.manualEntry,
+        builder: (context, state) => const V2ManualEntryScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.wearableConnection,
+        builder: (context, state) => const V2WearableConnectionScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.offlineSync,
+        builder: (context, state) => const V2OfflineSyncScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.meVault,
+        builder: (context, state) => const V2MeVaultScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.profileEdit,
+        builder: (context, state) => const V2ProfileEditScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.subscription,
+        builder: (context, state) => const V2SubscriptionScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.manageSubscription,
+        builder: (context, state) => const V2ManageSubscriptionScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.privacySettings,
+        builder: (context, state) => const V2PrivacySettingsScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.sharedReports,
+        builder: (context, state) => const V2SharedReportsScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.notifications,
+        builder: (context, state) => const V2NotificationsScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.helpSupport,
+        builder: (context, state) => const V2HelpSupportScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.exportDelete,
+        builder: (context, state) => const V2ExportDeleteScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.deleteAccountConfirm,
+        builder: (context, state) => const V2DeleteAccountConfirmationScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.loginRecovery,
+        builder: (context, state) =>
+            V2LoginRecoveryScreen(controller: authentication),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.resetPassword,
+        builder: (context, state) => const V2ResetPasswordScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.unitsLanguage,
+        builder: (context, state) => const V2UnitsLanguageScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.storageManagement,
+        builder: (context, state) => const V2StorageManagementScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.accessibilitySettings,
+        builder: (context, state) => const V2AccessibilitySettingsScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.appearanceSettings,
+        builder: (context, state) => const V2AppearanceSettingsScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.aboutLegal,
+        builder: (context, state) => const V2AboutLegalScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.privacyPolicy,
+        builder: (context, state) => const V2PrivacyPolicyScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.termsOfService,
+        builder: (context, state) => const V2TermsOfServiceScreen(),
+      ),
+      GoRoute(
+        path: SnaparaV2Routes.closingArchitecture,
+        builder: (context, state) => const V2ClosingArchitecturePanel(),
       ),
       GoRoute(
         path: languageRoute,

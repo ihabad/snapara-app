@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:snapara_app/core/widgets/snapara_brand_mark.dart';
 import 'package:snapara_app/features/authentication/data/authentication_repository.dart';
 import 'package:snapara_app/features/authentication/presentation/authentication_controller.dart';
 import 'package:snapara_app/features/snapara_v2/domain/snapara_v2_shell.dart';
@@ -63,68 +64,92 @@ void main() {
         await tester.pump();
 
         // Screen 01 — Splash
-        expect(find.text('Snapara'), findsOneWidget);
+        expect(find.byType(SnaparaBrandMark), findsOneWidget);
+        expect(find.text('SNAPARA'), findsOneWidget);
         expect(
-          find.text('Preparing local-first encrypted vault…'),
+          find.text('Your life. Your progress. Your story.'),
           findsOneWidget,
         );
-        await tester.tap(find.text('Create Account'));
+        expect(
+          find.text('Private by design. Personal by nature.'),
+          findsOneWidget,
+        );
+        await tester.tap(find.text('Begin'));
         await tester.pumpAndSettle();
 
-        // Screen 02 — Welcome (shows confirmed 5-tab shell labels)
-        expect(find.text('On-device encrypted vault'), findsOneWidget);
+        // Screen 02 — Welcome
+        expect(find.byType(SnaparaBrandMark), findsOneWidget);
+        expect(find.text('SNAPARA'), findsOneWidget);
+        expect(
+          find.text('Your transformation,\nunderstood\nthrough time.'),
+          findsOneWidget,
+        );
+        expect(find.text('Living Body Archive'), findsOneWidget);
+        expect(find.text('Temporal Mirror'), findsOneWidget);
+        expect(find.text('Transformation Films'), findsOneWidget);
+        expect(find.text('Begin'), findsOneWidget);
+        expect(find.text('I already have an account'), findsOneWidget);
+
+        await tester.ensureVisible(find.text('Temporal Mirror'));
+        await tester.tap(find.text('Temporal Mirror'));
+        await tester.pumpAndSettle();
+
+        // Screen 03 — Demo Archive Tour (isolated sample data + 4 compact rows)
+        expect(find.text('DEMO ARCHIVE'), findsOneWidget);
+        expect(find.text('Explore\nSnapara'), findsOneWidget);
+        expect(
+          find.text('Sample data only.\nNothing here is your archive.'),
+          findsOneWidget,
+        );
         expect(find.text('Mirror'), findsOneWidget);
-        expect(find.text('Capture'), findsOneWidget);
         expect(find.text('Chapters'), findsOneWidget);
         expect(find.text('Intelligence'), findsOneWidget);
-        expect(find.text('Me'), findsOneWidget);
+        expect(find.text('Film'), findsOneWidget);
+        expect(find.text('Exit demo'), findsOneWidget);
 
-        await tester.tap(find.text('Explore Demo Archive Tour'));
-        await tester.pumpAndSettle();
-
-        // Screen 03 — Demo Archive Tour (isolated demo badge + interactive 5-tab chips)
-        expect(find.text('Demo Archive Tour'), findsOneWidget);
-        expect(find.text('Isolated Demo'), findsOneWidget);
-        expect(
-          find.textContaining('Demo mode is completely isolated'),
-          findsOneWidget,
-        );
         await tester.ensureVisible(find.text('Intelligence'));
         await tester.tap(find.text('Intelligence'));
         await tester.pumpAndSettle();
+        expect(find.text('Evidence answers'), findsOneWidget);
+
+        await tester.tap(find.text('Start tour'));
+        await tester.pumpAndSettle();
+
+        // Screen 04 — Age & Account Creation (18+ fail-closed + register wiring)
+        expect(find.text('Step 1 of 4'), findsOneWidget);
+        expect(find.text('Create your\nprivate archive.'), findsOneWidget);
+        expect(find.text('For adults 18 and older.'), findsOneWidget);
+        expect(find.text('I confirm I am 18 or older.'), findsOneWidget);
+        expect(find.text('Continue with Apple'), findsOneWidget);
+        expect(find.text('Continue with Google'), findsOneWidget);
         expect(
-          find.textContaining('Private on-device trends across habits'),
+          find.textContaining('We send a password reset link'),
           findsOneWidget,
         );
 
-        await tester.tap(find.text('Continue to Age & Account Creation'));
-        await tester.pumpAndSettle();
-
-        // Screen 04 — Age & Account Creation (age-gate validation + register wiring)
-        expect(find.text('Age & Account Creation'), findsOneWidget);
-        expect(find.textContaining('We send a password reset link'), findsOneWidget);
-
-        // Submitting without age confirmation fails closed.
-        await tester.tap(find.text('Create Private Account'));
+        // Submitting without 18+ confirmation fails closed.
+        await tester.ensureVisible(find.text('Continue'));
+        await tester.tap(find.text('Continue'));
         await tester.pumpAndSettle();
         expect(
-          find.textContaining('meet the minimum age requirement'),
+          find.textContaining('18 or older before continuing'),
           findsOneWidget,
         );
         expect(repo.registeredEmail, isNull);
 
-        // Fill form + confirm age -> delegates to AuthenticationController.register.
-        final fields = find.byType(TextField);
-        await tester.enterText(fields.at(0), 'Alex');
-        await tester.enterText(fields.at(1), 'alex@example.com');
-        await tester.enterText(fields.at(2), 'StrongPass123!');
+        // Confirm 18+ and fill email/password -> delegates to AuthenticationController.register.
+        await tester.ensureVisible(find.byType(Checkbox));
         await tester.tap(find.byType(Checkbox));
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Create Private Account'));
+        final fields = find.byType(TextField);
+        await tester.enterText(fields.at(0), 'alex@example.com');
+        await tester.enterText(fields.at(1), 'StrongPass123!');
+
+        await tester.ensureVisible(find.text('Continue'));
+        await tester.tap(find.text('Continue'));
         await tester.pumpAndSettle();
         expect(repo.registeredEmail, 'alex@example.com');
-        expect(repo.registeredDisplayName, 'Alex');
       },
     );
   });
@@ -133,7 +158,6 @@ void main() {
 final class _FakeAuthRepository implements AuthenticationRepository {
   final _accounts = StreamController<String?>.broadcast();
   String? registeredEmail;
-  String? registeredDisplayName;
 
   Future<void> close() => _accounts.close();
 
@@ -156,7 +180,6 @@ final class _FakeAuthRepository implements AuthenticationRepository {
     String? displayName,
   }) async {
     registeredEmail = email;
-    registeredDisplayName = displayName;
   }
 
   @override
