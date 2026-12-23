@@ -753,6 +753,8 @@
   "authPasswordRuleLetter": "Có ít nhất một chữ cái",
   "authPasswordRuleNumberOrSymbol": "Có chữ số hoặc ký tự đặc biệt",
   "authBackToLogIn": "Quay lại Đăng nhập",
+  "authPasswordResetLinkHint": "Chúng tôi gửi liên kết đặt lại mật khẩu đến email của bạn. Mở liên kết trong hộp thư để tạo mật khẩu mới—không cần mã số.",
+  "authPasswordResetVerifyLinkBanner": "Đặt lại qua liên kết email: mở liên kết đặt lại mật khẩu gửi đến hộp thư của bạn, sau đó quay lại Đăng nhập. Chỉ nhập mã 6 chữ số bên dưới nếu email của bạn có kèm mã.",
   "navHome": "Trang chủ",
   "navMirror": "Gương",
   "navSmartCamera": "Camera thông minh",

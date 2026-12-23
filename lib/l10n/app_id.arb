@@ -753,6 +753,8 @@
   "authPasswordRuleLetter": "Sertakan minimal satu huruf",
   "authPasswordRuleNumberOrSymbol": "Sertakan angka atau simbol",
   "authBackToLogIn": "Kembali ke Masuk",
+  "authPasswordResetLinkHint": "Kami mengirimkan tautan atur ulang kata sandi ke email Anda. Buka tautan di kotak masuk untuk membuat kata sandi baru—tidak perlu kode angka.",
+  "authPasswordResetVerifyLinkBanner": "Atur ulang lewat tautan email: buka tautan atur ulang kata sandi yang dikirim ke kotak masuk Anda, lalu kembali ke Masuk. Masukkan kode 6 digit di bawah hanya jika email Anda menyertakannya.",
   "navHome": "Beranda",
   "navMirror": "Cermin",
   "navSmartCamera": "Kamera Pintar",
